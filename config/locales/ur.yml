@@ -35,6 +35,7 @@ ur:
       view_job_logs: "بیک گراؤنڈ جاب لاگز دیکھنا"
       view_authentication_logs: "عملے اور امیدواروں کے لاگ ان دیکھنا"
       send_candidate_otp: "امیدوار کو لاگ ان کوڈ (او ٹی پی) بھیجنا"
+      edit_candidate_cnic: "امیدوار کا شناختی کارڈ نمبر درست کرنا"
       record_manual_payment: "امیدوار کی فیس ادا شدہ درج کرنا"
       view_admin_dashboard: "ایڈمن ڈیش بورڈ دیکھنا"
       view_mps_dashboard: "آپریشنز ڈیش بورڈ دیکھنا"
@@ -42,7 +43,7 @@ ur:
       view_reports: "رپورٹس دیکھنا"
       manage_training_settings: "تربیتی ویڈیوز کا انتظام"
       view_uploaded_documents: "امیدواروں کی اپ لوڈ کردہ مگر جمع نہ کرائی گئی دستاویزات دیکھنا"
-      manage_reference_data: "حوالہ جاتی ڈیٹا کا انتظام"
+      manage_reference_data: "ایڈوانس سیٹنگز کا انتظام"
     workflow_stages:
       registered: "رجسٹرڈ"
       documents_pending: "دستاویزات زیر التوا"

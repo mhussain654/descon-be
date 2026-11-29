@@ -4,7 +4,9 @@ module Admin
   module Candidates
     # Updates a candidate's own profile fields and, only before any document
     # has actually been uploaded, its project/country/craft. CNIC (the
-    # candidate's own login identifier) is never editable through this endpoint.
+    # candidate's own login identifier) can be corrected only by staff with the
+    # developer-only `edit_candidate_cnic` permission, never to another
+    # candidate's CNIC, and never on or to the store review account.
     # The registration (file) number can be set, changed or cleared at any stage; it is unique across
     # the organisation and is the KuickPay registration number (adding it at Fee Pending issues the voucher).
     #
@@ -44,12 +46,13 @@ module Admin
       # double-splatted keyword-argument hash, whose keys are always symbols.
       ASSIGNMENT_FIELD_CODES = %i[country_code project_code craft_code campaign_id].freeze
       FIELD_VALIDATIONS = {
-        full_name: :validate_full_name!, mobile_number: :validate_mobile_number!, email: :validate_email!,
-        passport_number: :validate_passport_number!, preferred_locale: :validate_preferred_locale!
+        cnic: :validate_cnic!, full_name: :validate_full_name!, mobile_number: :validate_mobile_number!,
+        email: :validate_email!, passport_number: :validate_passport_number!,
+        preferred_locale: :validate_preferred_locale!
       }.freeze
 
       Params = Struct.new(
-        :actor, :candidate, :full_name, :mobile_number, :email, :passport_number, :preferred_locale,
+        :actor, :candidate, :cnic, :full_name, :mobile_number, :email, :passport_number, :preferred_locale,
         :next_of_kin_name, :next_of_kin_relationship, :next_of_kin_mobile_number, :next_of_kin_cnic,
         :country_code, :project_code, :craft_code, :campaign_id, :registration_number, :expected_updated_at,
         keyword_init: true
@@ -173,6 +176,21 @@ module Admin
         raw_value.to_s.strip.presence
       end
 
+      def validate_cnic!
+        raise ForbiddenError unless @params.actor.permission?('edit_candidate_cnic')
+
+        value = ::Candidates::CnicNormalizer.call(@params.cnic)
+        raise_validation_error('cnic', 'api.errors.cnic_invalid') unless value.match?(Candidate::CNIC_FORMAT)
+        raise DuplicateCnicError if Candidate.where(cnic: value).where.not(id: @params.candidate.id).exists?
+
+        raise_validation_error('cnic', 'api.errors.candidate_cnic_store_review') if store_review_cnic?(value)
+      end
+
+      # The store review account keeps its configured CNIC, and nobody else takes it.
+      def store_review_cnic?(value)
+        StoreReview::Account.candidate?(@params.candidate) || StoreReview::Account.cnic?(value)
+      end
+
       def validate_full_name!
         return if @params.full_name.to_s.strip.present?
 
@@ -283,6 +301,7 @@ module Admin
 
       def profile_attributes
         {
+          cnic: ::Candidates::CnicNormalizer.call(@params.cnic),
           full_name: @params.full_name.to_s.strip,
           mobile_number: normalized_mobile_number(@params.mobile_number),
           email: ::Candidate.normalized_email(@params.email),

@@ -13,8 +13,9 @@ module Api
           country_code project_code craft_code registration_number campaign_id
         ].freeze
 
+        # `cnic` is accepted only from staff with `edit_candidate_cnic` (Admin::Candidates::UpdateService).
         UPDATE_PARAMS = %i[
-          full_name mobile_number email passport_number preferred_locale
+          cnic full_name mobile_number email passport_number preferred_locale
           next_of_kin_name next_of_kin_relationship next_of_kin_mobile_number next_of_kin_cnic
           country_code project_code craft_code campaign_id registration_number expected_updated_at
         ].freeze

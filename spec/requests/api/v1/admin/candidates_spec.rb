@@ -410,6 +410,56 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
   end
 
   describe 'PATCH /api/v1/admin/candidates/:id' do
+    it "lets a developer correct a candidate's CNIC, audited by field name only" do
+      candidate = create(:candidate, cnic: '42101-1111111-1')
+      create(:candidate_assignment, candidate:)
+
+      patch "/api/v1/admin/candidates/#{candidate.public_id}",
+            params: { candidate: { cnic: '4210122222221' } },
+            headers: { 'Authorization' => "Bearer #{access_token_for(create(:user, role: 'developer'))}" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig('data', 'cnic')).to eq('42101-2222222-1')
+      expect(candidate.reload.cnic).to eq('42101-2222222-1')
+      expect(Candidate.active.find_by(cnic: '42101-2222222-1')).to eq(candidate)
+      expect(AuditEvent.last.metadata.fetch('changed_fields')).to eq(['cnic'])
+      expect(AuditEvent.last.metadata.to_json).not_to include('2222222')
+    end
+
+    it 'refuses a CNIC change from staff without edit_candidate_cnic' do
+      candidate = create(:candidate, cnic: '42101-1111111-2')
+      create(:candidate_assignment, candidate:)
+
+      patch "/api/v1/admin/candidates/#{candidate.public_id}",
+            params: { candidate: { cnic: '42101-3333333-2', full_name: 'Changed Name' } },
+            headers: { 'Authorization' => "Bearer #{access_token_for(create(:user, role: 'admin'))}" }
+
+      expect(response).to have_http_status(:forbidden)
+      expect(candidate.reload).to have_attributes(cnic: '42101-1111111-2', full_name: candidate.full_name)
+    end
+
+    it "refuses a malformed CNIC, another candidate's CNIC and the store review CNIC" do
+      candidate = create(:candidate, cnic: '42101-1111111-3')
+      create(:candidate_assignment, candidate:)
+      create(:candidate, cnic: '42101-4444444-3')
+      headers = { 'Authorization' => "Bearer #{access_token_for(create(:user, role: 'developer'))}" }
+      path = "/api/v1/admin/candidates/#{candidate.public_id}"
+
+      patch path, params: { candidate: { cnic: '42101-12' } }, headers: headers
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('cnic')
+
+      patch path, params: { candidate: { cnic: '42101-4444444-3' } }, headers: headers
+      expect(response.parsed_body.dig('errors', 0, 'code')).to eq('duplicate_cnic')
+
+      allow(StoreReview::Account).to receive(:cnic?).and_return(true)
+      patch path, params: { candidate: { cnic: '42101-5555555-3' } }, headers: headers
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig('errors', 0, 'message'))
+        .to eq("The store review account's CNIC cannot be changed or reused.")
+      expect(candidate.reload.cnic).to eq('42101-1111111-3')
+    end
+
     it 'updates a complete next-of-kin contact set' do
       actor = create(:user, role: 'hr')
       candidate = create(:candidate)

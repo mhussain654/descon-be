@@ -3254,14 +3254,23 @@ components:
       type: object
       description: >-
         Every field is optional -- only the fields actually being changed
-        should be sent. cnic is never accepted here; it is immutable once
-        the candidate is created. registration_number can be changed at any stage.
+        should be sent. cnic (the candidate's login identifier) is accepted only
+        from staff with the developer-only `edit_candidate_cnic` permission (403
+        otherwise). registration_number can be changed at any stage.
         country_code/project_code/craft_code are only accepted while the
         candidate's assignment has not moved past documents_pending.
       properties:
         candidate:
           type: object
           properties:
+            cnic:
+              type: string
+              example: 42101-1234567-1
+              description: >-
+                Corrects the CNIC (with or without dashes). Requires `edit_candidate_cnic`
+                (403 otherwise). 422 for a malformed CNIC (field `cnic`), `duplicate_cnic`
+                for another candidate's CNIC, and for the store review account's CNIC.
+                Audited by field name only, never the value.
             full_name:
               type: string
             mobile_number:
@@ -6886,7 +6895,7 @@ paths:
     patch:
       summary: Update a candidate's profile and, only before documents_pending is left, its assignment
       description: >-
-        cnic is immutable; registration_number can be changed at any stage. country_code/project_code/
+        cnic can be corrected only with `edit_candidate_cnic`; registration_number can be changed at any stage. country_code/project_code/
         craft_code are only accepted while the assignment has not moved past
         documents_pending (document requirements are resolved live from
         these, so changing them is only safe before any document has been

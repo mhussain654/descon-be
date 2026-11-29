@@ -65,6 +65,7 @@ en:
       view_job_logs: "View background job logs"
       view_authentication_logs: "View staff and candidate sign-ins"
       send_candidate_otp: "Send a candidate a sign-in code (OTP)"
+      edit_candidate_cnic: "Correct a candidate's CNIC"
       record_manual_payment: "Mark a candidate's fee as paid"
       view_admin_dashboard: "View admin dashboard"
       view_mps_dashboard: "View operations dashboard"
@@ -72,7 +73,7 @@ en:
       view_reports: "View reports"
       manage_training_settings: "Manage training videos"
       view_uploaded_documents: "View documents candidates uploaded but have not submitted"
-      manage_reference_data: "Manage reference data"
+      manage_reference_data: "Manage advanced settings"
     workflow_stages:
       registered: "Registered"
       documents_pending: "Documents Pending"
