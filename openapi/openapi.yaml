@@ -2557,7 +2557,9 @@ components:
             custom_variables:
               type: array
               items: { type: string, enum: [name, country] }
-              description: Custom messages only -- the values its send.pk template uses.
+              description: >-
+                Custom messages only -- the values its send.pk template uses: none (a fixed
+                message), `[name]`, or `[name, country]`. Country on its own is refused.
           additionalProperties: false
       required: [sms_template]
     AdminQvcAttemptRequest:
@@ -4413,6 +4415,50 @@ paths:
                     timestamp: '2026-08-23T09:00:08Z'
         '429':
           description: Rate limited (per IP or per CNIC)
+  /api/v1/candidate/auth/logout:
+    delete:
+      summary: End the candidate's app session (sign out)
+      description: >-
+        Revokes, on the server, the session the given refresh token belongs to and every refresh
+        token it still has, so a copied token stops working at once instead of when it expires.
+        Takes the refresh token rather than the access token, so it works after the 15-minute
+        access token has expired. Always 200: an unknown, rotated or already revoked token
+        changes nothing and reveals nothing. Rate-limited per IP like refresh.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [candidate]
+              properties:
+                candidate:
+                  type: object
+                  required: [refresh_token]
+                  properties:
+                    refresh_token:
+                      type: string
+            example:
+              candidate:
+                refresh_token: 9f3c1a7e2b5d4c8e9a0b1c2d3e4f5a6b
+      responses:
+        '200':
+          description: Session ended (or there was nothing to end)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              example:
+                data:
+                  revoked: true
+                meta:
+                  request_id: 8f2a6a3b-4b8e-4c2a-9b3e-1e9a2c4d5e6f
+                  timestamp: '2026-12-01T09:00:00Z'
+                errors: []
+        '400':
+          description: The refresh_token field is missing
+        '429':
+          description: Too many requests from this IP
   /api/v1/candidate/auth/refresh:
     post:
       summary: Rotate a candidate refresh token
@@ -13186,7 +13232,7 @@ paths:
       summary: Add a custom SMS message
       description: >-
         Adds a developer's own SMS: its code, English and Urdu names, send.pk template ids,
-        the values its template uses (`custom_variables`: name, country) and, to send it
+        the values its template uses (`custom_variables`: none, `[name]` or `[name, country]`) and, to send it
         automatically, the workflow stage it goes out on (`enabled` + `workflow_stage_code`).
         It can also be sent by hand from the candidate page once it has a template id.
         Requires `manage_app_settings`; audited.

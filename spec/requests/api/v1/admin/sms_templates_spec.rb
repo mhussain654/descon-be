@@ -133,8 +133,8 @@ RSpec.describe 'API V1 SMS Templates', type: :request do
       expect(response.parsed_body.fetch('data').pluck('message_code').last).to eq('kit_reminder')
     end
 
-    it 'refuses a built-in code, an unknown value, or sending automatically without a stage' do
-      [{ message_code: 'registered' }, { custom_variables: %w[date] },
+    it 'refuses a built-in code, an unknown value, country without name, or sending automatically without a stage' do
+      [{ message_code: 'registered' }, { custom_variables: %w[date] }, { custom_variables: %w[country] },
        { workflow_stage_code: nil }, { workflow_stage_code: 'no_such_stage' }].each do |change|
         params = { sms_template: custom_params[:sms_template].merge(change) }
         post '/api/v1/admin/sms_templates', params: params.to_json, headers: json_headers(developer)
@@ -149,7 +149,7 @@ RSpec.describe 'API V1 SMS Templates', type: :request do
 
       patch '/api/v1/admin/sms_templates/kit_reminder',
             params: { sms_template: { name_en: 'Kit reminder', workflow_stage_code: 'documents_pending',
-                                      custom_variables: %w[name country], enabled: true } }.to_json,
+                                      custom_variables: %w[country name], enabled: true } }.to_json,
             headers: json_headers(developer)
       expect(response).to have_http_status(:ok)
       expect(SmsTemplate.find_for('kit_reminder'))

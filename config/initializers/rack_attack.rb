@@ -74,7 +74,7 @@ module Rack
       limit: ENV.fetch('CANDIDATE_REFRESH_RATE_LIMIT_PER_MINUTE', 30).to_i,
       period: 1.minute
     ) do |request|
-      request.ip if request.post? && request.path == '/api/v1/candidate/auth/refresh'
+      request.ip if %w[/api/v1/candidate/auth/refresh /api/v1/candidate/auth/logout].include?(request.path)
     end
 
     throttle(

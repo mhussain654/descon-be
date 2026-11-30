@@ -16,6 +16,8 @@ class SmsTemplate < ApplicationRecord
   MESSAGE_CODES = (['otp'] + CandidateSmsDelivery::MESSAGE_CODES).freeze
   # What a custom message's template may use: the system fills them in.
   CUSTOM_VARIABLES = %w[name country].freeze
+  # A custom message is a fixed text, uses the candidate's name, or uses the name and country.
+  CUSTOM_VARIABLE_SETS = [[], %w[name], %w[name country]].freeze
   CODE_FORMAT = /\A[a-z0-9_]+\z/
   # Turning the OTP off would lock every candidate out of the app.
   ALWAYS_ENABLED = %w[otp].freeze
@@ -116,11 +118,17 @@ class SmsTemplate < ApplicationRecord
 
   def normalize_custom_names_and_values
     %i[name_en name_ur].each { |field| self[field] = self[field].to_s.squish.presence }
-    self.custom_variables = Array(custom_variables).map { |value| value.to_s.strip.downcase }.compact_blank.uniq
+    self.custom_variables = ordered_custom_variables
+  end
+
+  # Lowercased and unique, in CUSTOM_VARIABLES order (country after name); unknown values last.
+  def ordered_custom_variables
+    values = Array(custom_variables).map { |value| value.to_s.strip.downcase }.compact_blank.uniq
+    values.sort_by { |value| CUSTOM_VARIABLES.index(value) || CUSTOM_VARIABLES.size }
   end
 
   def custom_variables_supported
-    return if (custom_variables - CUSTOM_VARIABLES).empty? && (custom? || custom_variables.empty?)
+    return if custom_variables.empty? || (custom? && CUSTOM_VARIABLE_SETS.include?(custom_variables))
 
     errors.add(:custom_variables, :inclusion)
   end
