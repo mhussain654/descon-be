@@ -8,7 +8,7 @@
 # Edited by developers in App Settings; read by Sms::Configuration and
 # CandidateSms::ScheduleDelivery. The built-in messages are fixed in code
 # (MESSAGE_CODES) and only edited. Developers may also add `custom` messages:
-# each has its own name, the values its template uses (CUSTOM_VARIABLES) and,
+# each has its own name (its code is made from it), the values its template uses (CUSTOM_VARIABLES) and,
 # to be sent automatically, the workflow stage it goes out on
 # (CandidateSms::StageMessage); a custom message nothing was sent with yet can
 # be deleted.
@@ -48,13 +48,15 @@ class SmsTemplate < ApplicationRecord
   belongs_to :updated_by, class_name: 'User', optional: true
 
   before_validation :normalize_template_ids
+  before_validation :assign_code_from_name, if: -> { custom? && new_record? && message_code.blank? }
   before_validation :normalize_custom_fields, if: :custom?
 
   validates :message_code, uniqueness: true
   validates :message_code, inclusion: { in: MESSAGE_CODES }, unless: :custom?
   validates :message_code, format: { with: CODE_FORMAT }, exclusion: { in: MESSAGE_CODES }, length: { maximum: 50 },
                            if: :custom?
-  validates :name_en, :name_ur, presence: true, length: { maximum: 120 }, if: :custom?
+  validates :name_en, presence: true, length: { maximum: 120 }, if: :custom?
+  validates :name_ur, length: { maximum: 120 }, if: :custom?
   validate :custom_variables_supported
   validate :workflow_stage_known
   validate :automatic_custom_message_has_stage
@@ -94,16 +96,19 @@ class SmsTemplate < ApplicationRecord
 
   def always_enabled? = ALWAYS_ENABLED.include?(message_code)
 
-  # A custom message's name in the given language (nil for a built-in one, which the apps name themselves).
+  # A custom message's name in the given language, English when it has no Urdu one
+  # (nil for a built-in message, which the apps name themselves).
   def custom_name(locale = I18n.locale)
     return unless custom?
 
-    locale.to_s == 'ur' ? name_ur : name_en
+    (name_ur if locale.to_s == 'ur') || name_en
   end
 
   def variables = custom? ? custom_variables : self.class.variables_for(message_code)
 
   private
+
+  def assign_code_from_name = self.message_code = CustomCode.new(name_en).available_code
 
   def normalize_template_ids
     self.template_id_en = template_id_en.to_s.strip.presence

@@ -8,4 +8,5 @@
 Rails.application.config.filter_parameters += %i[
   passw email secret token refresh_token authorization _key crypt salt certificate
   otp ssn cvv cvc cnic phone phone_number account_title account_number iban bank_detail proof
+  passport mobile next_of_kin date_of_birth
 ]

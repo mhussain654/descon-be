@@ -196,4 +196,14 @@ Rails.application.routes.draw do
   end
 
   get 'up' => 'rails/health#show', as: :rails_health_check
+
+  # The only Active Storage routes the app uses (config.active_storage.draw_routes is off).
+  # Each needs a signed, expiring id or token: the time-limited document and photo links,
+  # and the Disk service's own download/upload URLs (development and test; S3 needs none).
+  # The open direct-upload route is deliberately not drawn.
+  scope ActiveStorage.routes_prefix do
+    get '/blobs/proxy/:signed_id/*filename' => 'active_storage/blobs/proxy#show', as: :rails_service_blob_proxy
+    get '/disk/:encoded_key/*filename' => 'active_storage/disk#show', as: :rails_disk_service
+    put '/disk/:encoded_token' => 'active_storage/disk#update', as: :update_rails_disk_service
+  end
 end

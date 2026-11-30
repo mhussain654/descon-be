@@ -133,6 +133,26 @@ RSpec.describe 'API V1 SMS Templates', type: :request do
       expect(response.parsed_body.fetch('data').pluck('message_code').last).to eq('kit_reminder')
     end
 
+    it 'makes the code from the name when none is given, and needs only the English name' do
+      create(:sms_template, message_code: 'kit_reminder', custom: true, name_en: 'Kit', enabled: false)
+      params = { sms_template: custom_params[:sms_template].except(:message_code, :name_ur) }
+
+      post '/api/v1/admin/sms_templates', params: params.to_json, headers: json_headers(developer)
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body.fetch('data')).to include('message_code' => 'kit_reminder_2', 'name_ur' => nil)
+      expect(SmsTemplate.find_for('kit_reminder_2').custom_name(:ur)).to eq('Kit reminder')
+    end
+
+    it 'gives a name without Latin letters, or one matching a built-in code, a code of its own' do
+      [['کٹ یاد دہانی', 'custom_sms'], ['Registered', 'registered_sms']].each do |name, code|
+        params = { sms_template: custom_params[:sms_template].except(:message_code).merge(name_en: name) }
+        post '/api/v1/admin/sms_templates', params: params.to_json, headers: json_headers(developer)
+
+        expect(response.parsed_body.fetch('data').fetch('message_code')).to eq(code)
+      end
+    end
+
     it 'refuses a built-in code, an unknown value, country without name, or sending automatically without a stage' do
       [{ message_code: 'registered' }, { custom_variables: %w[date] }, { custom_variables: %w[country] },
        { workflow_stage_code: nil }, { workflow_stage_code: 'no_such_stage' }].each do |change|

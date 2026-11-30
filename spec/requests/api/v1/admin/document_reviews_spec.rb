@@ -230,6 +230,23 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
       expect(response.parsed_body.dig('meta', 'summary', 'rejected')).to eq(1)
     end
 
+    it "counts each candidate's bank details as one more item in the review counts" do
+      actor = create(:user, role: 'admin')
+      submissions = Array.new(2) { create_submission(review_statuses: %w[verified]) }
+      submissions.each do |submission|
+        create(:candidate_bank_detail, candidate_assignment: submission.candidate_assignment, status_code: 'submitted')
+      end
+
+      get '/api/v1/admin/document_submissions',
+          params: { filter: { status: 'partially_reviewed' } },
+          headers: { 'Authorization' => "Bearer #{access_token_for(actor)}" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body['data'].pluck('review')).to all(
+        include('required_total' => 2, 'verified' => 1, 'pending_review' => 1, 'review_state' => 'partially_reviewed')
+      )
+    end
+
     it 'rejects unauthorized roles, inactive staff, and candidate tokens safely' do
       create_submission(review_statuses: %w[under_verification])
       finance_user = create(:user, role: 'finance')

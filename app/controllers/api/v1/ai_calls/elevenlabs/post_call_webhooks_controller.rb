@@ -10,6 +10,8 @@ module Api
         # ElevenLabs-Signature HMAC, verified inside the service before
         # anything else happens.
         class PostCallWebhooksController < ApplicationController
+          include ElevenlabsProviderOnly
+
           def create
             call_record = ::AiCalls::RecordPostCallWebhookService.call(
               header: request.headers['ElevenLabs-Signature'],

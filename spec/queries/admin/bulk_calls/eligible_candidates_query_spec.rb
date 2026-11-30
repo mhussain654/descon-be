@@ -11,9 +11,60 @@ RSpec.describe Admin::BulkCalls::EligibleCandidatesQuery do
 
   def verified = { filter: { status: 'verified' } }
 
-  it 'requires a workflow stage' do
-    expect { query.call.to_a }.to raise_error(InvalidQueryParameterError)
-    expect { query(filter: { status: ' ' }).summary }.to raise_error(InvalidQueryParameterError)
+  it 'covers every stage when no stage is chosen, so the other filters work on their own' do
+    verified_one, = candidate_at('verified')
+    fee_paid_one, = candidate_at('fee_paid')
+
+    expect(query.call).to contain_exactly(verified_one, fee_paid_one)
+    expect(query(filter: { status: ' ' }).stage_code).to be_nil
+  end
+
+  describe 'calling again' do
+    def called_days_ago(days)
+      candidate, assignment = candidate_at('verified')
+      travel_to(days.days.ago) { call_with_voice(assignment, voice) }
+      candidate
+    end
+
+    it 'takes those last called before the chosen day, oldest call first, never today\'s' do
+      older = called_days_ago(5)
+      newer = called_days_ago(2)
+      called_days_ago(0)
+      candidate_at('verified')
+
+      recall = query(verified.merge(called: 'called', called_before: Date.current.iso8601))
+
+      expect(recall.next_candidates(10).to_a).to eq([older, newer])
+      expect(recall.summary).to eq(matching: 4, called: 3, remaining: 2)
+      expect(recall.call_mode).to eq('called' => 'called', 'called_before' => Date.current.iso8601)
+    end
+
+    it 'moves the cutoff with the chosen day' do
+      older = called_days_ago(5)
+      called_days_ago(2)
+
+      recall = query(verified.merge(called: 'called', called_before: 3.days.ago.to_date.iso8601))
+
+      expect(recall.next_candidates(10).to_a).to eq([older])
+    end
+
+    it 'with everyone, takes the never-called first and then those due again' do
+      due_again = called_days_ago(4)
+      called_days_ago(0)
+      never, = candidate_at('verified')
+
+      everyone = query(verified.merge(called: 'all'))
+
+      expect(everyone.next_candidates(10).to_a).to eq([never, due_again])
+      expect(everyone.summary).to include(remaining: 2)
+    end
+
+    it 'refuses a future or malformed day' do
+      expect { query(verified.merge(called: 'called', called_before: 2.days.from_now.to_date.iso8601)).summary }
+        .to raise_error(InvalidQueryParameterError)
+      expect { query(verified.merge(called: 'called', called_before: 'soon')).summary }
+        .to raise_error(InvalidQueryParameterError)
+    end
   end
 
   it 'lists only the active candidates at that stage' do

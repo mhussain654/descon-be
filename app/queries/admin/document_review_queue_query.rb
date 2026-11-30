@@ -3,7 +3,7 @@
 module Admin
   class DocumentReviewQueueQuery < ApplicationQuery
     PRELOADS = [
-      { candidate_assignment: %i[candidate country craft project] },
+      { candidate_assignment: %i[candidate country craft project current_bank_detail] },
       { submission_items: :candidate_document }
     ].freeze
 

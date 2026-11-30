@@ -73,6 +73,27 @@ RSpec.describe Admin::DocumentReviewQueueQuery do
     ).to eq([pending])
   end
 
+  it 'counts the bank details in the status filters and summary counts' do
+    waiting_bank = build_submission(review_state: 'verified', submitted_at: 2.days.ago)
+    create(:candidate_bank_detail, candidate_assignment: waiting_bank.candidate_assignment, status_code: 'submitted')
+    rejected_bank = build_submission(review_state: 'verified', submitted_at: 1.day.ago)
+    create(:candidate_bank_detail, candidate_assignment: rejected_bank.candidate_assignment, status_code: 'rejected',
+                                   reviewed_at: Time.current)
+    fully_verified = build_submission(review_state: 'verified', submitted_at: Time.current)
+    create_verified_bank_detail(assignment: fully_verified.candidate_assignment)
+
+    filtered = lambda do |status|
+      described_class.new(scope: CandidateDocumentSubmission.all,
+                          params: ActionController::Parameters.new(filter: { status: })).call.to_a
+    end
+
+    expect(filtered.call('partially_reviewed')).to eq([waiting_bank])
+    expect(filtered.call('rejected')).to eq([rejected_bank])
+    expect(filtered.call('verified')).to eq([fully_verified])
+    expect(described_class.new(scope: CandidateDocumentSubmission.all, params: ActionController::Parameters.new).summary)
+      .to include('pending_review' => 0, 'verified' => 1, 'rejected' => 1)
+  end
+
   it 'rejects malformed status and submitted_at filters' do
     expect do
       described_class.new(

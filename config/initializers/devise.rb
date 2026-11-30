@@ -180,8 +180,9 @@ Devise.setup do |config|
   # config.rememberable_options = {}
 
   # ==> Configuration for :validatable
-  # Range for password length.
-  config.password_length = 6..128
+  # Range for password length. Staff can see CNICs, passports and bank details, so 12 at least.
+  # Applies whenever a password is set; existing shorter passwords still sign in until changed.
+  config.password_length = 12..128
 
   # Email regex used to validate email formats. It simply asserts that
   # one (and only one) @ exists in the given string. This is mainly

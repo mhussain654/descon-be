@@ -486,7 +486,7 @@ components:
             password:
               type: string
               format: password
-              minLength: 6
+              minLength: 12
               maxLength: 128
               description: >-
                 Developers only (403 for anyone else). Creates the account `active` with this password and sends
@@ -522,10 +522,10 @@ components:
               type: string
             password:
               type: string
-              minLength: 8
+              minLength: 12
             password_confirmation:
               type: string
-              minLength: 8
+              minLength: 12
       required: [invitation]
     SessionPayload:
       type: object
@@ -2039,11 +2039,26 @@ components:
               description: The call type (from /admin/robocall_voices) to play to every candidate.
             workflow_stage_code:
               type: string
-              description: The one workflow stage whose candidates are called.
+              nullable: true
+              description: The workflow stage whose candidates are called; empty or left out for every stage.
+            called:
+              type: string
+              enum: [not_called, called, all]
+              default: not_called
+              description: >-
+                Who the batch calls: `not_called` -- never called with this call type; `called` --
+                called before, calling them again (last call before `called_before`, oldest
+                first); `all` -- both.
+            called_before:
+              type: string
+              format: date
+              description: >-
+                With `called` or `all`: candidates last called with this call type before this day
+                (Pakistan time) are called again. Today or earlier; defaults to today.
             limit:
               type: integer
               minimum: 1
-              description: How many of the not-yet-called candidates to call, at most the batch ceiling (200 by default).
+              description: How many of the due candidates to call, at most the batch ceiling (200 by default).
             search:
               type: string
             filter:
@@ -2055,9 +2070,15 @@ components:
                   type: string
                 craft_code:
                   type: string
+                registered_from:
+                  type: string
+                  format: date
+                registered_to:
+                  type: string
+                  format: date
               additionalProperties: false
           additionalProperties: false
-          required: [robocall_voice_id, workflow_stage_code, limit]
+          required: [robocall_voice_id, limit]
       required: [bulk_call]
     AdminWorkflowStageCallScriptRequest:
       type: object
@@ -2537,16 +2558,22 @@ components:
               type: string
               pattern: '^[a-z0-9_]+$'
               maxLength: 50
-              description: Create only -- the new custom message's code (lowercase), not a built-in one.
+              description: >-
+                Create only, optional -- the new custom message's code (lowercase), not a built-in
+                one. Left out, it is made from `name_en` ("Kit reminder" -> `kit_reminder`, then
+                `kit_reminder_2` when taken).
               example: kit_reminder
             name_en:
               type: string
               maxLength: 120
-              description: Custom messages only -- its name in the admin web (English).
+              description: >-
+                Custom messages only, required on create -- its name in the admin web, shown in
+                both languages unless `name_ur` is set.
             name_ur:
               type: string
               maxLength: 120
-              description: Custom messages only -- its name in Urdu.
+              nullable: true
+              description: Custom messages only, optional -- its Urdu name; without it the Urdu admin shows `name_en`.
             workflow_stage_code:
               type: string
               nullable: true
@@ -3421,6 +3448,12 @@ components:
       required: [code, name]
     AdminDocumentReviewSummary:
       type: object
+      description: >-
+        Review counts for a submission: each required document, plus the candidate's current
+        bank details as one more item when they have any (submitted counts as pending_review).
+        So `review_state` is `verified` only once the bank details are verified too, and
+        `changes_required` when they are rejected. The queue's status filters and summary
+        counts use the same rule.
       properties:
         pending_review:
           type: integer
@@ -12667,13 +12700,15 @@ paths:
           description: Malformed or duplicate voice_id or name
   /api/v1/admin/bulk_calls/candidates:
     get:
-      summary: Candidates at one workflow stage, with whether each was already called with a call type
+      summary: Candidates matching the filters, with whether each was already called with a call type
       description: >-
-        The bulk-call page's list. `filter[status]` (the workflow stage) and `robocall_voice_id` are
-        required. A candidate counts as already called when a call with that voice exists for their
+        The bulk-call page's list. `robocall_voice_id` is required; every filter, the workflow stage
+        (`filter[status]`) included, is optional and works alone or with the others -- no stage means
+        every stage. A candidate counts as already called when a call with that voice exists for their
         current assignment, or one is still queued in a bulk batch. `called` is `not_called` (the
-        default), `called` or `all`. `meta.summary` gives how many match, were called, and remain;
-        `meta.batch_limit` is the most one batch may call. Requires `trigger_ai_calls`.
+        default), `called` or `all`; with `called` or `all`, those last called before `called_before`
+        are due to be called again. `meta.summary` gives how many match, were called, and are due in
+        that mode (`remaining`); `meta.batch_limit` is the most one batch may call. Requires `trigger_ai_calls`.
         Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
       security:
         - bearerAuth: []
@@ -12688,7 +12723,7 @@ paths:
             format: uuid
         - name: filter[status]
           in: query
-          required: true
+          description: A workflow stage; left out for every stage.
           schema:
             type: string
         - name: filter[country_code]
@@ -12713,6 +12748,12 @@ paths:
             type: string
             enum: [not_called, called, all]
             default: not_called
+        - name: called_before
+          in: query
+          description: With `called` or `all`, the day (Pakistan time) before which a last call makes a candidate due again. Today or earlier; defaults to today.
+          schema:
+            type: string
+            format: date
         - name: page[number]
           in: query
           schema:
@@ -13231,7 +13272,7 @@ paths:
     post:
       summary: Add a custom SMS message
       description: >-
-        Adds a developer's own SMS: its code, English and Urdu names, send.pk template ids,
+        Adds a developer's own SMS: its name (its code is made from it unless given), send.pk template ids,
         the values its template uses (`custom_variables`: none, `[name]` or `[name, country]`) and, to send it
         automatically, the workflow stage it goes out on (`enabled` + `workflow_stage_code`).
         It can also be sent by hand from the candidate page once it has a template id.
@@ -13251,9 +13292,7 @@ paths:
               custom:
                 value:
                   sms_template:
-                    message_code: kit_reminder
                     name_en: Kit reminder
-                    name_ur: کٹ یاد دہانی
                     template_id_en: '22001'
                     template_id_ur: '22002'
                     enabled: true

@@ -2,30 +2,30 @@
 
 module Admin
   module BulkCalls
-    # The candidates an admin can bulk-call: everyone at ONE workflow stage
-    # (required, `filter[status]`), narrowed by the candidate list's own filters
-    # (country, project, craft) and search, together with whether each has
-    # already been called with the chosen voice.
+    # The candidates an admin can bulk-call, narrowed by any of the candidate
+    # list's filters on their own or together: workflow stage (`filter[status]`,
+    # optional -- blank means every stage), country, project, craft, registered
+    # dates and search, together with whether each has already been called with
+    # the chosen voice.
     #
     # "Called" means a call with that voice already exists for the candidate's
     # current assignment (from a bulk batch or an automatic stage call), or one
-    # is still queued in a bulk batch. That is what lets the page show what is
-    # left after a batch and lets the next batch skip everyone already done.
+    # is still queued in a bulk batch.
     #
-    # `called` param: 'not_called' (default), 'called' or 'all'.
+    # `called` picks who is listed and who the next batch calls:
+    # * 'not_called' (default) -- never called with this voice.
+    # * 'called' -- called before; the next batch calls them AGAIN, those whose
+    #   last call with this voice was before `called_before` (a date, Pakistan
+    #   time, default today), oldest call first.
+    # * 'all' -- everyone; the next batch calls the never-called and those last
+    #   called before `called_before`.
+    # Each batch's calls are dated now, so the people it called drop out and the
+    # next batch goes on with the rest: nobody is called twice in one round.
     class EligibleCandidatesQuery < ApplicationQuery
       DEFAULT_PAGE_SIZE = 25
       MAX_PAGE_SIZE = 100
       CALLED_FILTERS = %w[not_called called all].freeze
-      CALLED_SQL = <<~SQL.squish
-        (EXISTS (SELECT 1 FROM candidate_ai_calls c
-                 WHERE c.candidate_assignment_id = current_assignments.id AND c.provider_voice_id = :voice)
-         OR EXISTS (SELECT 1 FROM bulk_call_batch_items i
-                    JOIN bulk_call_batches b ON b.id = i.bulk_call_batch_id
-                    WHERE i.candidate_assignment_id = current_assignments.id AND i.status = 'queued'
-                      AND b.provider_voice_id = :voice))
-      SQL
-      NOT_CALLED_SQL = "NOT #{CALLED_SQL}".freeze
+      include CallHistorySql
 
       attr_reader :pagination
 
@@ -42,17 +42,22 @@ module Admin
         paginate(with_assignments(ordered(called_filtered(base_scope))))
       end
 
-      # {matching:, called:, remaining:} for the chosen stage and filters.
+      # {matching:, called:, remaining:} for the chosen filters; `remaining` is who the
+      # next batches would call in the chosen mode (still to call, or to call again).
       def summary
-        total = base_scope.count
         called = base_scope.where(CALLED_SQL, voice: @voice.voice_id).count
-        { matching: total, called:, remaining: total - called }
+        { matching: base_scope.count, called:, remaining: due(base_scope).count }
       end
 
-      # The workflow stage every candidate here is at (the required `filter[status]`).
-      def stage_code
-        base_scope
-        status_filter
+      # The workflow stage chosen, or nil for every stage.
+      def stage_code = status_filter.presence
+
+      # How the batch picks its candidates, recorded on it: the mode and, when re-calling, the cutoff date.
+      def call_mode
+        mode = called_param
+        return { 'called' => mode } if mode == 'not_called'
+
+        { 'called' => mode, 'called_before' => recall_cutoff.date.iso8601 }
       end
 
       # The optional narrowing filters in use (country, project, craft codes), for the batch record.
@@ -61,21 +66,32 @@ module Admin
         raw.respond_to?(:to_unsafe_h) ? raw.to_unsafe_h.except('status').compact_blank : {}
       end
 
-      # The first `limit` candidates not yet called, in a stable order. Used to start a batch.
+      # The first `limit` candidates due in the chosen mode, in a stable order. Used to start a batch.
       def next_candidates(limit)
-        with_assignments(ordered(not_called(base_scope))).limit(limit)
+        with_assignments(ordered(due(base_scope))).limit(limit)
       end
 
       private
 
       def base_scope
-        @base_scope ||= begin
-          raise InvalidQueryParameterError.new(field: 'filter.status') if status_filter.blank?
+        @base_scope ||= Admin::Candidates::IndexQuery.new(scope: @scope.where(active: true), params: @params)
+                                                     .filtered_scope.except(:includes)
+      end
 
-          Admin::Candidates::IndexQuery.new(scope: @scope.where(active: true), params: @params)
-                                       .filtered_scope.except(:includes)
+      # Who a batch calls next: the never-called, those to call again, or both.
+      def due(scope)
+        case called_param
+        when 'not_called' then not_called(scope)
+        when 'called' then not_called_since(scope.where(CALLED_SQL, voice: @voice.voice_id))
+        else not_called_since(scope)
         end
       end
+
+      def not_called_since(scope)
+        scope.where(NOT_CALLED_SINCE_SQL, voice: @voice.voice_id, cutoff: recall_cutoff.time)
+      end
+
+      def recall_cutoff = @recall_cutoff ||= RecallCutoff.new(@params[:called_before])
 
       def status_filter
         raw = @params[:filter]
@@ -103,7 +119,10 @@ module Admin
       # country/project/craft/stage the candidate list preloads.
       def with_assignments(scope) = scope.includes(:candidate_assignments)
 
-      def ordered(scope) = scope.order('current_assignments.updated_at ASC', 'candidates.id ASC')
+      def ordered(scope)
+        scope.order(Arel.sql(::Candidate.sanitize_sql_array([LAST_CALL_ORDER_SQL, @voice.voice_id])),
+                    'current_assignments.updated_at ASC', 'candidates.id ASC')
+      end
 
       def paginate(scope)
         number = positive_integer(@params.dig(:page, :number), 'page.number', default: 1)

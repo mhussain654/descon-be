@@ -1,16 +1,17 @@
 # frozen_string_literal: true
 
 module AiCalls
-  # Starts one bulk call: takes the first `limit` candidates still to be called
-  # at the query's workflow stage, records them as a BulkCallBatch, and queues
+  # Starts one bulk call: takes the first `limit` candidates the query says are
+  # due (still to call, or to call again), records them as a BulkCallBatch, and queues
   # one background job per candidate, spaced out so RoboCall is not hit all at
   # once (see AiCalls::PlaceBulkCallItemService for what each job does).
   #
   # Refused up front, before anything is recorded: outbound calling off (or bulk
   # calls switched off in App Settings), outside calling hours, a limit above the
   # batch ceiling, a voice that is switched off, nobody left to call, or a batch
-  # bigger than today's remaining daily call budget. Two admins starting overlapping batches are serialized, so no
-  # candidate is picked twice.
+  # bigger than today's remaining daily call budget. Batches for one voice are
+  # serialized (whatever their filters, since a stage-less batch overlaps every
+  # stage), so no candidate is picked twice.
   class StartBulkCallBatchService < ApplicationService
     def initialize(actor:, voice:, query:, limit:, configuration: AiCalls::Configuration.new)
       @actor = actor
@@ -53,7 +54,7 @@ module AiCalls
     end
 
     def create_batch
-      Database::AdvisoryTransactionLock.call(scope: 'ai_calls:bulk_batch', key: "#{@voice.id}:#{@query.stage_code}")
+      Database::AdvisoryTransactionLock.call(scope: 'ai_calls:bulk_batch', key: @voice.id.to_s)
       selection = @query.next_candidates(@limit)
       count = selection.count
       raise AiCallBulkNothingToCallError if count.zero?
@@ -67,8 +68,8 @@ module AiCalls
     def batch_attributes(selected_count)
       {
         created_by: @actor, robocall_voice: @voice, provider_voice_id: @voice.voice_id, voice_name: @voice.name_en,
-        workflow_stage_code: @query.stage_code, filters: @query.narrowing_filters, requested_limit: @limit,
-        selected_count:
+        workflow_stage_code: @query.stage_code, filters: @query.narrowing_filters.merge(@query.call_mode),
+        requested_limit: @limit, selected_count:
       }
     end
 

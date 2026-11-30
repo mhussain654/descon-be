@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -154,7 +154,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
     t.bigint "robocall_voice_id", null: false
     t.string "provider_voice_id", null: false
     t.string "voice_name", null: false
-    t.string "workflow_stage_code", null: false
+    t.string "workflow_stage_code"
     t.jsonb "filters", default: {}, null: false
     t.integer "requested_limit", null: false
     t.integer "selected_count", null: false
@@ -1260,7 +1260,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
     t.string "custom_variables", default: [], null: false, array: true
     t.index ["message_code"], name: "index_sms_templates_on_message_code", unique: true
     t.index ["updated_by_id"], name: "index_sms_templates_on_updated_by_id"
-    t.check_constraint "NOT custom OR name_en IS NOT NULL AND name_ur IS NOT NULL", name: "sms_templates_custom_named"
+    t.check_constraint "NOT custom OR name_en IS NOT NULL", name: "sms_templates_custom_named"
     t.check_constraint "custom OR (message_code::text = ANY (ARRAY['otp'::character varying, 'registered'::character varying, 'document_rejected'::character varying, 'medical_appointment'::character varying, 'fee_pending'::character varying, 'medical_unfit'::character varying, 'qvc_appointment'::character varying, 'visa_issued'::character varying, 'visa_rejected'::character varying, 'protection_call'::character varying, 'ticket_handover'::character varying, 'flight_details'::character varying, 'documents_submitted'::character varying, 'ticket_and_flight_details'::character varying, 'medical_appointment_changed'::character varying, 'qvc_appointment_changed'::character varying, 'flight_details_changed'::character varying]::text[]))", name: "sms_templates_message_code_known"
     t.check_constraint "message_code::text <> 'otp'::text OR enabled", name: "sms_templates_otp_always_enabled"
     t.check_constraint "message_code::text ~ '^[a-z0-9_]+$'::text", name: "sms_templates_message_code_format"

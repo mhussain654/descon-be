@@ -2,6 +2,9 @@
 
 module Admin
   class DocumentReviewQueueStatusFilter < ApplicationQuery
+    # Every count below adds the candidate's current bank details (joined as
+    # current_bank_details, one row at most) as one more item. The join repeats
+    # that row on each document row, so the bank part uses MAX, not SUM.
     PENDING_REQUIRED_COUNT_SQL = <<~SQL.squish.freeze
       SUM(
         CASE
@@ -10,7 +13,7 @@ module Admin
           THEN 1
           ELSE 0
         END
-      )
+      ) + MAX(CASE WHEN current_bank_details.status_code = 'submitted' THEN 1 ELSE 0 END)
     SQL
     REJECTED_REQUIRED_COUNT_SQL = <<~SQL.squish.freeze
       SUM(
@@ -20,10 +23,11 @@ module Admin
           THEN 1
           ELSE 0
         END
-      )
+      ) + MAX(CASE WHEN current_bank_details.status_code = 'rejected' THEN 1 ELSE 0 END)
     SQL
     REQUIRED_TOTAL_SQL = <<~SQL.squish.freeze
       SUM(CASE WHEN candidate_document_submission_items.required = TRUE THEN 1 ELSE 0 END)
+        + MAX(CASE WHEN current_bank_details.id IS NOT NULL THEN 1 ELSE 0 END)
     SQL
     VERIFIED_REQUIRED_COUNT_SQL = <<~SQL.squish.freeze
       SUM(
@@ -33,7 +37,7 @@ module Admin
           THEN 1
           ELSE 0
         END
-      )
+      ) + MAX(CASE WHEN current_bank_details.status_code = 'verified' THEN 1 ELSE 0 END)
     SQL
     EXPIRED_PCC_COUNT_SQL = <<~SQL.squish.freeze
       SUM(
@@ -44,6 +48,12 @@ module Admin
           ELSE 0
         END
       )
+    SQL
+
+    CURRENT_BANK_DETAILS_JOIN = <<~SQL.squish.freeze
+      LEFT OUTER JOIN candidate_bank_details current_bank_details
+        ON current_bank_details.candidate_assignment_id = candidate_document_submissions.candidate_assignment_id
+        AND current_bank_details.superseded_at IS NULL
     SQL
 
     def initialize(scope:, statuses:)
@@ -62,6 +72,7 @@ module Admin
     def aggregate_scope
       @scope
         .left_outer_joins(submission_items: { candidate_document: :document_type })
+        .joins(CURRENT_BANK_DETAILS_JOIN)
         .group('candidate_document_submissions.id')
     end
 

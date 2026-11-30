@@ -43,12 +43,14 @@ module AiCalls
       item.update!(status: 'failed', skip_reason: 'provider_error')
     end
 
-    # The candidate may have moved on, or been deactivated, since the batch was started.
+    # The candidate may have been deactivated, or moved on from the batch's stage
+    # (when it was started for one stage), since the batch was started.
     def unfit_reason(item)
       candidate = item.candidate
       return 'candidate_inactive' unless candidate.active?
 
-      'stage_changed' unless candidate.status_code == item.bulk_call_batch.workflow_stage_code
+      stage = item.bulk_call_batch.workflow_stage_code
+      'stage_changed' if stage.present? && candidate.status_code != stage
     end
 
     # A savepoint, so a provider failure rolls back the call's own records but not the item update.

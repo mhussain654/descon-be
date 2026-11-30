@@ -26,6 +26,10 @@ module DesconBackend
     # (which eager-loads lib/) does not try to require a gem that is not in the bundle.
     config.autoload_lib(ignore: %w[assets tasks dev_data])
     config.api_only = true
+    # Active Storage's default routes include POST /rails/active_storage/direct_uploads,
+    # which lets anyone, signed in or not, create a blob and get an upload URL. The
+    # app's few file routes are drawn in config/routes.rb instead.
+    config.active_storage.draw_routes = false
     config.time_zone = 'UTC'
     config.active_record.default_timezone = :utc
     config.active_job.queue_adapter = :solid_queue

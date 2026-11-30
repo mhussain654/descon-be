@@ -89,6 +89,16 @@ RSpec.describe AiCalls::PlaceBulkCallItemService do
       expect_no_call
     end
 
+    it 'still calls a candidate who changed stage when the batch covered every stage' do
+      accept_call
+      batch.update!(workflow_stage_code: nil)
+      candidate.update!(status_code: 'fee_paid')
+
+      run
+
+      expect(item.reload.status).to eq('placed')
+    end
+
     {
       outside_calling_hours: { calling_hours_start: 0, calling_hours_end: 0 },
       daily_limit_reached: { daily_outbound_call_limit: 0 },

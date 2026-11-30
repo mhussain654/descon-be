@@ -149,7 +149,7 @@ RSpec.describe 'API V1 Users Management', type: :request do
     it 'refuses a short password or one that does not match its confirmation' do
       developer = create(:user, role: 'developer', password: admin_password)
 
-      create_directly(developer, password: 'abc', confirmation: 'abc')
+      create_directly(developer, password: 'Short-pass1', confirmation: 'Short-pass1')
       expect(response).to have_http_status(:unprocessable_content)
 
       create_directly(developer, confirmation: 'Something-Else-9')

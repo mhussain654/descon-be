@@ -50,13 +50,13 @@ RSpec.describe AiCalls::StartBulkCallBatchService do
       end
     end
 
-    it 'records the narrowing filters used' do
+    it 'records the narrowing filters used and the call mode' do
       batch = described_class.call(
         actor:, voice:, limit: 200, configuration:,
         query: query_for(filter: { status: 'verified', country_code: 'qatar' })
       )
 
-      expect(batch.filters).to eq('country_code' => 'qatar')
+      expect(batch.filters).to eq('country_code' => 'qatar', 'called' => 'not_called')
     end
   end
 

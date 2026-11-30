@@ -60,4 +60,35 @@ RSpec.describe Admin::DocumentReviews::SubmissionSummaryBuilder do
     expect(described_class.call(submission: changes_required).review_state).to eq('changes_required')
     expect(described_class.call(submission: verified).review_state).to eq('verified')
   end
+
+  context 'when the candidate has bank details' do
+    def summary_with_bank_detail(document_status, bank_status)
+      submission = create_submission_with_documents([document_status])
+      create(:candidate_bank_detail, candidate_assignment: submission.candidate_assignment, status_code: bank_status,
+                                     reviewed_at: bank_status == 'submitted' ? nil : Time.current)
+      described_class.call(submission:)
+    end
+
+    it 'counts them as one more item, so verified documents with bank details waiting are only partly reviewed' do
+      summary = summary_with_bank_detail('verified', 'submitted')
+
+      expect(summary).to have_attributes(required_total: 2, verified: 1, pending_review: 1, rejected: 0,
+                                         review_state: 'partially_reviewed')
+    end
+
+    it 'is verified only once the bank details are verified too, and needs changes when they are rejected' do
+      expect(summary_with_bank_detail('verified', 'verified'))
+        .to have_attributes(required_total: 2, verified: 2, review_state: 'verified')
+      expect(summary_with_bank_detail('verified', 'rejected'))
+        .to have_attributes(rejected: 1, review_state: 'changes_required')
+    end
+
+    it 'counts only the current version' do
+      submission = create_submission_with_documents(%w[verified])
+      create(:candidate_bank_detail, candidate_assignment: submission.candidate_assignment, status_code: 'rejected',
+                                     reviewed_at: Time.current, superseded_at: 1.hour.ago)
+
+      expect(described_class.call(submission:)).to have_attributes(required_total: 1, review_state: 'verified')
+    end
+  end
 end

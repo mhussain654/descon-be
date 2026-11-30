@@ -25,6 +25,10 @@ class CandidateAssignment < ApplicationRecord
 
   has_many :candidate_stage_histories, dependent: :restrict_with_exception
   has_many :candidate_bank_details, dependent: :restrict_with_exception
+  # The bank details in use (at most one: a unique index); older versions are superseded.
+  # Read-only view of candidate_bank_details (which owns the dependent rule), used for preloading.
+  has_one :current_bank_detail, -> { current_version }, class_name: 'CandidateBankDetail', inverse_of: false,
+                                                        dependent: nil
   has_many :candidate_documents, dependent: :restrict_with_exception
   has_many :candidate_document_submissions, dependent: :restrict_with_exception
   has_many :candidate_qvc_attempts, dependent: :restrict_with_exception

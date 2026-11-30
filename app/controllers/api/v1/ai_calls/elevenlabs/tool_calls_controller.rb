@@ -11,6 +11,8 @@ module Api
         # risk candidate-identifying data (verification answers) leaking
         # into query strings and access logs.
         class ToolCallsController < ApplicationController
+          include ElevenlabsProviderOnly
+
           def create
             verify_tool_secret!
             ensure_call_accepts_tool_calls!

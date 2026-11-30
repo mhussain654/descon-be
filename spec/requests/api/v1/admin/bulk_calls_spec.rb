@@ -42,7 +42,7 @@ RSpec.describe 'API V1 Admin Bulk Calls', type: :request do
       candidate_at('fee_paid', full_name: 'Elsewhere')
       call_with_voice(called_assignment, voice, outcome: 'answered', status: 'completed')
 
-      list_candidates(admin, called: 'all')
+      list_candidates(admin, called: 'all', called_before: Date.current.iso8601)
 
       expect(response).to have_http_status(:ok)
       rows = response.parsed_body['data']
@@ -53,8 +53,9 @@ RSpec.describe 'API V1 Admin Bulk Calls', type: :request do
       expect(rows.find { |row| row['full_name'] == 'Not Yet' }).to include('call_state' => 'not_called',
                                                                            'last_call' => nil)
       meta = response.parsed_body['meta']
-      expect(meta).to include('summary' => { 'matching' => 2, 'called' => 1, 'remaining' => 1 }, 'batch_limit' => 200,
-                              'applied_filters' => { 'status' => 'verified' })
+      # Everyone mode: the one called today is not due again today, so one remains.
+      expect(meta).to include('summary' => { 'matching' => 2, 'called' => 1, 'remaining' => 1 }, 'batch_limit' => 200)
+      expect(meta['applied_filters']).to include('status' => 'verified', 'called' => 'all')
       expect(meta['pagination']).to include('total_count' => 2)
     end
 
@@ -80,10 +81,15 @@ RSpec.describe 'API V1 Admin Bulk Calls', type: :request do
       expect(response.parsed_body['data'].first['call_state']).to eq('queued')
     end
 
-    it 'requires a stage and a known call type' do
+    it 'lists every stage when no stage is chosen, and requires a known call type' do
+      candidate_at('verified', full_name: 'Verified One')
+      candidate_at('fee_paid', full_name: 'Fee Paid One')
+
       get '/api/v1/admin/bulk_calls/candidates', params: { robocall_voice_id: voice.public_id },
                                                  headers: headers(admin)
-      expect(response).to have_http_status(:bad_request).or have_http_status(:unprocessable_content)
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body['data'].pluck('full_name')).to contain_exactly('Verified One', 'Fee Paid One')
+      expect(response.parsed_body.dig('meta', 'applied_filters', 'status')).to be_nil
 
       get '/api/v1/admin/bulk_calls/candidates',
           params: { robocall_voice_id: SecureRandom.uuid, filter: { status: 'verified' } }, headers: headers(admin)
@@ -122,6 +128,34 @@ RSpec.describe 'API V1 Admin Bulk Calls', type: :request do
 
         expect(response.parsed_body.dig('data', 'selected_count')).to eq(1)
         expect(BulkCallBatchItem.distinct.pluck(:candidate_id).size).to eq(3)
+      end
+    end
+
+    it 'calls again, in batches, those last called before the chosen day, never the same person twice' do
+      with_bulk_calling_enabled do
+        people = Array.new(3) { candidate_at('verified') }
+        travel_to(3.days.ago) { people.map(&:last).each { |assignment| call_with_voice(assignment, voice) } }
+
+        start_batch(admin, start_body(limit: 2, called: 'called', called_before: Date.current.iso8601))
+        expect(response).to have_http_status(:created)
+        expect(response.parsed_body.dig('data', 'filters')).to include('called' => 'called')
+        # The two picked are now waiting in the batch, so the next batch takes only the third.
+        start_batch(admin, start_body(limit: 2, called: 'called', called_before: Date.current.iso8601))
+
+        expect(response.parsed_body.dig('data', 'selected_count')).to eq(1)
+        expect(BulkCallBatchItem.distinct.pluck(:candidate_id)).to match_array(people.map { |person| person.first.id })
+      end
+    end
+
+    it 'starts a batch across every stage when none is chosen' do
+      with_bulk_calling_enabled do
+        candidate_at('verified')
+        candidate_at('fee_paid')
+
+        start_batch(admin, start_body(workflow_stage_code: nil))
+
+        expect(response).to have_http_status(:created)
+        expect(response.parsed_body['data']).to include('selected_count' => 2, 'workflow_stage_code' => nil)
       end
     end
 

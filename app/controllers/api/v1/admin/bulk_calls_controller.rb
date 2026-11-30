@@ -3,15 +3,16 @@
 module Api
   module V1
     module Admin
-      # Bulk voice calls: list the candidates at one workflow stage with whether
-      # each was already called with a chosen voice (`candidates`), start a batch
-      # for the next few of them (`create`), and read batches (`index`, `show`).
+      # Bulk voice calls: list the candidates matching any filters (stage optional)
+      # with whether each was already called with a chosen voice (`candidates`),
+      # start a batch for the next few of them -- first calls or calls again
+      # (`create`), and read batches (`index`, `show`).
       # Starting a batch only queues the calls (see AiCalls::StartBulkCallBatchService).
       class BulkCallsController < ProtectedStaffController
         include IdempotentRequestHandling
 
         RECENT_BATCH_LIMIT = 50
-        CREATE_PARAMS = [:robocall_voice_id, :workflow_stage_code, :limit, :search,
+        CREATE_PARAMS = [:robocall_voice_id, :workflow_stage_code, :limit, :search, :called, :called_before,
                          { filter: %i[country_code project_code craft_code registered_from registered_to] }].freeze
 
         def index
@@ -58,7 +59,7 @@ module Api
 
         def candidates_meta(query)
           { summary: query.summary, batch_limit: robocall_configuration.bulk_batch_limit,
-            applied_filters: query.narrowing_filters.merge('status' => query.stage_code) }
+            applied_filters: query.narrowing_filters.merge('status' => query.stage_code).merge(query.call_mode) }
         end
 
         def start_batch
@@ -78,8 +79,10 @@ module Api
 
         # The create body spelled the way the candidate list's filters are, so the same query serves both.
         def create_query_params
-          filter = create_params[:filter].to_h.merge('status' => create_params[:workflow_stage_code])
-          ActionController::Parameters.new(filter:, search: create_params[:search], called: 'not_called')
+          filter = create_params[:filter].to_h.merge('status' => create_params[:workflow_stage_code].to_s)
+          ActionController::Parameters.new(filter:, search: create_params[:search],
+                                           called: create_params[:called].presence || 'not_called',
+                                           called_before: create_params[:called_before])
         end
 
         def create_params

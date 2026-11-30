@@ -11,6 +11,8 @@ module Api
         # match/no-match. Unauthenticated by session; authenticity comes
         # from the ElevenLabs-Signature HMAC.
         class ConversationInitiationWebhooksController < ApplicationController
+          include ElevenlabsProviderOnly
+
           # ElevenLabs requires this exact response contract for a
           # conversation-initiation webhook -- NOT this app's usual
           # {data, meta, errors} envelope (render_success). A malformed or
