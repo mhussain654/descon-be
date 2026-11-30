@@ -28,8 +28,11 @@ module DesconBackend
     config.api_only = true
     # Active Storage's default routes include POST /rails/active_storage/direct_uploads,
     # which lets anyone, signed in or not, create a blob and get an upload URL. The
-    # app's few file routes are drawn in config/routes.rb instead.
+    # app's few file routes are drawn in config/routes.rb instead. The config alone is
+    # applied only after boot, too late when routes load during eager loading
+    # (production, CI), so the module flag is also set now, before any route is drawn.
     config.active_storage.draw_routes = false
+    ActiveStorage.draw_routes = false
     config.time_zone = 'UTC'
     config.active_record.default_timezone = :utc
     config.active_job.queue_adapter = :solid_queue
