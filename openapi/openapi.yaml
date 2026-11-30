@@ -2082,6 +2082,15 @@ components:
                 A stage with no voice places no call while RoboCall is the voice provider.
             active:
               type: boolean
+            title_en:
+              type: string
+              nullable: true
+              maxLength: 120
+              description: The call block's own name in the admin web; blank shows the stage's name.
+            title_ur:
+              type: string
+              nullable: true
+              maxLength: 120
           additionalProperties: false
       required: [workflow_stage_call_script]
     AdminAiCallOperationalSettingRequest:
@@ -2521,7 +2530,34 @@ components:
               example: '20011'
             enabled:
               type: boolean
-              description: Whether the message is sent. The OTP cannot be switched off.
+              description: >-
+                Whether the message is sent automatically. The OTP cannot be switched off; a
+                custom message needs `workflow_stage_code` to be switched on.
+            message_code:
+              type: string
+              pattern: '^[a-z0-9_]+$'
+              maxLength: 50
+              description: Create only -- the new custom message's code (lowercase), not a built-in one.
+              example: kit_reminder
+            name_en:
+              type: string
+              maxLength: 120
+              description: Custom messages only -- its name in the admin web (English).
+            name_ur:
+              type: string
+              maxLength: 120
+              description: Custom messages only -- its name in Urdu.
+            workflow_stage_code:
+              type: string
+              nullable: true
+              description: >-
+                Custom messages only -- the workflow stage it is sent on automatically, when
+                `enabled`. Required while `enabled`; without it the message is sent by hand only.
+              example: documents_pending
+            custom_variables:
+              type: array
+              items: { type: string, enum: [name, country] }
+              description: Custom messages only -- the values its send.pk template uses.
           additionalProperties: false
       required: [sms_template]
     AdminQvcAttemptRequest:
@@ -13097,7 +13133,9 @@ paths:
         whether it is sent, whether it may be switched off (`can_disable`, false
         for the OTP) and the values its template must use (`variables`). A
         progress SMS is sent only while both this switch and `progress_sms_enabled`
-        in the app feature setting are on. Requires `manage_app_settings`
+        in the app feature setting are on. Developer-added messages follow the built-in
+        ones, with `custom: true`, their names, `workflow_stage_code` (the stage they are
+        sent on automatically) and their `variables`. Requires `manage_app_settings`
         (developer-only).
       security:
         - bearerAuth: []
@@ -13144,6 +13182,52 @@ paths:
           description: Missing, invalid, expired, or revoked staff access token
         '403':
           description: Authenticated staff user lacks manage_app_settings, or is inactive
+    post:
+      summary: Add a custom SMS message
+      description: >-
+        Adds a developer's own SMS: its code, English and Urdu names, send.pk template ids,
+        the values its template uses (`custom_variables`: name, country) and, to send it
+        automatically, the workflow stage it goes out on (`enabled` + `workflow_stage_code`).
+        It can also be sent by hand from the candidate page once it has a template id.
+        Requires `manage_app_settings`; audited.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSmsTemplateRequest'
+            examples:
+              custom:
+                value:
+                  sms_template:
+                    message_code: kit_reminder
+                    name_en: Kit reminder
+                    name_ur: کٹ یاد دہانی
+                    template_id_en: '22001'
+                    template_id_ur: '22002'
+                    enabled: true
+                    workflow_stage_code: documents_pending
+                    custom_variables: [name]
+      responses:
+        '201':
+          description: Custom message added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_app_settings, or is inactive
+        '422':
+          description: >-
+            The code is taken or built-in, a name is missing, a value is not name or country,
+            or it is switched on without a known stage
   /api/v1/admin/sms_templates/{message_code}:
     patch:
       summary: Change one SMS message's template ids or switch
@@ -13158,11 +13242,9 @@ paths:
         - name: message_code
           in: path
           required: true
+          description: A built-in message's code, or a custom message's.
           schema:
             type: string
-            enum: [otp, registered, document_rejected, medical_appointment, fee_pending, medical_unfit,
-                   qvc_appointment, visa_issued, visa_rejected, protection_call, ticket_and_flight_details,
-                   ticket_handover, flight_details, documents_submitted]
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'
       requestBody:
@@ -13211,6 +13293,35 @@ paths:
           description: No such SMS message
         '422':
           description: A template id is not a number, or the request tries to switch off the OTP
+    delete:
+      summary: Delete a custom SMS message
+      description: >-
+        Deletes a developer-added message nothing was sent with yet (422
+        `reference_data_in_use` otherwise -- switch it off instead). Built-in messages
+        cannot be deleted (404). Requires `manage_app_settings`; audited.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: message_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_app_settings, or is inactive
+        '404':
+          description: No such custom message
+        '422':
+          description: The message was already sent to someone
   /api/v1/admin/support_setting:
     get:
       summary: Read the support-number singleton

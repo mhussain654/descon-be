@@ -108,4 +108,83 @@ RSpec.describe 'API V1 SMS Templates', type: :request do
       expect(SmsTemplate.find_for(:registered).enabled).to be(true)
     end
   end
+
+  describe 'custom messages' do
+    let(:developer) { create(:user, role: 'developer') }
+    let(:custom_params) do
+      { sms_template: { message_code: ' Kit_Reminder ', name_en: 'Kit reminder', name_ur: 'کٹ یاد دہانی',
+                        template_id_en: '22001', template_id_ur: '22002', enabled: true,
+                        workflow_stage_code: 'documents_pending', custom_variables: %w[name] } }
+    end
+
+    before { ensure_canonical_workflow_stages! }
+
+    it 'adds a custom message, lists it after the built-in ones and audits it' do
+      post '/api/v1/admin/sms_templates', params: custom_params.to_json, headers: json_headers(developer)
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body.fetch('data')).to include(
+        'message_code' => 'kit_reminder', 'custom' => true, 'name_en' => 'Kit reminder', 'enabled' => true,
+        'workflow_stage_code' => 'documents_pending', 'variables' => %w[name], 'can_disable' => true
+      )
+      expect(AuditEvent.where(action_code: 'sms_template_created').count).to eq(1)
+
+      get '/api/v1/admin/sms_templates', headers: auth_headers(developer)
+      expect(response.parsed_body.fetch('data').pluck('message_code').last).to eq('kit_reminder')
+    end
+
+    it 'refuses a built-in code, an unknown value, or sending automatically without a stage' do
+      [{ message_code: 'registered' }, { custom_variables: %w[date] },
+       { workflow_stage_code: nil }, { workflow_stage_code: 'no_such_stage' }].each do |change|
+        params = { sms_template: custom_params[:sms_template].merge(change) }
+        post '/api/v1/admin/sms_templates', params: params.to_json, headers: json_headers(developer)
+
+        expect(response).to have_http_status(:unprocessable_content), change.inspect
+      end
+      expect(SmsTemplate.where(custom: true)).to be_empty
+    end
+
+    it "edits a custom message's name, stage and values, but never a built-in message's name" do
+      create(:sms_template, message_code: 'kit_reminder', custom: true, name_en: 'Kit', name_ur: 'کٹ', enabled: false)
+
+      patch '/api/v1/admin/sms_templates/kit_reminder',
+            params: { sms_template: { name_en: 'Kit reminder', workflow_stage_code: 'documents_pending',
+                                      custom_variables: %w[name country], enabled: true } }.to_json,
+            headers: json_headers(developer)
+      expect(response).to have_http_status(:ok)
+      expect(SmsTemplate.find_for('kit_reminder'))
+        .to have_attributes(name_en: 'Kit reminder', custom_variables: %w[name country], enabled: true)
+
+      patch '/api/v1/admin/sms_templates/registered',
+            params: { sms_template: { name_en: 'Renamed', template_id_en: '30001' } }.to_json,
+            headers: json_headers(developer)
+      expect(SmsTemplate.find_for('registered')).to have_attributes(name_en: nil, template_id_en: '30001')
+    end
+
+    it 'deletes a custom message nothing was sent with, but not one that was used or a built-in one' do
+      create(:sms_template, message_code: 'unused_custom', custom: true, name_en: 'A', name_ur: 'ا', enabled: false)
+      create(:sms_template, message_code: 'used_custom', custom: true, name_en: 'B', name_ur: 'ب', enabled: false)
+      assignment = create(:candidate_assignment)
+      CandidateSmsDelivery.create!(candidate: assignment.candidate, candidate_assignment: assignment,
+                                   message_code: 'used_custom', dedupe_key: 'used_custom:1', locale: 'en')
+
+      delete '/api/v1/admin/sms_templates/unused_custom', headers: auth_headers(developer)
+      expect(response).to have_http_status(:ok)
+      expect(SmsTemplate.find_for('unused_custom')).to be_nil
+
+      delete '/api/v1/admin/sms_templates/used_custom', headers: auth_headers(developer)
+      expect(response).to have_http_status(:unprocessable_content)
+
+      delete '/api/v1/admin/sms_templates/registered', headers: auth_headers(developer)
+      expect(response).to have_http_status(:not_found)
+      expect(SmsTemplate.where(message_code: %w[used_custom registered]).count).to eq(2)
+    end
+
+    it 'forbids an admin from adding one' do
+      post '/api/v1/admin/sms_templates', params: custom_params.to_json,
+                                          headers: json_headers(create(:user, role: 'admin'))
+
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
 end

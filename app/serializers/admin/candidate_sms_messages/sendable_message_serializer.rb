@@ -15,6 +15,7 @@ module Admin
       def as_json(*)
         {
           message_code: @template.message_code,
+          name: @template.custom_name,
           automatic: @template.enabled,
           locales: CandidateSmsDelivery::LOCALES.select { |locale| @template.template_id_for(locale).present? },
           variables: @template.variables,

@@ -20,7 +20,7 @@ class CandidateSmsDelivery < ApplicationRecord
   before_validation :assign_public_id, on: :create
 
   validates :public_id, :dedupe_key, presence: true, uniqueness: true
-  validates :message_code, inclusion: { in: MESSAGE_CODES }
+  validate :message_code_known
   validates :status, inclusion: { in: STATUSES }
   validates :locale, inclusion: { in: LOCALES }
 
@@ -28,6 +28,11 @@ class CandidateSmsDelivery < ApplicationRecord
   def manual? = sent_by_id.present?
 
   private
+
+  # A built-in message, or a custom one a developer added (SmsTemplate).
+  def message_code_known
+    errors.add(:message_code, :inclusion) unless SmsTemplate.known?(message_code)
+  end
 
   def assign_public_id
     self.public_id ||= SecureRandom.uuid

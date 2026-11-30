@@ -10,7 +10,8 @@ module Api
       # create/destroy route: admin edits an existing stage's script, never
       # adds or removes a stage.
       class WorkflowStageCallScriptsController < ProtectedStaffController
-        UPDATE_PARAMS = %i[announcement_en announcement_ur voice_id active].freeze
+        # `title_en`/`title_ur`: the block's own name; blank shows the stage name.
+        UPDATE_PARAMS = %i[announcement_en announcement_ur voice_id active title_en title_ur].freeze
 
         def index
           authorize ::WorkflowStageCallScript, policy_class: ::Admin::WorkflowStageCallScriptPolicy

@@ -29,6 +29,21 @@ RSpec.describe CandidateSms::StageMessage do
                                         variables: { 'name' => 'Daim Javed' })
   end
 
+  it 'also sends a custom SMS a developer set to go out on that stage, with the values it uses' do
+    create(:sms_template, message_code: 'kit_reminder', custom: true, name_en: 'Kit reminder', name_ur: 'کٹ',
+                          workflow_stage_code: 'documents_pending', custom_variables: %w[name country], enabled: true)
+    create(:sms_template, message_code: 'switched_off', custom: true, name_en: 'Off', name_ur: 'بند',
+                          workflow_stage_code: 'documents_pending', enabled: false)
+
+    history_entry = enter('documents_pending')
+
+    custom = CandidateSmsDelivery.find_by!(message_code: 'kit_reminder')
+    expect(custom).to have_attributes(dedupe_key: "kit_reminder:#{history_entry.id}",
+                                      variables: include('name' => 'Daim Javed',
+                                                         'country' => assignment.country.name_en))
+    expect(CandidateSmsDelivery.pluck(:message_code)).to contain_exactly('registered', 'kit_reminder')
+  end
+
   it 'tells the candidate their medical date' do
     enter('medical_appointment', evidence: { 'medical_appointment_date' => '2026-11-04' },
                                  action_type: 'medical_appointment')

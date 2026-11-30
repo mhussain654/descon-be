@@ -28,9 +28,8 @@ module CandidateSms
 
     # The messages staff can send: every one except the login code, with a template id in at least one language.
     def self.sendable_templates
-      SmsTemplate.where.not(message_code: 'otp')
-                 .where('template_id_en IS NOT NULL OR template_id_ur IS NOT NULL')
-                 .sort_by { |template| SmsTemplate::MESSAGE_CODES.index(template.message_code) }
+      SmsTemplate.ordered(SmsTemplate.where.not(message_code: 'otp')
+                                     .where('template_id_en IS NOT NULL OR template_id_ur IS NOT NULL'))
     end
 
     private

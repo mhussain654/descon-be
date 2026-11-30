@@ -88,6 +88,8 @@ RSpec.describe 'API V1 Candidate Auth OTP', type: :request do
     end
 
     it 'rate-limits repeated requests for the same CNIC' do
+      # Rack::Attack counts per fixed one-minute window: frozen, the requests never straddle two.
+      freeze_time
       (ENV.fetch('OTP_IDENTITY_RATE_LIMIT_PER_MINUTE', 5).to_i + 1).times { request_otp(candidate.cnic) }
 
       expect(response).to have_http_status(:too_many_requests)
@@ -221,6 +223,8 @@ RSpec.describe 'API V1 Candidate Auth OTP', type: :request do
     end
 
     it 'rate-limits repeated verify attempts for the same CNIC' do
+      # Rack::Attack counts per fixed one-minute window: frozen, the requests never straddle two.
+      freeze_time
       (ENV.fetch('OTP_IDENTITY_RATE_LIMIT_PER_MINUTE', 5).to_i + 1).times do
         verify_otp(cnic: candidate.cnic, code: '000000')
       end

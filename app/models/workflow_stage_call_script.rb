@@ -32,6 +32,8 @@ class WorkflowStageCallScript < ApplicationRecord
   validates :announcement_en, presence: true, if: -> { active && voice_id.blank? }
   validates :voice_id, format: { with: VOICE_ID_FORMAT }, allow_nil: true
   validates :active, inclusion: { in: [true, false] }
+  # The block's own name (blank: the stage's name is shown).
+  validates :title_en, :title_ur, length: { maximum: 120 }
 
   scope :active, -> { where(active: true) }
 
@@ -39,7 +41,7 @@ class WorkflowStageCallScript < ApplicationRecord
 
   def normalize_codes
     self.workflow_stage_code = workflow_stage_code.to_s.strip.downcase.presence
-    %i[announcement_en announcement_ur voice_id].each do |attribute|
+    %i[announcement_en announcement_ur voice_id title_en title_ur].each do |attribute|
       self[attribute] = self[attribute].to_s.strip.presence
     end
   end

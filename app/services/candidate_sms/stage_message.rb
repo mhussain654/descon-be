@@ -17,12 +17,25 @@ module CandidateSms
 
     def call
       message = stage_message || action_message
-      return if message.blank?
-
-      ScheduleDelivery.call(assignment:, **message)
+      ScheduleDelivery.call(assignment:, **message) if message.present?
+      schedule_custom_messages
     end
 
     private
+
+    # Custom SMS a developer set to go out automatically on this stage (SmsTemplate).
+    def schedule_custom_messages
+      SmsTemplate.where(custom: true, enabled: true, workflow_stage_code: @context.fetch(:destination_stage).code)
+                 .find_each do |template|
+        ScheduleDelivery.call(assignment:, **stage_entry(template.message_code, **custom_values(template)))
+      end
+    end
+
+    def custom_values(template)
+      return {} unless template.custom_variables.include?('country') && assignment.country
+
+      { country: ScheduleDelivery.country_name(assignment, ScheduleDelivery.locale_for(assignment.candidate)) }
+    end
 
     # rubocop:disable Metrics/CyclomaticComplexity -- one branch per stage that sends an SMS
     def stage_message

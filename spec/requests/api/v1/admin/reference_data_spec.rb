@@ -154,17 +154,17 @@ RSpec.describe 'API V1 Admin Reference Data', type: :request do
       headers = { 'Authorization' => "Bearer #{access_token_for(actor)}" }
 
       patch '/api/v1/admin/projects/project_ref_alias',
-            params: { reference_data: { import_aliases: [' 961 ', 'OLAYAN-961', '961', ''],
+            params: { reference_data: { import_aliases: [' 9611 ', 'OLAYAN-9611', '9611', ''],
                                         expected_updated_at: project.updated_at.utc.iso8601 } },
             headers:, as: :json
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body.dig('data', 'import_aliases')).to eq(%w[961 olayan-961])
-      expect(project.reload.import_aliases).to eq(%w[961 olayan-961])
+      expect(response.parsed_body.dig('data', 'import_aliases')).to eq(%w[9611 olayan-9611])
+      expect(project.reload.import_aliases).to eq(%w[9611 olayan-9611])
 
       get '/api/v1/admin/projects', params: { include_retired: true }, headers: headers
       expect(response.parsed_body.fetch('data').find { |row| row['code'] == 'project_ref_alias' })
-        .to include('import_aliases' => %w[961 olayan-961])
+        .to include('import_aliases' => %w[9611 olayan-9611])
     end
 
     it 'refuses a name another country already uses as its code, name or import name' do

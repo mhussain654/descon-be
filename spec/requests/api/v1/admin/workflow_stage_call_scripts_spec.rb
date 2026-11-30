@@ -86,6 +86,23 @@ RSpec.describe 'API V1 Admin Workflow Stage Call Scripts', type: :request do
       expect(response.parsed_body.dig('data', 'announcement_ur')).to be_nil
     end
 
+    it "renames a call block, and clearing the name shows the stage's name again" do
+      developer = create(:user, role: 'developer')
+      create(:workflow_stage_call_script, workflow_stage_code: 'verified')
+      headers = auth_headers(developer).merge('Content-Type' => 'application/json')
+
+      patch '/api/v1/admin/workflow_stage_call_scripts/verified',
+            params: { workflow_stage_call_script: { title_en: ' Documents verified call ',
+                                                    title_ur: 'تصدیق کال' } }.to_json,
+            headers: headers
+      expect(response.parsed_body.fetch('data')).to include('title_en' => 'Documents verified call',
+                                                            'title_ur' => 'تصدیق کال')
+
+      patch '/api/v1/admin/workflow_stage_call_scripts/verified',
+            params: { workflow_stage_call_script: { title_en: '', title_ur: '' } }.to_json, headers: headers
+      expect(response.parsed_body.fetch('data')).to include('title_en' => nil, 'title_ur' => nil)
+    end
+
     it 'returns 404 for a stage with no script row' do
       admin = create(:user, role: 'developer')
 

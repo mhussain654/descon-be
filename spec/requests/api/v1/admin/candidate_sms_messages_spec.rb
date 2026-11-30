@@ -46,6 +46,20 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
       expect(data['deliveries'].sole).to include('message_code' => 'registered', 'status' => 'sent', 'sent_by' => nil)
     end
 
+    it 'names a custom message, in the staff language, in the list and in the history' do
+      create(:sms_template, message_code: 'kit_reminder', custom: true, name_en: 'Kit reminder',
+                            name_ur: 'کٹ یاد دہانی', template_id_en: '22001', enabled: false)
+      CandidateSmsDelivery.create!(candidate:, candidate_assignment: assignment, message_code: 'kit_reminder',
+                                   dedupe_key: 'kit_reminder:1', locale: 'ur', status: 'sent')
+
+      get path, headers: headers_for(create(:user, role: 'hr')).merge('X-Locale' => 'ur')
+
+      data = response.parsed_body.fetch('data')
+      expect(data['messages'].find { |row| row['message_code'] == 'kit_reminder' })
+        .to include('name' => 'کٹ یاد دہانی', 'variables' => [])
+      expect(data['deliveries'].sole).to include('message_code' => 'kit_reminder', 'name' => 'کٹ یاد دہانی')
+    end
+
     it 'forbids a role without send_candidate_sms' do
       get path, headers: headers_for(create(:user, role: 'finance'))
 

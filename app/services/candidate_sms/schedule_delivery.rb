@@ -43,7 +43,7 @@ module CandidateSms
 
     private
 
-    def known_message? = CandidateSmsDelivery::MESSAGE_CODES.include?(@message_code)
+    def known_message? = @message_code != 'otp' && SmsTemplate.known?(@message_code)
 
     # ON CONFLICT DO NOTHING rather than a uniqueness rescue: a unique violation
     # would abort the caller's whole transaction (the stage change with it).

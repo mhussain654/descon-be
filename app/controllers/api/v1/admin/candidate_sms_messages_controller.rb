@@ -24,7 +24,7 @@ module Api
                            messages: ::CandidateSms::SendManual.sendable_templates.map do |template|
                              ::Admin::CandidateSmsMessages::SendableMessageSerializer.new(template, candidate:).as_json
                            end,
-                           deliveries: history.map { |delivery| serialized(delivery) }
+                           deliveries: history.map { |delivery| serialized(delivery, custom_names:) }
                          })
         end
 
@@ -61,7 +61,15 @@ module Api
           ::Candidate.sms_senders.keys.map { |code| { code:, sender_id: configuration.sendpk_sender_id(code) } }
         end
 
-        def serialized(delivery) = ::Admin::CandidateSmsMessages::DeliverySerializer.new(delivery).as_json
+        # Names of the developer-added messages, in the request's language.
+        def custom_names
+          @custom_names ||= ::SmsTemplate.where(custom: true)
+                                         .to_h { |template| [template.message_code, template.custom_name] }
+        end
+
+        def serialized(delivery, custom_names: self.custom_names)
+          ::Admin::CandidateSmsMessages::DeliverySerializer.new(delivery, custom_names:).as_json
+        end
       end
     end
   end
