@@ -4,10 +4,18 @@ ur:
       candidate:
         cnic: "شناختی کارڈ نمبر"
         mobile_number: "موبائل نمبر"
+      country:
+        import_aliases: "امپورٹ کے لیے دوسرے نام"
+      project:
+        import_aliases: "امپورٹ کے لیے دوسرے نام"
+      craft:
+        import_aliases: "امپورٹ کے لیے دوسرے نام"
     errors:
       messages:
         published_process_immutable: "شائع ہو چکا ہے اور تبدیل نہیں کیا جا سکتا۔ اس کے بجائے نیا ورژن شائع کریں۔"
         not_in_mobilization_process: "اس اسائنمنٹ کے موبلائزیشن عمل کا حصہ نہیں ہے۔"
+        import_alias_taken: "کسی اور اندراج کے لیے پہلے سے استعمال میں ہیں: %{value}"
+        import_aliases_invalid: "زیادہ سے زیادہ 20 نام ہو سکتے ہیں، ہر ایک 100 حروف تک"
       models:
         candidate:
           attributes:

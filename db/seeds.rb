@@ -160,7 +160,7 @@ SupportSetting.current
 
 [
   { code: 'qatar', name_en: 'Qatar', name_ur: 'قطر' },
-  { code: 'saudi_arabia', name_en: 'Saudi Arabia', name_ur: 'سعودی عرب' },
+  { code: 'saudi_arabia', name_en: 'Saudi Arabia', name_ur: 'سعودی عرب', import_aliases: ['ksa'] },
   { code: 'uae', name_en: 'United Arab Emirates', name_ur: 'متحدہ عرب امارات' },
   { code: 'oman', name_en: 'Oman', name_ur: 'عمان' },
   { code: 'kuwait', name_en: 'Kuwait', name_ur: 'کویت' },
@@ -169,7 +169,8 @@ SupportSetting.current
 ].each do |attributes|
   # Added when missing, never overwritten: developers edit countries in admin.
   Country.find_or_create_by!(code: attributes.fetch(:code)) do |country|
-    country.assign_attributes(name_en: attributes.fetch(:name_en), name_ur: attributes.fetch(:name_ur), active: true)
+    country.assign_attributes(name_en: attributes.fetch(:name_en), name_ur: attributes.fetch(:name_ur), active: true,
+                              import_aliases: attributes.fetch(:import_aliases, []))
   end
 end
 
@@ -181,11 +182,12 @@ MobilizationProcesses::Seeder.call
 [
   { code: 'qatar_infrastructure', name_en: 'Qatar Infrastructure', name_ur: 'قطر انفراسٹرکچر' },
   { code: 'qatar_energy', name_en: 'Qatar Energy', name_ur: 'قطر انرجی' },
-  { code: 'saudi_construction', name_en: 'Saudi Construction', name_ur: 'سعودی تعمیرات' }
+  { code: 'saudi_construction', name_en: 'Saudi Construction', name_ur: 'سعودی تعمیرات', import_aliases: ['961'] }
 ].each do |attributes|
   # Added when missing, never overwritten: developers edit projects in admin.
   Project.find_or_create_by!(code: attributes.fetch(:code)) do |project|
-    project.assign_attributes(name_en: attributes.fetch(:name_en), name_ur: attributes.fetch(:name_ur), active: true)
+    project.assign_attributes(name_en: attributes.fetch(:name_en), name_ur: attributes.fetch(:name_ur), active: true,
+                              import_aliases: attributes.fetch(:import_aliases, []))
   end
 end
 
@@ -200,22 +202,47 @@ end
   # Trades from the client's candidate files (matched on import by English name too).
   { code: 'engineer', name_en: 'Engineer', name_ur: 'انجینئر' },
   { code: 'lead_mechanical', name_en: 'Lead Mechanical', name_ur: 'لیڈ مکینیکل' },
-  { code: 'supervisor_mechanical', name_en: 'Supervisor Mechanical', name_ur: 'سپروائزر مکینیکل' },
+  { code: 'supervisor_mechanical', name_en: 'Supervisor Mechanical', name_ur: 'سپروائزر مکینیکل',
+    import_aliases: ['supervisor mech'] },
   { code: 'fabricator', name_en: 'Fabricator', name_ur: 'فیبریکیٹر' },
   { code: 'technician', name_en: 'Technician', name_ur: 'ٹیکنیشن' },
   { code: 'hse_assistant', name_en: 'HSE Assistant', name_ur: 'ایچ ایس ای اسسٹنٹ' },
   { code: 'ptw_coordinator', name_en: 'PTW Coordinator', name_ur: 'پی ٹی ڈبلیو کوآرڈینیٹر' },
   { code: 'fitter', name_en: 'Fitter', name_ur: 'فٹر' },
   { code: 'rigger', name_en: 'Rigger', name_ur: 'رگر' },
-  { code: 'scaffolder', name_en: 'Scaffolder', name_ur: 'اسکیفولڈر' },
+  { code: 'scaffolder', name_en: 'Scaffolder', name_ur: 'اسکیفولڈر', import_aliases: ['scafolder'] },
   { code: 'crane_operator', name_en: 'Crane Operator', name_ur: 'کرین آپریٹر' },
   { code: 'painter', name_en: 'Painter', name_ur: 'پینٹر' },
-  { code: 'shut_down_manager', name_en: 'Shut Down Manager', name_ur: 'شٹ ڈاؤن مینیجر' }
+  { code: 'shut_down_manager', name_en: 'Shut Down Manager', name_ur: 'شٹ ڈاؤن مینیجر' },
+  # From the client's KSA (Saudi Construction) list, Nov 2026. The English
+  # name is what the import matches, so it keeps the client's own wording.
+  { code: 'fabricator_pipe', name_en: 'Fabricator Pipe', name_ur: 'فیبریکیٹر پائپ' },
+  { code: 'fabricator_structure', name_en: 'Fabricator Structure', name_ur: 'فیبریکیٹر اسٹرکچر' },
+  { code: 'fire_watcher', name_en: 'Fire Watcher', name_ur: 'فائر واچر' },
+  { code: 'fitter_mech', name_en: 'Fitter Mech', name_ur: 'فٹر مکینیکل' },
+  { code: 'fitter_pipe', name_en: 'Fitter Pipe', name_ur: 'فٹر پائپ' },
+  { code: 'fitter_structure', name_en: 'Fitter Structure', name_ur: 'فٹر اسٹرکچر', import_aliases: ['fitter str'] },
+  { code: 'foreman_mech', name_en: 'Foreman Mech', name_ur: 'فورمین مکینیکل' },
+  { code: 'foreman_piping', name_en: 'Foreman Piping', name_ur: 'فورمین پائپنگ' },
+  { code: 'foreman_structure', name_en: 'Foreman Structure', name_ur: 'فورمین اسٹرکچر' },
+  { code: 'helper', name_en: 'Helper', name_ur: 'ہیلپر' },
+  { code: 'hse_officer', name_en: 'HSE Officer', name_ur: 'ایچ ایس ای آفیسر' },
+  { code: 'hydrojetter', name_en: 'Hydrojetter', name_ur: 'ہائیڈرو جیٹر' },
+  { code: 'hydrojetter_supervisor', name_en: 'Hydrojetter Supervisor', name_ur: 'ہائیڈرو جیٹر سپروائزر' },
+  { code: 'industrial_electrician', name_en: 'Industrial Electrician', name_ur: 'انڈسٹریل الیکٹریشن' },
+  { code: 'instrument_technician', name_en: 'Instrument Technician', name_ur: 'انسٹرومنٹ ٹیکنیشن' },
+  { code: 'material_coordinator', name_en: 'Material Coordinator', name_ur: 'میٹریل کوآرڈینیٹر' },
+  { code: 'qc_inspector', name_en: 'QC Inspector', name_ur: 'کیو سی انسپکٹر' },
+  { code: 'supervisor_piping', name_en: 'Supervisor Piping', name_ur: 'سپروائزر پائپنگ' },
+  { code: 'welder_multi', name_en: 'Welder Multi', name_ur: 'ویلڈر ملٹی' },
+  # "WPR" in the client's files: matched on its code.
+  { code: 'wpr', name_en: 'WPR', name_ur: 'ڈبلیو پی آر' }
 ].each do |attributes|
   # Added when missing, never overwritten: developers edit crafts in admin.
   Craft.find_or_create_by!(code: attributes.fetch(:code)) do |craft|
     craft.assign_attributes(name_en: attributes.fetch(:name_en), name_ur: attributes.fetch(:name_ur), active: true,
-                            is_driver: attributes.fetch(:is_driver, false))
+                            is_driver: attributes.fetch(:is_driver, false),
+                            import_aliases: attributes.fetch(:import_aliases, []))
   end
 end
 

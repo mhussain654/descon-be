@@ -30,13 +30,21 @@ module PhoneNumbers
       "+#{country_coded_digits(raw_value:, digits:)}"
     end
 
+    # A spreadsheet often keeps the local trunk zero after the country code
+    # ("92 0300 1234567" -> 920300...): that zero is dropped, so it is the
+    # same number as 923001234567.
     def self.country_coded_digits(raw_value:, digits:)
+      return "#{COUNTRY_CODE}#{digits[3..]}" if trunk_zero_after_country_code?(digits)
       return digits if raw_value.start_with?('+')
       return digits if digits.start_with?(COUNTRY_CODE) && digits.length == FULL_DIGITS_LENGTH
       return "#{COUNTRY_CODE}#{digits[1..]}" if digits.start_with?(LOCAL_TRUNK_PREFIX)
 
       "#{COUNTRY_CODE}#{digits}"
     end
-    private_class_method :country_coded_digits
+
+    def self.trunk_zero_after_country_code?(digits)
+      digits.length == FULL_DIGITS_LENGTH + 1 && digits.start_with?("#{COUNTRY_CODE}#{LOCAL_TRUNK_PREFIX}")
+    end
+    private_class_method :country_coded_digits, :trunk_zero_after_country_code?
   end
 end

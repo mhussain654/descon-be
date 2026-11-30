@@ -7,8 +7,9 @@ module Api
       # projects, crafts, countries): list, create, update and retire a
       # coded lookup record. Subclasses only override `record_class`.
       class ReferenceDataController < ProtectedStaffController
-        CREATE_PARAMS = %i[code name_en name_ur].freeze
-        UPDATE_PARAMS = %i[name_en name_ur expected_updated_at].freeze
+        # `import_aliases`: other names a client's candidate file may use for the record (HasImportAliases).
+        CREATE_PARAMS = [:code, :name_en, :name_ur, { import_aliases: [] }].freeze
+        UPDATE_PARAMS = [:name_en, :name_ur, :expected_updated_at, { import_aliases: [] }].freeze
 
         # Lists the active records of this type (for candidate forms), ordered
         # by code. `include_retired=true` (developers managing reference data)
@@ -129,6 +130,7 @@ module Api
             name_en: record.name_en,
             name_ur: record.name_ur,
             active: record.active,
+            import_aliases: record.import_aliases,
             updated_at: record.updated_at.utc.iso8601
           }.merge(extra_attributes(record))
         end

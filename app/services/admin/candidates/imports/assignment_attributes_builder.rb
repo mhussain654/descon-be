@@ -63,16 +63,21 @@ module Admin
         end
 
         # Countries, projects and crafts match by code or -- since client files
-        # carry names -- by English name, ignoring case and extra spaces (e.g.
-        # "Qatar Infrastructure", "HSE Assistant"). Workflow stages match by code.
+        # carry names -- by English name or one of their import aliases (set in
+        # Advanced settings, e.g. "KSA", "961"), ignoring case and extra spaces.
+        # Workflow stages match by code.
         def referenced_record(scope, raw_code, field:, row_errors:)
           value = raw_code.to_s.squish.downcase
           record = scope.find_by(code: value)
-          record ||= scope.find_by('LOWER(name_en) = ?', value) if value.present? && NAMED_LOOKUPS.include?(scope.klass)
+          record ||= named_record(scope, value) if value.present? && NAMED_LOOKUPS.include?(scope.klass)
           return record if record.present?
 
           row_errors << { field:, code: "unknown_#{field}" }
           nil
+        end
+
+        def named_record(scope, value)
+          scope.find_by('LOWER(name_en) = ?', value) || scope.with_import_alias(value).first
         end
       end
     end

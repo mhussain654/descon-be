@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -848,6 +848,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_090000) do
     t.string "name_en", null: false
     t.string "name_ur", null: false
     t.datetime "updated_at", null: false
+    t.string "import_aliases", default: [], null: false, array: true
     t.index ["code"], name: "index_countries_on_code", unique: true
     t.check_constraint "code::text ~ '^[a-z0-9_]+$'::text", name: "countries_code_format"
   end
@@ -860,6 +861,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_090000) do
     t.string "name_en", null: false
     t.string "name_ur", null: false
     t.datetime "updated_at", null: false
+    t.string "import_aliases", default: [], null: false, array: true
     t.index ["code"], name: "index_crafts_on_code", unique: true
     t.check_constraint "code::text ~ '^[a-z0-9_]+$'::text", name: "crafts_code_format"
   end
@@ -1155,6 +1157,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_090000) do
     t.string "name_en", null: false
     t.string "name_ur", null: false
     t.datetime "updated_at", null: false
+    t.string "import_aliases", default: [], null: false, array: true
     t.index ["code"], name: "index_projects_on_code", unique: true
     t.check_constraint "code::text ~ '^[a-z0-9_]+$'::text", name: "projects_code_format"
   end

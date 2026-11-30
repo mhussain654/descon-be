@@ -4,6 +4,7 @@ module Admin
   module Candidates
     module Imports
       class CandidateAttributesBuilder
+        PAKISTANI_MOBILE_FORMAT = /\A\+923\d{9}\z/
         BOOLEAN_VALUES = {
           'true' => true,
           'false' => false,
@@ -86,10 +87,14 @@ module Admin
           nil
         end
 
+        # A candidate's mobile must be a whole Pakistani mobile number in any
+        # common spelling (03001234567, 923001234567, +92 300 1234567, or with
+        # a spreadsheet's extra zero, 9203001234567), stored as +923001234567.
+        # Anything else -- a digit short, too long -- is rejected rather than
+        # saved as a number SMS and calls could never reach.
         def validated_mobile_number(raw_value, row_errors:)
-          digits = raw_value.gsub(/\D/, '')
-          normalized = raw_value.start_with?('+') ? "+#{digits}" : digits
-          return normalized if normalized.match?(::Candidate::MOBILE_NUMBER_FORMAT)
+          normalized = ::PhoneNumbers::Normalizer.call(raw_value)
+          return normalized if normalized.match?(PAKISTANI_MOBILE_FORMAT)
 
           row_errors << { field: 'mobile_number', code: 'invalid_mobile_number' }
           nil

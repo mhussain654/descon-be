@@ -4,6 +4,7 @@
 # candidate assignments and document requirements.
 class Country < ApplicationRecord
   include HasLocalizedName
+  include HasImportAliases
 
   has_many :candidate_assignments, dependent: :restrict_with_exception
   has_many :document_requirements, dependent: :restrict_with_exception

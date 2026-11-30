@@ -5,6 +5,7 @@
 # crafts, which receive driver-only document requirements such as the Qatar driving licence.
 class Craft < ApplicationRecord
   include HasLocalizedName
+  include HasImportAliases
 
   has_many :candidate_assignments, dependent: :restrict_with_exception
   has_many :document_requirements, dependent: :restrict_with_exception

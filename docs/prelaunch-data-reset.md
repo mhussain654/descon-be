@@ -256,3 +256,19 @@ RUN="/home/deploy/descon-mps-api/shared/bin/with-env env RAILS_ENV=production RB
   refused (not found); no candidate is affected.
 - Old daily backups still contain the test data; the daily prune job removes
   them over the next weeks (14 daily + 6 monthly are kept).
+
+## Candidates-only reset
+
+`Maintenance::CandidateDataReset` (`candidate_reset:*` tasks) removes every
+candidate and their data the same way, but **keeps every staff account and
+their sessions, all campaigns and the rest of the audit log** (only audit
+entries about candidates go). Same production steps as above, using:
+
+```bash
+$RUN rails candidate_reset:preview
+$RUN rails candidate_reset:run CONFIRM=DELETE-ALL-CANDIDATES
+$RUN rails db:seed
+```
+
+Queued SMS or call jobs for removed candidates find nothing and do nothing;
+clear any failed ones afterwards (step 7).

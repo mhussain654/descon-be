@@ -24,6 +24,11 @@ RSpec.describe PhoneNumbers::Normalizer do
     expect(described_class.call('923001234512')).to eq('+923001234512')
   end
 
+  it 'drops the extra trunk zero a spreadsheet keeps after the country code' do
+    expect(described_class.call('9203008809282')).to eq('+923008809282')
+    expect(described_class.call('+92 0300 8809282')).to eq('+923008809282')
+  end
+
   it 'returns an empty string for input with no digits' do
     expect(described_class.call('abc')).to eq('')
     expect(described_class.call(nil)).to eq('')

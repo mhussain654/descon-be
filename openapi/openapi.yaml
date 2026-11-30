@@ -3057,6 +3057,16 @@ components:
             is_driver:
               type: boolean
               description: Crafts only -- marks a driver craft, which receives driver-only document requirements (e.g. the Qatar driving licence).
+            import_aliases:
+              type: array
+              maxItems: 20
+              items: { type: string, maxLength: 100 }
+              example: [ksa]
+              description: >-
+                Other names a client's candidate file may use for this record (e.g. "KSA" for Saudi
+                Arabia), matched by the candidate import alongside the code and English name. Stored
+                trimmed, lowercased and unique; 422 (field `import_aliases`) when another record of the
+                same kind already uses one as its code, English name or import name. Send [] to clear.
           additionalProperties: false
       required: [reference_data]
     ReferenceDataUpdateRequest:
@@ -3075,6 +3085,16 @@ components:
             is_driver:
               type: boolean
               description: Crafts only -- marks a driver craft, which receives driver-only document requirements (e.g. the Qatar driving licence).
+            import_aliases:
+              type: array
+              maxItems: 20
+              items: { type: string, maxLength: 100 }
+              example: [ksa]
+              description: >-
+                Other names a client's candidate file may use for this record (e.g. "KSA" for Saudi
+                Arabia), matched by the candidate import alongside the code and English name. Stored
+                trimmed, lowercased and unique; 422 (field `import_aliases`) when another record of the
+                same kind already uses one as its code, English name or import name. Send [] to clear.
           additionalProperties: false
       required: [reference_data]
     AdminCandidateAssignmentSummary:
@@ -6993,7 +7013,7 @@ paths:
     get:
       summary: List active countries
       description: >-
-        Reference data for the candidate creation/edit forms' country selection. With `include_retired=true` (developers, `manage_reference_data`) it lists every country, retired ones too, with `name_en`, `name_ur`, `active` and `updated_at`.
+        Reference data for the candidate creation/edit forms' country selection. With `include_retired=true` (developers, `manage_reference_data`) it lists every country, retired ones too, with `name_en`, `name_ur`, `active`, `import_aliases` (other names the candidate import matches) and `updated_at`.
       security:
         - bearerAuth: []
       parameters:
@@ -7049,7 +7069,7 @@ paths:
     get:
       summary: List active projects
       description: >-
-        Reference data for the candidate creation/edit forms' project selection. With `include_retired=true` (developers, `manage_reference_data`) it lists every project, retired ones too, with `name_en`, `name_ur`, `active` and `updated_at`.
+        Reference data for the candidate creation/edit forms' project selection. With `include_retired=true` (developers, `manage_reference_data`) it lists every project, retired ones too, with `name_en`, `name_ur`, `active`, `import_aliases` (other names the candidate import matches) and `updated_at`.
       security:
         - bearerAuth: []
       parameters:
@@ -7100,7 +7120,7 @@ paths:
     get:
       summary: List active crafts
       description: >-
-        Reference data for the candidate creation/edit forms' craft selection. With `include_retired=true` (developers, `manage_reference_data`) it lists every craft, retired ones too, with `name_en`, `name_ur`, `active` and `updated_at`.
+        Reference data for the candidate creation/edit forms' craft selection. With `include_retired=true` (developers, `manage_reference_data`) it lists every craft, retired ones too, with `name_en`, `name_ur`, `active`, `import_aliases` (other names the candidate import matches) and `updated_at`.
       security:
         - bearerAuth: []
       parameters:

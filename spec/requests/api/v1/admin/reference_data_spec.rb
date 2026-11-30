@@ -20,7 +20,7 @@ RSpec.describe 'API V1 Admin Reference Data', type: :request do
   def reference_test_codes
     %w[
       zzz_ref_test aaa_ref_test inactive_ref_test proj_ref_test craft_ref_test
-      mps_302_country mps_302_project mps_302_craft
+      mps_302_country mps_302_project mps_302_craft project_ref_alias country_ref_owner country_ref_alias
     ]
   end
 
@@ -144,6 +144,42 @@ RSpec.describe 'API V1 Admin Reference Data', type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body.fetch('data')).to include('code' => 'craft_ref_test', 'is_driver' => true)
       expect(craft.reload.is_driver).to be(true)
+    end
+  end
+
+  describe 'import aliases' do
+    it "saves a project's other import names trimmed and lowercased, and lists them for developers" do
+      actor = create(:user, role: 'developer')
+      project = create(:project, code: 'project_ref_alias')
+      headers = { 'Authorization' => "Bearer #{access_token_for(actor)}" }
+
+      patch '/api/v1/admin/projects/project_ref_alias',
+            params: { reference_data: { import_aliases: [' 961 ', 'OLAYAN-961', '961', ''],
+                                        expected_updated_at: project.updated_at.utc.iso8601 } },
+            headers:, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig('data', 'import_aliases')).to eq(%w[961 olayan-961])
+      expect(project.reload.import_aliases).to eq(%w[961 olayan-961])
+
+      get '/api/v1/admin/projects', params: { include_retired: true }, headers: headers
+      expect(response.parsed_body.fetch('data').find { |row| row['code'] == 'project_ref_alias' })
+        .to include('import_aliases' => %w[961 olayan-961])
+    end
+
+    it 'refuses a name another country already uses as its code, name or import name' do
+      actor = create(:user, role: 'developer')
+      create(:country, code: 'country_ref_owner', name_en: 'Owner Land', import_aliases: ['ol'])
+      country = create(:country, code: 'country_ref_alias')
+
+      patch '/api/v1/admin/countries/country_ref_alias',
+            params: { reference_data: { import_aliases: ['OL', 'owner land'] } },
+            headers: { 'Authorization' => "Bearer #{access_token_for(actor)}" }, as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('import_aliases')
+      expect(response.parsed_body.dig('errors', 0, 'message')).to include('ol, owner land')
+      expect(country.reload.import_aliases).to eq([])
     end
   end
 

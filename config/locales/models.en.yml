@@ -4,10 +4,18 @@ en:
       candidate:
         cnic: "Cnic"
         mobile_number: "Mobile number"
+      country:
+        import_aliases: "Other names for import"
+      project:
+        import_aliases: "Other names for import"
+      craft:
+        import_aliases: "Other names for import"
     errors:
       messages:
         published_process_immutable: "is published and cannot be changed. Publish a new version instead."
         not_in_mobilization_process: "is not part of this assignment's mobilization process."
+        import_alias_taken: "already used by another entry: %{value}"
+        import_aliases_invalid: "can have up to 20 names of at most 100 characters each"
       models:
         candidate:
           attributes:

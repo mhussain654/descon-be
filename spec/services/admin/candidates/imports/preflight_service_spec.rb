@@ -66,6 +66,52 @@ RSpec.describe Admin::Candidates::Imports::PreflightService do
                                                             value: 'not-an-email'))
   end
 
+  it 'imports a mobile number with a spreadsheet zero after 92 as the right number' do
+    preflight = described_class.call(actor:, file: upload([valid_row('mobile_number' => '9203008809282')]),
+                                     request_id: 'preflight-trunk-zero')
+    result = Admin::Candidates::Imports::CommitService.call(
+      actor:, token: preflight.fetch(:preflight_token), request_id: 'commit-trunk-zero'
+    )
+    Admin::Candidates::Imports::BatchExecutionService.call(import_id: result.fetch(:import_id),
+                                                           request_id: 'run-trunk-zero')
+
+    expect(Candidate.find_by!(cnic: '42101-1234567-1').mobile_number).to eq('+923008809282')
+  end
+
+  it 'rejects a mobile number a digit short or too long instead of saving it wrong' do
+    rows = [valid_row('mobile_number' => '92324496066'),
+            valid_row('cnic' => '42101-1234567-2', 'mobile_number' => '92300123456789', 'registration_number' => '',
+                      'passport_number' => '')]
+    result = described_class.call(actor:, file: upload(rows), request_id: 'preflight-bad-mobile')
+
+    expect(result).to include(accepted_rows: 0, rejected_rows: 2)
+    expect(result.fetch(:errors).pluck(:code).uniq).to eq(['invalid_mobile_number'])
+  end
+
+  it 'rejects a row whose mobile belongs to an existing candidate, written without the plus' do
+    create(:candidate, mobile_number: '+923001234567')
+
+    result = described_class.call(actor:, file: upload([valid_row('mobile_number' => '923001234567')]),
+                                  request_id: 'preflight-existing-mobile')
+
+    expect(result).to include(accepted_rows: 0, rejected_rows: 1)
+    expect(result.fetch(:errors)).to include(hash_including(field: 'mobile_number', code: 'duplicate_mobile_number'))
+  end
+
+  it "matches the client's own names for a country, project and craft through their import aliases" do
+    Country.find_by!(code: 'qatar').update!(import_aliases: ['qtr'])
+    Project.find_by!(code: 'qatar_infrastructure').update!(import_aliases: ['961'])
+    Craft.find_by!(code: 'electrician').update!(import_aliases: ['industrial electrician'])
+
+    result = described_class.call(
+      actor:, request_id: 'preflight-aliases',
+      file: upload([valid_row('country_code' => 'QTR', 'project_code' => ' 961 ',
+                              'craft_code' => 'INDUSTRIAL ELECTRICIAN')])
+    )
+
+    expect(result).to include(accepted_rows: 1, rejected_rows: 0)
+  end
+
   it 'returns field-addressable errors for partial next-of-kin data without scheduling the row' do
     result = described_class.call(
       actor:, file: upload([valid_row('next_of_kin_name' => 'Relative')]), request_id: 'preflight-kin'
