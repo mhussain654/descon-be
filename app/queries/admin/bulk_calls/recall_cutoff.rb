@@ -10,12 +10,12 @@ module Admin
 
       attr_reader :date
 
-      def initialize(raw)
+      def initialize(raw, field: 'called_before')
         today = Time.current.in_time_zone(TIME_ZONE).to_date
         @date = raw.to_s.strip.empty? ? today : Date.iso8601(raw.to_s.strip)
-        raise InvalidQueryParameterError.new(field: 'called_before') if @date > today
+        raise InvalidQueryParameterError.new(field:) if @date > today
       rescue Date::Error
-        raise InvalidQueryParameterError.new(field: 'called_before')
+        raise InvalidQueryParameterError.new(field:)
       end
 
       # The start of that day, as the time calls are compared with.

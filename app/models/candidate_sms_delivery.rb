@@ -2,7 +2,8 @@
 
 # One SMS to a candidate and whether it went out: a progress SMS queued
 # automatically by CandidateSms::ScheduleDelivery, or one a staff member sent
-# by hand (CandidateSms::SendManual, `sent_by` set). Sent by
+# by hand (CandidateSms::SendManual, `sent_by` set), or one of a bulk SMS
+# (`bulk_sms_batch` set, CandidateSms::StartBulkBatch). Sent by
 # CandidateSms::DeliveryJob.
 class CandidateSmsDelivery < ApplicationRecord
   MESSAGE_CODES = %w[
@@ -16,6 +17,7 @@ class CandidateSmsDelivery < ApplicationRecord
   belongs_to :candidate
   belongs_to :candidate_assignment
   belongs_to :sent_by, class_name: 'User', optional: true
+  belongs_to :bulk_sms_batch, optional: true, inverse_of: :deliveries
 
   before_validation :assign_public_id, on: :create
 

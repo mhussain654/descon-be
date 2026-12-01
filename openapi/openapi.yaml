@@ -1151,7 +1151,7 @@ components:
           example: '09:30'
         medical_outcome_code:
           type: string
-          enum: [fit, unfit]
+          enum: [fit, unfit, not_required]
         medical_result_date:
           type: string
           format: date
@@ -1218,7 +1218,7 @@ components:
           example: '09:30'
         medical_outcome_code:
           type: string
-          enum: [fit, unfit]
+          enum: [fit, unfit, not_required]
         medical_result_date:
           type: string
           format: date
@@ -1288,7 +1288,7 @@ components:
             medical:
               anyOf:
                 - type: string
-                  enum: [fit, unfit]
+                  enum: [fit, unfit, not_required]
                 - type: 'null'
             visa:
               anyOf:
@@ -2080,6 +2080,60 @@ components:
           additionalProperties: false
           required: [robocall_voice_id, limit]
       required: [bulk_call]
+    AdminBulkSmsRequest:
+      type: object
+      properties:
+        bulk_sms:
+          type: object
+          properties:
+            message_code:
+              type: string
+              description: >-
+                The message to send (from /admin/bulk_sms/templates): one with a send.pk template that
+                uses at most the candidate's name and country, which the system fills in.
+            workflow_stage_code:
+              type: string
+              nullable: true
+              description: The workflow stage whose candidates are sent the SMS; empty or left out for every stage.
+            sent:
+              type: string
+              enum: [not_sent, sent, all]
+              default: not_sent
+              description: >-
+                Who the batch sends to: `not_sent` -- never sent this message; `sent` -- sent before,
+                sending it again (last one before `sent_before`, oldest first); `all` -- both.
+            sent_before:
+              type: string
+              format: date
+              description: >-
+                With `sent` or `all`: candidates last sent this message before this day (Pakistan time)
+                are sent it again. Today or earlier; defaults to today.
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 500
+              description: How many of the due candidates to send to.
+            search:
+              type: string
+            filter:
+              type: object
+              properties:
+                country_code:
+                  type: string
+                project_code:
+                  type: string
+                craft_code:
+                  type: string
+                registered_from:
+                  type: string
+                  format: date
+                registered_to:
+                  type: string
+                  format: date
+              additionalProperties: false
+          additionalProperties: false
+          required: [message_code, limit]
+      required: [bulk_sms]
     AdminWorkflowStageCallScriptRequest:
       type: object
       properties:
@@ -2705,7 +2759,7 @@ components:
           format: uuid
         outcome_code:
           type: string
-          enum: [fit, unfit]
+          enum: [fit, unfit, not_required]
         result_date:
           type: string
           format: date
@@ -2737,7 +2791,7 @@ components:
           properties:
             outcome_code:
               type: string
-              enum: [fit, unfit]
+              enum: [fit, unfit, not_required]
             result_date:
               type: string
               format: date
@@ -9185,6 +9239,79 @@ paths:
           description: Idempotency conflict or stale request
         '422':
           description: Invalid outcome, conflicting no-show payload, or closed attempt
+  /api/v1/admin/candidates/{candidate_id}/medical_skip:
+    post:
+      summary: Skip a candidate's medical
+      description: >-
+        For candidates the client waives the medical for (it is expensive). Allowed while the
+        medical is the candidate's next step (the medical appointment stage, or the medical result
+        stage). Both medical stages are passed without an appointment SMS or call, the result is
+        recorded as `not_required` with the reason (saved on the stage history and in the audit log),
+        and the candidate moves on to the fee stage as after a fit result. Requires `manage_workflow`
+        and an `Idempotency-Key`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: candidate_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                medical_skip:
+                  type: object
+                  properties:
+                    reason:
+                      type: string
+                      minLength: 3
+                      maxLength: 500
+                  required: [reason]
+                  additionalProperties: false
+              required: [medical_skip]
+            examples:
+              skip:
+                value:
+                  medical_skip:
+                    reason: Client waived the medical for this candidate
+      responses:
+        '201':
+          description: Medical skipped; the candidate's new workflow state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '403':
+          description: Staff without manage_workflow
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: The medical is not the candidate's next step
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: Reason missing or too short
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
   /api/v1/admin/candidates/{candidate_id}/medical_results:
     get:
       summary: List a candidate's medical results (newest first)
@@ -12962,6 +13089,316 @@ paths:
           description: Missing, invalid, expired, or revoked staff access token
         '403':
           description: Authenticated staff user lacks trigger_ai_calls, or is inactive
+        '404':
+          description: No such batch
+  /api/v1/admin/bulk_sms/templates:
+    get:
+      summary: The messages a bulk SMS can send
+      description: >-
+        Every send.pk message with a template in at least one language whose values the system can
+        fill on its own (none, the candidate's name, or name and country) -- never the login code.
+        `name` is a developer-added message's own name; built-in messages are named by the app.
+        Requires the developer-only `send_bulk_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The messages
+          headers:
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguageHeader'
+            Vary:
+              $ref: '#/components/headers/VaryLanguageHeaders'
+            X-Request-Id:
+              $ref: '#/components/headers/RequestIdHeader'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                templates:
+                  value:
+                    data:
+                      - message_code: registered
+                        name: null
+                        locales: [en, ur]
+                        variables: []
+                      - message_code: kit_reminder
+                        name: Kit reminder
+                        locales: [en]
+                        variables: [name, country]
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-01T09:00:01Z'
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
+  /api/v1/admin/bulk_sms/candidates:
+    get:
+      summary: Candidates matching the filters, with whether each was already sent a message
+      description: >-
+        The bulk SMS page's list. `message_code` is required; every filter, the workflow stage
+        (`filter[status]`) included, is optional and works alone or with the others -- no stage means
+        every stage. A candidate counts as already sent when an SMS with that message for their current
+        assignment went out or is still waiting to (automatic, by hand or bulk); a failed or skipped
+        one does not count. `sent` is `not_sent` (the default), `sent` or `all`; with `sent` or `all`,
+        those last sent it before `sent_before` are due again. `meta.summary` gives how many match,
+        were sent it, and are due in that mode (`remaining`); `meta.batch_limit` is the most one batch
+        may send and `meta.per_minute` the send rate. Requires the developer-only `send_bulk_sms`.
+        Narrowed to the staff member's working campaign.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RegisteredFromFilter'
+        - $ref: '#/components/parameters/RegisteredToFilter'
+        - name: message_code
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: filter[status]
+          in: query
+          description: A workflow stage; left out for every stage.
+          schema:
+            type: string
+        - name: filter[country_code]
+          in: query
+          schema:
+            type: string
+        - name: filter[project_code]
+          in: query
+          schema:
+            type: string
+        - name: filter[craft_code]
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: sent
+          in: query
+          schema:
+            type: string
+            enum: [not_sent, sent, all]
+            default: not_sent
+        - name: sent_before
+          in: query
+          description: With `sent` or `all`, the day (Pakistan time) before which a last SMS makes a candidate due again. Today or earlier; defaults to today.
+          schema:
+            type: string
+            format: date
+        - name: page[number]
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: page[size]
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: One page of candidates
+          headers:
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguageHeader'
+            Vary:
+              $ref: '#/components/headers/VaryLanguageHeaders'
+            X-Request-Id:
+              $ref: '#/components/headers/RequestIdHeader'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                candidates:
+                  value:
+                    data:
+                      - id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
+                        full_name: Ahmed Khan
+                        registration_number: 500001
+                        mobile_number_masked: '+92300*****12'
+                        sms_state: sent
+                        last_sms:
+                          status: sent
+                          created_at: '2026-11-30T09:00:00Z'
+                          sent_at: '2026-11-30T09:00:02Z'
+                    meta:
+                      summary:
+                        matching: 340
+                        sent: 140
+                        remaining: 200
+                      batch_limit: 500
+                      per_minute: 20
+                      applied_filters:
+                        status: verified
+                        sent: not_sent
+                      pagination:
+                        page: 1
+                        per_page: 25
+                        total_count: 200
+                        total_pages: 8
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-01T09:00:01Z'
+                    errors: []
+        '400':
+          description: Invalid query parameter
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
+        '422':
+          description: The message cannot be sent in bulk
+  /api/v1/admin/bulk_sms:
+    get:
+      summary: Recent bulk SMS batches
+      description: >-
+        The 50 most recent batches, newest first, each with its per-status SMS counts (`pending`,
+        `sent`, `failed`, `skipped`). Requires the developer-only `send_bulk_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: Recent batches
+          headers:
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguageHeader'
+            Vary:
+              $ref: '#/components/headers/VaryLanguageHeaders'
+            X-Request-Id:
+              $ref: '#/components/headers/RequestIdHeader'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
+    post:
+      summary: Start a bulk SMS
+      description: >-
+        Takes the first `limit` candidates due in the chosen mode, records them as a batch with one
+        waiting SMS each, and queues the SMS one at a time, `send_interval_seconds` apart (about 20 a
+        minute, since send.pk has no bulk API). A batch started while another is still sending
+        queues behind it (`sends_until`). Each candidate gets their own language's template, or the
+        other one when theirs is not set up; name and country are filled in. Requires the
+        developer-only `send_bulk_sms` and an `Idempotency-Key`. Call it again for the next group;
+        candidates already sent the message are skipped.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKeyHeader'
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminBulkSmsRequest'
+      responses:
+        '201':
+          description: Batch started; its SMS are queued
+          headers:
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguageHeader'
+            Vary:
+              $ref: '#/components/headers/VaryLanguageHeaders'
+            X-Request-Id:
+              $ref: '#/components/headers/RequestIdHeader'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                started:
+                  value:
+                    data:
+                      id: 9d3a2b9e-4a5c-4f3b-8c64-0a7f6d1f2e10
+                      message_code: kit_reminder
+                      message_name: Kit reminder
+                      workflow_stage_code: verified
+                      filters:
+                        sent: not_sent
+                      requested_limit: 200
+                      selected_count: 200
+                      counts:
+                        pending: 200
+                        sent: 0
+                        failed: 0
+                        skipped: 0
+                      send_interval_seconds: 3
+                      sends_until: '2026-12-01T09:09:57Z'
+                      created_by:
+                        id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
+                        role: developer
+                      created_at: '2026-12-01T09:00:00Z'
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-01T09:00:01Z'
+                    errors: []
+        '400':
+          description: Missing Idempotency-Key header
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
+        '422':
+          description: >-
+            The message cannot be sent in bulk, the limit is not 1 to 500, or no candidate is left to
+            send to (`bulk_sms_nothing_to_send`)
+  /api/v1/admin/bulk_sms/{id}:
+    get:
+      summary: One bulk SMS batch with each candidate's SMS
+      description: >-
+        The batch, its counts, and one item per candidate: `pending` until it is sent, then `sent`,
+        `failed` (with send.pk's error code) or `skipped` (e.g. `candidate_inactive`). Failed and
+        skipped candidates are eligible for a later batch. Requires the developer-only `send_bulk_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The batch with its items
+          headers:
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguageHeader'
+            Vary:
+              $ref: '#/components/headers/VaryLanguageHeaders'
+            X-Request-Id:
+              $ref: '#/components/headers/RequestIdHeader'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
         '404':
           description: No such batch
   /api/v1/admin/ai_call_operational_settings:

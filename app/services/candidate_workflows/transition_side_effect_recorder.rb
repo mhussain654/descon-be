@@ -14,7 +14,7 @@ module CandidateWorkflows
       record_protection_record!
       record_outcome!
       record_flight_detail!
-      notify_candidate!
+      notify_candidate! unless @transition[:silent]
       PostTransitionEventRecorder.call(
         history_entry: @history_entry,
         context: @context,

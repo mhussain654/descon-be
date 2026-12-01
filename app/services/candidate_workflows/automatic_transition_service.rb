@@ -13,7 +13,9 @@ module CandidateWorkflows
   # to the first step of the country's next phase -- Tasheer registration (KSA)
   # or the visa (UAE, Oman and the common process). A Qatar candidate stays at
   # Fee Paid: staff must share the documents with the Qatar BU first and then
-  # confirm "Documents Shared with Qatar BU" themselves.
+  # confirm "Documents Shared with Qatar BU" themselves. After approved
+  # documents, a KSA candidate whose GAMCA / Wafid report was approved also
+  # passes the medical stages (CandidateWorkflows::GamcaReportMedicalPass).
   class AutomaticTransitionService < ApplicationService
     EVENT_TARGETS = {
       assignment_created: 'documents_pending',
@@ -35,6 +37,7 @@ module CandidateWorkflows
       return assignment.current_workflow_stage if stays_at_current_stage?
 
       advance_one_stage! while current_position < target_process_stage.position && advanceable_next_stage
+      pass_medical_with_approved_report if @event == :documents_reviewed
       assignment.current_workflow_stage
     end
 
@@ -42,6 +45,12 @@ module CandidateWorkflows
 
     def assignment
       @assignment ||= @candidate.current_assignment
+    end
+
+    def pass_medical_with_approved_report
+      return unless GamcaReportMedicalPass.call(candidate: @candidate, actor: @actor, request_id: transition_request_id)
+
+      assignment.reload
     end
 
     # The store reviewer account stays at Enrolled (see StoreReview::Account).

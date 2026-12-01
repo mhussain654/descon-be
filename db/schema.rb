@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -165,6 +165,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_110000) do
     t.index ["public_id"], name: "index_bulk_call_batches_on_public_id", unique: true
     t.index ["robocall_voice_id"], name: "index_bulk_call_batches_on_robocall_voice_id"
     t.check_constraint "requested_limit > 0 AND selected_count > 0", name: "bulk_call_batches_counts_positive"
+  end
+
+  create_table "bulk_sms_batches", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.bigint "created_by_id", null: false
+    t.string "message_code", null: false
+    t.string "message_name"
+    t.string "workflow_stage_code"
+    t.jsonb "filters", default: {}, null: false
+    t.integer "requested_limit", null: false
+    t.integer "selected_count", null: false
+    t.integer "send_interval_seconds", null: false
+    t.datetime "sends_until", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_bulk_sms_batches_on_created_at"
+    t.index ["created_by_id"], name: "index_bulk_sms_batches_on_created_by_id"
+    t.index ["public_id"], name: "index_bulk_sms_batches_on_public_id", unique: true
+    t.check_constraint "requested_limit > 0 AND selected_count > 0 AND send_interval_seconds > 0", name: "bulk_sms_batches_counts_positive"
   end
 
   create_table "campaigns", force: :cascade do |t|
@@ -552,7 +571,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_110000) do
     t.index ["candidate_stage_history_id"], name: "index_candidate_medical_results_on_candidate_stage_history_id", unique: true
     t.index ["public_id"], name: "index_candidate_medical_results_on_public_id", unique: true
     t.index ["recorded_by_id"], name: "index_candidate_medical_results_on_recorded_by_id"
-    t.check_constraint "outcome_code::text = ANY (ARRAY['fit'::character varying::text, 'unfit'::character varying::text])", name: "candidate_medical_results_outcome_code_values"
+    t.check_constraint "outcome_code::text = ANY (ARRAY['fit'::character varying, 'unfit'::character varying, 'not_required'::character varying]::text[])", name: "candidate_medical_results_outcome_code_values"
   end
 
   create_table "candidate_otp_challenges", force: :cascade do |t|
@@ -674,6 +693,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_110000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "sent_by_id"
+    t.bigint "bulk_sms_batch_id"
+    t.index ["bulk_sms_batch_id"], name: "index_candidate_sms_deliveries_on_bulk_sms_batch_id"
     t.index ["candidate_assignment_id"], name: "index_candidate_sms_deliveries_on_candidate_assignment_id"
     t.index ["candidate_id"], name: "index_candidate_sms_deliveries_on_candidate_id"
     t.index ["dedupe_key"], name: "index_candidate_sms_deliveries_on_dedupe_key", unique: true
@@ -1386,6 +1407,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_110000) do
   add_foreign_key "bulk_call_batch_items", "candidates"
   add_foreign_key "bulk_call_batches", "robocall_voices"
   add_foreign_key "bulk_call_batches", "users", column: "created_by_id"
+  add_foreign_key "bulk_sms_batches", "users", column: "created_by_id"
   add_foreign_key "campaigns", "countries"
   add_foreign_key "campaigns", "users", column: "created_by_id"
   add_foreign_key "candidate_ai_call_events", "candidate_ai_calls"
@@ -1439,6 +1461,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_110000) do
   add_foreign_key "candidate_refresh_tokens", "candidate_refresh_tokens", column: "replaced_by_id", on_delete: :nullify
   add_foreign_key "candidate_refresh_tokens", "candidate_sessions"
   add_foreign_key "candidate_sessions", "candidates"
+  add_foreign_key "candidate_sms_deliveries", "bulk_sms_batches"
   add_foreign_key "candidate_sms_deliveries", "candidate_assignments"
   add_foreign_key "candidate_sms_deliveries", "candidates"
   add_foreign_key "candidate_sms_deliveries", "users", column: "sent_by_id"

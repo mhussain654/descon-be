@@ -36,6 +36,7 @@ ur:
       view_authentication_logs: "عملے اور امیدواروں کے لاگ ان دیکھنا"
       send_candidate_otp: "امیدوار کو لاگ ان کوڈ (او ٹی پی) بھیجنا"
       edit_candidate_cnic: "امیدوار کا شناختی کارڈ نمبر درست کرنا"
+      send_bulk_sms: "گروہی ایس ایم ایس بھیجیں"
       record_manual_payment: "امیدوار کی فیس ادا شدہ درج کرنا"
       view_admin_dashboard: "ایڈمن ڈیش بورڈ دیکھنا"
       view_mps_dashboard: "آپریشنز ڈیش بورڈ دیکھنا"

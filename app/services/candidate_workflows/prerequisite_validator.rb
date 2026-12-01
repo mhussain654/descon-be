@@ -50,7 +50,7 @@ module CandidateWorkflows
     end
 
     def medical_fit_gate
-      return allowed_result if latest_medical_result&.fit?
+      return allowed_result if latest_medical_result&.passed?
 
       blocked_result(field: 'candidate_workflow_transition.to_stage_code', blocking_reasons: ['medical_fit_required'])
     end

@@ -38,6 +38,8 @@ module CandidateWorkflows
       @reason_code = resolved_reason_code(transition_options[:reason_code])
       @note = transition_options[:note].to_s.strip.presence
       @evidence = normalized_evidence(transition_options[:evidence])
+      # A move the system makes on the candidate's behalf that they should not hear about (no stage SMS or call).
+      @silent = transition_options[:silent] == true
     end
 
     def execute_transition
@@ -135,7 +137,8 @@ module CandidateWorkflows
         request_id: @request_id,
         reason_code: @reason_code,
         note: @note,
-        evidence: @evidence
+        evidence: @evidence,
+        silent: @silent
       }
     end
   end

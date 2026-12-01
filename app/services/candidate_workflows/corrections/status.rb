@@ -119,10 +119,10 @@ module CandidateWorkflows
         nil
       end
 
-      # Medically fit, or moved on beyond the process's medical stages (an unfit
+      # Medically fit (or medical not required), or moved on beyond the process's medical stages (an unfit
       # candidate is held at the result stage, so may still be rebooked).
       def past_medical?
-        return true if @assignment.candidate_medical_results.latest_first.first&.fit?
+        return true if @assignment.candidate_medical_results.latest_first.first&.passed?
 
         current_position = @assignment.current_mobilization_process_stage&.position
         last_medical_position = medical_process_positions.max

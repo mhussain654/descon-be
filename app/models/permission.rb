@@ -41,7 +41,8 @@ class Permission < ApplicationRecord
     { code: 'manage_reference_data' },
     { code: 'view_authentication_logs' },
     { code: 'send_candidate_otp' },
-    { code: 'edit_candidate_cnic' }
+    { code: 'edit_candidate_cnic' },
+    { code: 'send_bulk_sms' }
   ].freeze
 
   # The developer role's by default (seeds and migrations grant them to it
@@ -58,12 +59,13 @@ class Permission < ApplicationRecord
   # signed in and when (staff logins, candidate OTPs and app use), and sending
   # a candidate a new sign-in code from the candidate page (the code is shown
   # to the developer once, to read out when the SMS is late), and correcting a
-  # candidate's CNIC (their login identifier). The
+  # candidate's CNIC (their login identifier), and sending one SMS to many
+  # candidates at once (the Bulk SMS page). The
   # communications log and placing bulk calls are open to staff.
   DEVELOPER_ONLY_PERMISSIONS = %w[
     manage_app_settings access_communications_menu manage_ai_call_settings correct_workflow_details
     view_job_logs record_manual_payment view_uploaded_documents manage_reference_data
-    view_authentication_logs send_candidate_otp edit_candidate_cnic
+    view_authentication_logs send_candidate_otp edit_candidate_cnic send_bulk_sms
   ].freeze
 
   has_many :role_permissions, dependent: :destroy

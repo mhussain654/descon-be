@@ -82,7 +82,7 @@ module AiCalls
       return false unless MobilizationProcesses::Definitions.action_type_for(@workflow_stage_code) == 'medical_outcome'
 
       latest = assignment.candidate_medical_results.latest_first.first
-      latest.present? && !latest.fit?
+      latest.present? && !latest.passed?
     end
 
     def already_called?(assignment)

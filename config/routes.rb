@@ -101,6 +101,7 @@ Rails.application.routes.draw do
           resources :workflow_transitions, only: %i[index create], controller: :candidate_workflow_transitions
           resources :qvc_attempts, only: %i[index create update], controller: :candidate_qvc_attempts
           resources :medical_results, only: %i[index create], controller: :candidate_medical_results
+          resource :medical_skip, only: :create, controller: :candidate_medical_skips
           resources :visa_decisions, only: %i[index create], controller: :candidate_visa_decisions do
             resource :visa_copy_access, only: :create, controller: :candidate_visa_decision_visa_copy_accesses
           end
@@ -146,6 +147,10 @@ Rails.application.routes.draw do
         resources :robocall_voices, only: %i[index create update]
         resources :bulk_calls, only: %i[index show create] do
           get :candidates, on: :collection
+        end
+        resources :bulk_sms, only: %i[index show create], controller: :bulk_sms do
+          get :candidates, on: :collection
+          get :templates, on: :collection
         end
         resources :training_videos, only: %i[index create update destroy] do
           post :upload, on: :collection

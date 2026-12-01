@@ -61,7 +61,10 @@ module DocumentChecklists
     ].freeze
 
     COUNTRY_ADDITIONS = {
-      'saudi_arabia' => [['gamca_medical_report', :single]],
+      # Optional: the medical is booked after nomination. A candidate who already has
+      # a report may upload it, and once approved the medical stages are passed
+      # (CandidateWorkflows::GamcaReportMedicalPass).
+      'saudi_arabia' => [['gamca_medical_report', :single, { requirement_level: 'optional' }]],
       'qatar' => [
         ['police_character', :single], ['polio_certificate', :single],
         ['qatar_driving_licence', :two_sided, { driver_only: true }]
