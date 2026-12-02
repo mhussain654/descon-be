@@ -33,7 +33,8 @@ module Admin
           accepted_rows: @batch.accepted_rows, rejected_rows: @batch.rejected_rows,
           skipped_rows: @batch.skipped_rows, committed_rows: @batch.committed_rows,
           imported_rows: @batch.imported_rows, error_code: @batch.error_code,
-          campaign: self.class.campaign(@batch.campaign)
+          campaign: self.class.campaign(@batch.campaign),
+          imported_by: ::Users::ActorReference.call(@batch.actor)
         }
       end
 

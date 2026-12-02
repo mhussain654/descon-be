@@ -16,7 +16,7 @@ module Admin
           counts: CandidateSmsDelivery::STATUSES.index_with { |status| @counts.fetch(status, 0) },
           send_interval_seconds: @batch.send_interval_seconds,
           sends_until: @batch.sends_until.utc.iso8601,
-          created_by: { id: @batch.created_by.public_id, role: @batch.created_by.role },
+          created_by: ::Users::ActorReference.call(@batch.created_by),
           created_at: @batch.created_at.utc.iso8601
         )
       end

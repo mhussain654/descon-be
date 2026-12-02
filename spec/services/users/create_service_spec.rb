@@ -21,7 +21,7 @@ RSpec.describe Users::CreateService do
   it 'refuses to invite a developer: that role is given only from the Rails console' do
     actor = create(:user, role: 'admin')
 
-    expect { call(actor:, attributes: { email: 'dev@example.com', role: 'developer' }) }
+    expect { call(actor:, attributes: { name: 'New Staff', email: 'dev@example.com', role: 'developer' }) }
       .to raise_error(ValidationError)
     expect(User.find_by(email: 'dev@example.com')).to be_nil
   end
@@ -29,7 +29,7 @@ RSpec.describe Users::CreateService do
   it 'creates an invited staff user, records an audit event, and enqueues invitation delivery' do
     actor = create(:user, role: 'admin')
 
-    user = call(actor:, attributes: { email: 'new.staff@example.com', role: 'hr' })
+    user = call(actor:, attributes: { name: 'New Staff', email: 'new.staff@example.com', role: 'hr' })
 
     expect(user).to be_persisted
     expect(user.email).to eq('new.staff@example.com')
@@ -39,12 +39,22 @@ RSpec.describe Users::CreateService do
     expect(Users::InvitationDeliveryJob).to have_been_enqueued.with(user.id)
   end
 
+  it 'saves the name and refuses a staff account without one' do
+    actor = create(:user, role: 'admin')
+
+    expect(call(actor:, attributes: { name: '  Sana   Iqbal ', email: 'named@example.com', role: 'hr' }).name)
+      .to eq('Sana Iqbal')
+    expect { call(actor:, attributes: { name: ' ', email: 'nameless@example.com', role: 'hr' }) }
+      .to raise_error(ValidationError) { |error| expect(error.field).to eq('user.name') }
+    expect(User.find_by(email: 'nameless@example.com')).to be_nil
+  end
+
   it 'raises a field-addressable validation error when the email is already taken' do
     actor = create(:user, role: 'admin')
     create(:user, email: 'duplicate.staff@example.com')
 
     expect do
-      call(actor:, attributes: { email: 'duplicate.staff@example.com', role: 'finance' })
+      call(actor:, attributes: { name: 'New Staff', email: 'duplicate.staff@example.com', role: 'finance' })
     end.to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors.attribute_names).to include(:email) }
   end
 
@@ -54,9 +64,8 @@ RSpec.describe Users::CreateService do
 
     allow(User).to receive(:create!).and_raise(ActiveRecord::RecordNotUnique, race_error_message)
 
-    expect { call(actor:, attributes: { email: 'race@example.com', role: 'finance' }) }.to raise_error(
-      ActiveRecord::RecordInvalid
-    ) do |error|
+    attributes = { name: 'New Staff', email: 'race@example.com', role: 'finance' }
+    expect { call(actor:, attributes:) }.to raise_error(ActiveRecord::RecordInvalid) do |error|
       expect(error.record.email).to eq('race@example.com')
       expect(error.record.errors.attribute_names).to include(:email)
     end

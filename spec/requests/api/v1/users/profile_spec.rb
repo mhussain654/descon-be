@@ -161,6 +161,32 @@ RSpec.describe 'API V1 User Profile', type: :request do
       expect(response.parsed_body.dig('errors', 0, 'field')).to eq('profile.selected_campaign_id')
     end
 
+    it 'lets staff set their own name, records old and new name, and leaves the campaign alone' do
+      campaign = create(:campaign)
+      user.update!(name: 'Adil', selected_campaign: campaign)
+
+      patch '/api/v1/users/profile', params: { profile: { name: '  Adil   Raza ' } }, headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig('data', 'name')).to eq('Adil Raza')
+      expect(user.reload).to have_attributes(name: 'Adil Raza', selected_campaign: campaign)
+      expect(AuditEvent.find_by!(action_code: 'staff_user_renamed', entity_id: user.id))
+        .to have_attributes(actor: user, metadata: include('before' => { 'name' => 'Adil' },
+                                                           'after' => { 'name' => 'Adil Raza' }))
+    end
+
+    it 'refuses a blank name, and records nothing when the name is unchanged' do
+      user.update!(name: 'Adil')
+
+      patch '/api/v1/users/profile', params: { profile: { name: ' ' } }, headers: headers
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('profile.name')
+
+      patch '/api/v1/users/profile', params: { profile: { name: 'Adil' } }, headers: headers
+      expect(response).to have_http_status(:ok)
+      expect(AuditEvent.where(action_code: 'staff_user_renamed')).not_to exist
+    end
+
     it 'rejects an unauthenticated request' do
       patch '/api/v1/users/profile', params: { profile: { selected_campaign_id: '' } }
 

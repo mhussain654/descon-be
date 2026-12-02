@@ -34,6 +34,7 @@ module Admin
     def context_attributes
       {
         candidate_id: @event.candidate&.public_id,
+        candidate_name: @event.candidate&.full_name,
         reason_code: @event.reason_code,
         request_id: @event.request_id,
         occurred_at: @event.occurred_at.utc.iso8601,
@@ -44,7 +45,7 @@ module Admin
     def actor_reference
       return nil if @event.actor.blank?
 
-      { id: @event.actor.public_id, role: @event.actor.role }
+      ::Users::ActorReference.call(@event.actor)
     end
   end
 end

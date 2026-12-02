@@ -52,7 +52,7 @@ module Admin
           reason: event.note,
           changes: event.metadata['changes'] || {},
           sms_requested: event.metadata['sms_requested'],
-          actor: event.actor && { id: event.actor.public_id, role: event.actor.role }
+          actor: ::Users::ActorReference.call(event.actor)
         }
       end
     end

@@ -9,6 +9,7 @@ module Users
     def as_json(*)
       {
         id: @user.public_id,
+        name: @user.name,
         email: @user.email,
         role: @user.role,
         staff_state: @user.staff_state,

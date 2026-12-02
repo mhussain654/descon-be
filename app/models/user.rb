@@ -4,6 +4,8 @@
 # acts on candidates, documents, payments, workflow, and communications, gated by its role's
 # permissions and its own invited/active/suspended lifecycle state.
 class User < ApplicationRecord
+  NAME_MAX_LENGTH = 100
+
   devise :database_authenticatable, :recoverable, :lockable, :validatable
 
   STAFF_ROLE_CODES = %w[admin hr mps finance management developer].freeze
@@ -66,6 +68,9 @@ class User < ApplicationRecord
   validates :email, uniqueness: { case_sensitive: false }
   validates :role, presence: true, inclusion: { in: STAFF_ROLE_CODES }
   validates :staff_state, presence: true, inclusion: { in: STAFF_STATES }
+  validates :name, length: { maximum: NAME_MAX_LENGTH }
+  # Spaces squeezed; a blank name is no name yet.
+  normalizes :name, with: ->(name) { name.squish.presence }
 
   delegate :permissions, to: :staff_role
 

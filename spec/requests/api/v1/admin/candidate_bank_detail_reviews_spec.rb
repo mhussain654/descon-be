@@ -27,8 +27,8 @@ RSpec.describe 'API V1 Admin Candidate Bank Detail Reviews', type: :request do
 
       expect(response).to have_http_status(:created)
       expect(response.parsed_body.fetch('data')).to include(
-        'status' => 'verified', 'rejection_reason' => nil, 'reviewed_by' => { 'id' => finance.public_id,
-                                                                              'role' => 'finance' }
+        'status' => 'verified', 'rejection_reason' => nil,
+        'reviewed_by' => { 'id' => finance.public_id, 'role' => 'finance', 'name' => finance.name }
       )
     end
 

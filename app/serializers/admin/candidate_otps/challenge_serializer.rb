@@ -25,7 +25,7 @@ module Admin
 
       def sent_by
         actor = @challenge.sent_by
-        actor && { id: actor.public_id, role: actor.role }
+        ::Users::ActorReference.call(actor)
       end
     end
   end

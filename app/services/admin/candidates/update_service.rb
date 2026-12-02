@@ -45,6 +45,10 @@ module Admin
       # Symbols, not strings -- `@provided_fields` comes from a
       # double-splatted keyword-argument hash, whose keys are always symbols.
       ASSIGNMENT_FIELD_CODES = %i[country_code project_code craft_code campaign_id].freeze
+      AUDITED_CANDIDATE_FIELDS = %w[
+        cnic full_name mobile_number email passport_number preferred_locale
+        next_of_kin_name next_of_kin_relationship next_of_kin_mobile_number next_of_kin_cnic
+      ].freeze
       FIELD_VALIDATIONS = {
         cnic: :validate_cnic!, full_name: :validate_full_name!, mobile_number: :validate_mobile_number!,
         email: :validate_email!, passport_number: :validate_passport_number!,
@@ -81,6 +85,7 @@ module Admin
 
       def save_changes!
         CandidateAssignment.transaction do
+          @values_before = audited_values
           update_candidate!
           update_assignment! if assignment_fields_provided? || provided?(:registration_number)
           record_audit!
@@ -362,8 +367,21 @@ module Admin
           actor: @params.actor,
           candidate: @params.candidate,
           action_code: 'candidate_updated',
-          changed_fields: @provided_fields.map(&:to_s)
+          changed_fields: @provided_fields.map(&:to_s),
+          field_changes: ::AuditEvent::FieldChanges.between(@values_before, audited_values)
         )
+      end
+
+      # Every value this edit can change, for the audit log's old -> new values.
+      def audited_values
+        @params.candidate.slice(*AUDITED_CANDIDATE_FIELDS).symbolize_keys.merge(audited_assignment_values)
+      end
+
+      def audited_assignment_values
+        return {} if assignment.blank?
+
+        { country: assignment.country.code, project: assignment.project.code, craft: assignment.craft.code,
+          campaign: assignment.campaign&.name, registration_number: assignment.registration_number }
       end
     end
     # rubocop:enable Metrics/ClassLength

@@ -14,6 +14,7 @@ module Users
 
     def call
       DeveloperRoleGuard.ensure_assignable!(@attributes.fetch(:role), actor: @actor)
+      require_name!
       raise ForbiddenError if direct? && @actor&.role != 'developer'
 
       user = create_user_with_audit!
@@ -36,7 +37,8 @@ module Users
     end
 
     def user_attributes
-      base = { email: @attributes.fetch(:email), role: @attributes.fetch(:role), invited_by: @actor }
+      base = { name: @attributes[:name], email: @attributes.fetch(:email), role: @attributes.fetch(:role),
+               invited_by: @actor }
       return base.merge(staff_state: 'invited') unless direct?
 
       base.merge(staff_state: 'active', password: @attributes[:password],
@@ -60,7 +62,14 @@ module Users
     end
 
     def audit_state(user)
-      { role: user.role, staff_state: user.staff_state }
+      { name: user.name, role: user.role, staff_state: user.staff_state }
+    end
+
+    # Every new staff account needs a name: it is how their actions are shown across the app and the audit log.
+    def require_name!
+      return if @attributes[:name].to_s.squish.present?
+
+      raise ValidationError.new(field: 'user.name', message: I18n.t('api.errors.staff_name_required'))
     end
   end
 end

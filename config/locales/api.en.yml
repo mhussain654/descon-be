@@ -64,6 +64,7 @@ en:
       unsupported_filter: "One or more filters are not supported."
       unsupported_sort: "The requested sort order is not supported."
       unsupported_attribute: "One or more attributes are not allowed."
+      staff_name_required: "Enter the staff member's name."
       staff_state_invalid: "Select a valid staff state."
       staff_state_transition_invalid: "Invited users must activate their account through invitation acceptance."
       self_suspension_forbidden: "You cannot suspend your own account."

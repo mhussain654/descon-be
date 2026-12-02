@@ -36,7 +36,7 @@ RSpec.describe 'API V1 Users Management', type: :request do
 
       perform_enqueued_jobs do
         post '/api/v1/users',
-             params: { user: { email: 'invited.staff@example.com', role: 'hr' } },
+             params: { user: { name: 'New Staff', email: 'invited.staff@example.com', role: 'hr' } },
              headers: { 'Authorization' => "Bearer #{login_as(admin)}" }
       end
 
@@ -55,7 +55,7 @@ RSpec.describe 'API V1 Users Management', type: :request do
       hr_user = create(:user, role: 'hr', password: admin_password)
 
       post '/api/v1/users',
-           params: { user: { email: 'forbidden.staff@example.com', role: 'mps' } },
+           params: { user: { name: 'New Staff', email: 'forbidden.staff@example.com', role: 'mps' } },
            headers: { 'Authorization' => "Bearer #{login_as(hr_user)}" }
 
       expect(response).to have_http_status(:forbidden)
@@ -67,7 +67,7 @@ RSpec.describe 'API V1 Users Management', type: :request do
       create(:user, email: 'duplicate.staff@example.com')
 
       post '/api/v1/users',
-           params: { user: { email: 'duplicate.staff@example.com', role: 'finance' } },
+           params: { user: { name: 'New Staff', email: 'duplicate.staff@example.com', role: 'finance' } },
            headers: { 'Authorization' => "Bearer #{login_as(admin)}" }
 
       expect(response).to have_http_status(:unprocessable_content)
@@ -78,7 +78,7 @@ RSpec.describe 'API V1 Users Management', type: :request do
       admin = create(:user, role: 'admin', password: admin_password)
 
       post '/api/v1/users',
-           params: { user: { email: 'invalid-role@example.com', role: 'ghost_role' } },
+           params: { user: { name: 'New Staff', email: 'invalid-role@example.com', role: 'ghost_role' } },
            headers: { 'Authorization' => "Bearer #{login_as(admin)}" }
 
       expect(response).to have_http_status(:unprocessable_content)
@@ -89,7 +89,7 @@ RSpec.describe 'API V1 Users Management', type: :request do
       admin = create(:user, role: 'admin', password: admin_password)
 
       post '/api/v1/users',
-           params: { user: { email: 'mass-assign@example.com', role: 'hr', active: true } },
+           params: { user: { name: 'New Staff', email: 'mass-assign@example.com', role: 'hr', active: true } },
            headers: { 'Authorization' => "Bearer #{login_as(admin)}" }
 
       expect(response).to have_http_status(:unprocessable_content)
@@ -100,7 +100,7 @@ RSpec.describe 'API V1 Users Management', type: :request do
       admin = create(:user, role: 'admin', password: admin_password)
 
       post '/api/v1/users',
-           params: { user: { email: 'mass-assign-ur@example.com', role: 'hr', active: true } },
+           params: { user: { name: 'New Staff', email: 'mass-assign-ur@example.com', role: 'hr', active: true } },
            headers: { 'Authorization' => "Bearer #{login_as(admin)}", 'X-Locale' => 'ur' }
 
       expect(response).to have_http_status(:unprocessable_content)
@@ -116,7 +116,7 @@ RSpec.describe 'API V1 Users Management', type: :request do
 
     def create_directly(actor, password: new_password, confirmation: new_password)
       post '/api/v1/users',
-           params: { user: { email: 'direct.staff@example.com', role: 'hr', password:,
+           params: { user: { name: 'New Staff', email: 'direct.staff@example.com', role: 'hr', password:,
                              password_confirmation: confirmation } },
            headers: { 'Authorization' => "Bearer #{login_as(actor)}" }
     end
@@ -159,6 +159,24 @@ RSpec.describe 'API V1 Users Management', type: :request do
   end
 
   describe 'PATCH /api/v1/users/:id' do
+    it 'renames a staff member, records old and new name, and keeps their sessions' do
+      admin = create(:user, role: 'admin', password: admin_password, email: 'renaming-admin@example.com')
+      target = create(:user, role: 'hr', name: 'Bilal', password: admin_password, email: 'rename-target@example.com')
+      target_access_token = login_as(target)
+
+      patch "/api/v1/users/#{target.public_id}",
+            params: { user: { name: 'Bilal Ahmed' } },
+            headers: { 'Authorization' => "Bearer #{login_as(admin)}" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig('data', 'user', 'name')).to eq('Bilal Ahmed')
+      expect(AuditEvent.find_by!(action_code: 'staff_user_renamed', entity_id: target.id))
+        .to have_attributes(actor: admin, metadata: include('before' => { 'name' => 'Bilal' },
+                                                            'after' => { 'name' => 'Bilal Ahmed' }))
+      get '/api/v1/users/profile', headers: { 'Authorization' => "Bearer #{target_access_token}" }
+      expect(response).to have_http_status(:ok)
+    end
+
     it 'allows an authorized admin to change role and revokes the target sessions immediately' do
       admin = create(:user, role: 'admin', password: admin_password, email: 'acting-admin@example.com')
       target = create(:user, role: 'hr', password: admin_password, email: 'target-user@example.com')

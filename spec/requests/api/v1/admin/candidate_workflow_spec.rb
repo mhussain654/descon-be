@@ -224,6 +224,25 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     expect(response.parsed_body.dig('data', 'allowed_next_transitions', 0, 'blocking_reasons')).to eq([])
   end
 
+  it 'reports the status of the current GAMCA / Wafid medical report, or null when none was uploaded' do
+    actor = create(:user, role: 'mps')
+    candidate = create(:candidate)
+    assignment = create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('documents_pending'))
+    fetch_report_status = lambda do
+      get "/api/v1/admin/candidates/#{candidate.public_id}/workflow_transitions",
+          headers: { 'Authorization' => "Bearer #{access_token_for(actor)}" }
+      response.parsed_body.dig('data', 'medical_report_status')
+    end
+
+    expect(fetch_report_status.call).to be_nil
+
+    report = create_uploaded_requirement(assignment:, code: 'gamca_medical_report')
+    expect(fetch_report_status.call).to eq('uploaded')
+
+    report.update!(status_code: 'verified', verified_by: actor, verified_at: Time.current)
+    expect(fetch_report_status.call).to eq('verified')
+  end
+
   it 'returns no next transitions once the workflow is at terminal mobilized' do
     actor = create(:user, role: 'mps')
     candidate = create(:candidate)

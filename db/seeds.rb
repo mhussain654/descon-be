@@ -55,7 +55,6 @@ permission_ids_by_code = Permission.pluck(:code, :id).to_h
     view_workflow
     view_payments
     view_communications
-    view_audit_events
     view_management_dashboard
     view_reports
   ]

@@ -50,14 +50,12 @@ module Admin
       }.compact
     end
 
-    # No display name exists on User -- role is the only safe, non-personal
-    # identifier the backend has to give (the frontend translates it into a
-    # localized label; never a raw id or an invented name).
+    # Who approved or rejected the document: their role and name.
     def serialized_reviewer
       reviewer = document.verified_by
       return if reviewer.blank?
 
-      { id: reviewer.public_id, role: reviewer.role }
+      ::Users::ActorReference.call(reviewer)
     end
 
     def pcc_metadata

@@ -34,7 +34,7 @@ module Admin
 
     def reviewed_by
       reviewer = @bank_detail.reviewed_by
-      reviewer && { id: reviewer.public_id, role: reviewer.role }
+      ::Users::ActorReference.call(reviewer)
     end
 
     def serialized_candidate

@@ -15,10 +15,17 @@ module Admin
     # A handful of *AuditRecorder call sites store a free-typed value under
     # these keys (a staff-entered investigation `reason`, the raw
     # `previous_value`/`new_value` of a corrected payment field, or an
-    # arbitrary-shaped `before`/`after`/`details`/`evidence` hash) -- never
-    # approved for display, even though no current writer happens to put
-    # anything sensitive there today.
-    BLOCKED_KEYS = %w[reason field previous_value new_value before after details evidence].freeze
+    # arbitrary-shaped `details`/`evidence` hash) -- never approved for
+    # display, even though no current writer happens to put anything
+    # sensitive there today.
+    BLOCKED_KEYS = %w[reason field previous_value new_value details evidence].freeze
+
+    # What a change did, field by field, for the developer-only audit log:
+    # `changes` is { field => [old, new] } and `before`/`after` are
+    # { field => value }. Only plain values are shown, and identity or bank
+    # numbers are masked again here (AuditEvent::FieldChanges), whatever the
+    # writer stored.
+    CHANGE_KEYS = %w[changes before after].freeze
 
     # Every other metadata key observed across this app's *AuditRecorder
     # classes follows one of these suffixes: opaque public UUIDs (_id/_ids),
@@ -36,11 +43,31 @@ module Admin
       return {} if metadata.blank?
 
       metadata.each_with_object({}) do |(key, value), result|
-        next unless approved_key?(key.to_s)
-
-        result[key] = safe_value(value)
+        if CHANGE_KEYS.include?(key.to_s)
+          changes = safe_changes(key.to_s, value)
+          result[key] = changes if changes
+        elsif approved_key?(key.to_s)
+          result[key] = safe_value(value)
+        end
       end
     end
+
+    # `changes`: each field's [old, new] pair; `before`/`after`: each field's value. Anything not in that shape is
+    # dropped.
+    def self.safe_changes(key, value)
+      return unless value.is_a?(Hash)
+
+      value.each_with_object({}) do |(field, field_value), result|
+        if key == 'changes'
+          next unless field_value.is_a?(Array) && field_value.size == 2
+
+          result[field.to_s] = field_value.map { |item| ::AuditEvent::FieldChanges.display_value(field, item) }
+        else
+          result[field.to_s] = ::AuditEvent::FieldChanges.display_value(field, field_value)
+        end
+      end
+    end
+    private_class_method :safe_changes
 
     def self.approved_key?(key)
       return false if BLOCKED_KEYS.include?(key)

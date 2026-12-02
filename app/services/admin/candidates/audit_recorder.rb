@@ -7,11 +7,14 @@ module Admin
     # actions in an audit trail"), same shape as
     # CandidateWorkflows::VisaDecisionAuditRecorder.
     class AuditRecorder < ApplicationService
-      def initialize(actor:, candidate:, action_code:, changed_fields:)
+      # `field_changes` ({ field => [old, new] }, see AuditEvent::FieldChanges) is given for an edit, so the
+      # audit log can show what each field was and what it became.
+      def initialize(actor:, candidate:, action_code:, changed_fields:, field_changes: nil)
         @actor = actor
         @candidate = candidate
         @action_code = action_code
         @changed_fields = changed_fields
+        @field_changes = field_changes
       end
 
       def call = AuditEvent.create!(audit_event_attributes)
@@ -24,7 +27,8 @@ module Admin
         {
           candidate_public_id: @candidate.public_id,
           candidate_assignment_public_id: assignment&.public_id,
-          changed_fields: @changed_fields
+          changed_fields: @changed_fields,
+          changes: @field_changes
         }.compact
       end
 

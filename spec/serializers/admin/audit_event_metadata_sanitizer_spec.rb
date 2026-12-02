@@ -19,7 +19,7 @@ RSpec.describe Admin::AuditEventMetadataSanitizer do
       expect(described_class.sanitize('reason' => 'x', 'field' => 'status_code')).to eq({})
     end
 
-    %w[reason field previous_value new_value before after details evidence].each do |key|
+    %w[reason field previous_value new_value details evidence].each do |key|
       it "always drops the sensitive key \"#{key}\"" do
         expect(described_class.sanitize(key => 'anything')).to eq({})
       end
@@ -56,11 +56,32 @@ RSpec.describe Admin::AuditEventMetadataSanitizer do
       expect(described_class.sanitize(nil)).to eq({})
     end
 
-    it 'drops a nested object under before/after even though it would otherwise be an approved shape' do
-      result = described_class.sanitize('before' => { 'role' => 'hr' }, 'after' => { 'role' => 'admin' },
+    it 'shows before/after values field by field, masking identity numbers' do
+      result = described_class.sanitize('before' => { 'role' => 'hr', 'cnic' => '3520212345671' },
+                                        'after' => { 'role' => 'admin', 'cnic' => '3520212345679' },
                                         'status_code' => 'role_updated')
 
-      expect(result).to eq('status_code' => 'role_updated')
+      expect(result).to eq('before' => { 'role' => 'hr', 'cnic' => '*********5671' },
+                           'after' => { 'role' => 'admin', 'cnic' => '*********5679' },
+                           'status_code' => 'role_updated')
+    end
+
+    it 'shows each changed field as [old, new], masking identity and bank numbers' do
+      result = described_class.sanitize('changes' => { 'full_name' => ['Ali', 'Ali Khan'],
+                                                       'passport_number' => %w[AB1234567 AB7654321],
+                                                       'account_number' => [nil, '0123456789'] })
+
+      expect(result['changes']).to eq('full_name' => ['Ali', 'Ali Khan'],
+                                      'passport_number' => %w[*****4567 *****4321],
+                                      'account_number' => [nil, '******6789'])
+    end
+
+    it 'never shows a nested value inside a change, or a change that is not an [old, new] pair' do
+      result = described_class.sanitize('changes' => { 'details' => [{ 'a' => 1 }, 'x'], 'odd' => 'value' },
+                                        'before' => { 'nested' => { 'a' => 1 } }, 'after' => 'not a hash')
+
+      expect(result).to eq('changes' => { 'details' => ['(unavailable)', 'x'] },
+                           'before' => { 'nested' => '(unavailable)' })
     end
   end
 end

@@ -76,8 +76,21 @@ module Api
             allowed_next_transitions: ::CandidateWorkflows::AllowedTransitionsService.call(
               actor: current_user,
               candidate:
-            )
+            ),
+            medical_report_status:
           }
+        end
+
+        # The review status of the candidate's current GAMCA / Wafid medical
+        # report, or nil when they have not uploaded one -- shown on the medical
+        # stage card so staff can see a report is there before booking a medical.
+        def medical_report_status
+          assignment = candidate.current_assignment
+          return if assignment.blank?
+
+          assignment.candidate_documents.current_version.joins(:document_type)
+                    .find_by(document_types: { code: ::CandidateWorkflows::GamcaReportMedicalPass::REPORT_CODE })
+                    &.api_status
         end
 
         # Executes the transition via TransitionService and serializes the

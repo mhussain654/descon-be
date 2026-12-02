@@ -93,14 +93,14 @@ module Admin
         actor = @candidate_ai_call.triggered_by
         return nil if actor.blank?
 
-        { id: actor.public_id, role: actor.role }
+        ::Users::ActorReference.call(actor)
       end
 
       def serialized_reviewed_by
         actor = @candidate_ai_call.reviewed_by
         return nil if actor.blank?
 
-        { id: actor.public_id, role: actor.role }
+        ::Users::ActorReference.call(actor)
       end
     end
   end

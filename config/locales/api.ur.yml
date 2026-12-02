@@ -63,6 +63,7 @@ ur:
       unsupported_filter: "ایک یا زیادہ فلٹرز معاونت یافتہ نہیں ہیں۔"
       unsupported_sort: "درخواست کردہ ترتیب معاونت یافتہ نہیں ہے۔"
       unsupported_attribute: "ایک یا زیادہ خصوصیات کی اجازت نہیں ہے۔"
+      staff_name_required: "عملے کے رکن کا نام درج کریں۔"
       staff_state_invalid: "اسٹاف کی درست حالت منتخب کریں۔"
       staff_state_transition_invalid: "مدعو شدہ صارفین کو دعوت نامہ قبول کر کے اپنا اکاؤنٹ فعال کرنا ہوگا۔"
       self_suspension_forbidden: "آپ اپنا اکاؤنٹ خود معطل نہیں کر سکتے۔"

@@ -76,11 +76,12 @@ module Users
     end
 
     def write_audit_events!(user, before_state:)
+      write_name_change_audit!(user, before_state:)
       write_role_change_audit!(user, before_state:)
       write_state_change_audit!(user, before_state:)
     end
 
-    def audit_state(user) = { role: user.role, staff_state: user.staff_state }
+    def audit_state(user) = { name: user.name, role: user.role, staff_state: user.staff_state }
 
     def last_admin_field(user) = user.role == 'admin' ? 'user.staff_state' : 'user.role'
 
@@ -97,29 +98,26 @@ module Users
       )
     end
 
-    def write_role_change_audit!(user, before_state:)
-      return if before_state[:role] == user.role
+    def write_name_change_audit!(user, before_state:)
+      write_change_audit!(user, before_state:, attribute: :name, action_code: 'staff_user_renamed')
+    end
 
-      AuditLogger.call(
-        action_code: 'staff_user_role_changed',
-        actor: @actor,
-        target: user,
-        request_id: @request_id,
-        changes: { before: { role: before_state[:role] }, after: { role: user.role } }
-      )
+    def write_role_change_audit!(user, before_state:)
+      write_change_audit!(user, before_state:, attribute: :role, action_code: 'staff_user_role_changed')
     end
 
     def write_state_change_audit!(user, before_state:)
       action_code = state_change_action_code(before_state[:staff_state], user.staff_state)
-      return unless action_code
+      write_change_audit!(user, before_state:, attribute: :staff_state, action_code:) if action_code
+    end
 
-      AuditLogger.call(
-        action_code:,
-        actor: @actor,
-        target: user,
-        request_id: @request_id,
-        changes: { before: { staff_state: before_state[:staff_state] }, after: { staff_state: user.staff_state } }
-      )
+    # One audit event with the attribute's old and new value, when it changed.
+    def write_change_audit!(user, before_state:, attribute:, action_code:)
+      return if before_state[attribute] == user.public_send(attribute)
+
+      AuditLogger.call(action_code:, actor: @actor, target: user, request_id: @request_id,
+                       changes: { before: { attribute => before_state[attribute] },
+                                  after: { attribute => user.public_send(attribute) } })
     end
 
     def state_change_action_code(previous_state, current_state)

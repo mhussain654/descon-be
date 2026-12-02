@@ -54,7 +54,8 @@ RSpec.describe 'API V1 Admin Candidate OTPs', type: :request do
       expect(response.headers['Cache-Control']).to include('no-store')
       expect(data).to include('default_locale' => 'ur', 'sender_name' => 'DESCON MPS')
       expect(data['otps'].pluck('status')).to eq(%w[pending expired])
-      expect(data['otps'].first['sent_by']).to eq('id' => developer.public_id, 'role' => 'developer')
+      expect(data['otps'].first['sent_by']).to eq('id' => developer.public_id, 'role' => 'developer',
+                                                  'name' => developer.name)
       expect(data['otps'].last['sent_by']).to be_nil
       expect(data['otps'].flat_map(&:keys)).not_to include('code', 'code_digest')
     end

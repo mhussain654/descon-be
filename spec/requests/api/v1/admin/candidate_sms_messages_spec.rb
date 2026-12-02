@@ -87,7 +87,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
       expect(response).to have_http_status(:created)
       expect(response.parsed_body.fetch('data')).to include(
         'message_code' => 'visa_issued', 'locale' => 'ur', 'status' => 'pending',
-        'sent_by' => { 'id' => staff.public_id, 'role' => 'admin' }
+        'sent_by' => { 'id' => staff.public_id, 'role' => 'admin', 'name' => staff.name }
       )
       expect(CandidateSmsDelivery.sole.variables).to eq('country' => 'قطر')
     end

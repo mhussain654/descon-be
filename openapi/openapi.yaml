@@ -398,6 +398,11 @@ components:
         id:
           type: string
           format: uuid
+        name:
+          description: The staff member's own name (null until set). Shown wherever their actions are.
+          anyOf:
+            - type: string
+            - type: 'null'
         email:
           type: string
           format: email
@@ -417,7 +422,7 @@ components:
             follow it.
           allOf:
             - $ref: '#/components/schemas/Campaign'
-      required: [id, email, role, permissions]
+      required: [id, name, email, role, permissions]
     Campaign:
       type: object
       description: >-
@@ -454,6 +459,11 @@ components:
         id:
           type: string
           format: uuid
+        name:
+          description: Null for an account nobody has named yet.
+          anyOf:
+            - type: string
+            - type: 'null'
         email:
           type: string
           format: email
@@ -468,14 +478,18 @@ components:
         created_at:
           type: string
           format: date-time
-      required: [id, email, role, staff_state, active, created_at]
+      required: [id, name, email, role, staff_state, active, created_at]
     UserCreateRequest:
       type: object
       properties:
         user:
           type: object
-          required: [email, role]
+          required: [name, email, role]
           properties:
+            name:
+              type: string
+              maxLength: 100
+              description: The staff member's name, shown wherever their actions are (422 when blank).
             email:
               type: string
               format: email
@@ -503,6 +517,10 @@ components:
         user:
           type: object
           properties:
+            name:
+              type: string
+              maxLength: 100
+              description: Renames the staff member (recorded in the audit log). Blank leaves the name as it is.
             role:
               type: string
               enum: [admin, hr, mps, finance, management]
@@ -1506,7 +1524,11 @@ components:
           format: uuid
         role:
           type: string
-      required: [id, role]
+        name:
+          anyOf:
+            - type: string
+            - type: 'null'
+      required: [id, role, name]
     AdminPaymentEvent:
       type: object
       description: >-
@@ -2501,6 +2523,7 @@ components:
                 properties:
                   id: { type: string, format: uuid }
                   role: { type: string }
+                  name: { type: string, nullable: true }
       required: [values, editable, blocked_reason, recent_changes]
     AdminWorkflowCorrections:
       type: object
@@ -2701,7 +2724,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminAllowedWorkflowTransition'
-      required: [candidate_id, updated_at, allowed_next_transitions]
+        medical_report_status:
+          description: >-
+            Review status of the candidate's current GAMCA / Wafid medical report,
+            or null when none was uploaded.
+          anyOf:
+            - type: string
+              enum: [uploaded, pending_review, verified, rejected]
+            - type: 'null'
+      required: [candidate_id, updated_at, allowed_next_transitions, medical_report_status]
     AdminWorkflowTransitionResult:
       type: object
       properties:
@@ -3522,7 +3553,7 @@ components:
       required: [pending_review, verified, rejected, required_total, review_state]
     AdminReviewer:
       type: object
-      description: Safe reviewer identity. No personal name or email is ever included -- `role` is the only detail available (`User` has no display-name field).
+      description: A staff member who did something -- their role and name (never their email). `name` is null for an account nobody has named yet.
       properties:
         id:
           type: string
@@ -3530,7 +3561,11 @@ components:
         role:
           type: string
           enum: [admin, hr, mps, finance, management, developer]
-      required: [id, role]
+        name:
+          anyOf:
+            - type: string
+            - type: 'null'
+      required: [id, role, name]
     AdminDocumentSubmissionCandidate:
       type: object
       properties:
@@ -3858,6 +3893,8 @@ components:
             code: { type: string }
             name: { type: string }
             kind: { type: string, enum: [regular, test] }
+        imported_by:
+          $ref: '#/components/schemas/AdminReviewer'
         enqueued_at: { type: string, format: date-time, nullable: true }
         processed_at: { type: string, format: date-time, nullable: true }
         failed_at: { type: string, format: date-time, nullable: true }
@@ -11998,9 +12035,11 @@ paths:
       description: >-
         Read-only, paginated, filterable view over every AuditEvent this platform records
         (status changes, document verification, payments, imports, admin actions). Requires
-        the active `view_audit_events` permission. `metadata` contains only public ids, codes
-        and non-sensitive field names -- no raw CNIC, passport, bank, or payment identifier is
-        ever written into it. There is no show, create, update, or destroy route: audit
+        the active `view_audit_events` permission (developer-only by default). `actor` gives the
+        staff member's role and name; `candidate_name` the candidate's name. `metadata` contains
+        public ids, codes and counts, plus what an edit changed: `changes` ({ field: [old, new] })
+        and `before`/`after` ({ field: value }). CNIC, passport and bank account numbers in those
+        show only their last 4 characters. There is no show, create, update, or destroy route: audit
         records can never be edited or deleted through the API. `meta.summary` returns the
         top 8 observed `entity_type` values by count, descending, scoped by every active
         filter except `filter[entity_type]` -- not zero-filled (entity_type has no fixed
@@ -12060,10 +12099,12 @@ paths:
                         actor:
                           id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd
                           role: admin
+                          name: Asad
                         action_code: candidate_document_verified
                         entity_type: CandidateDocument
                         entity_id: 991
                         candidate_id: d8805480-7d1b-4ef4-aee6-c76dd026e3e4
+                        candidate_name: Muhammad Ali
                         reason_code: null
                         note: null
                         request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
@@ -15373,9 +15414,10 @@ paths:
                     request_id: 41775a72-a960-4c9c-a319-eb6757ce96d0
                     timestamp: '2026-08-23T09:00:06Z'
     patch:
-      summary: Set the working campaign
+      summary: Set your own name or working campaign
       description: >-
-        Sets the authenticated staff member's working campaign. Every candidate
+        Sets the authenticated staff member's own `name` (recorded in the audit
+        log) and/or working campaign; only the keys sent change. Every candidate
         list, dashboard and report then shows only that campaign's candidates
         (by their current assignment). An empty or null `selected_campaign_id`
         means all campaigns, which leaves the Test campaign out. Returns the
@@ -15395,6 +15437,9 @@ paths:
                 profile:
                   type: object
                   properties:
+                    name:
+                      type: string
+                      maxLength: 100
                     selected_campaign_id:
                       type: string
                       format: uuid
@@ -15412,7 +15457,7 @@ paths:
         '403':
           description: Inactive account
         '422':
-          description: Unknown or retired campaign (field `profile.selected_campaign_id`)
+          description: Unknown or retired campaign (field `profile.selected_campaign_id`), or a blank or too long name (field `profile.name`)
           content:
             application/json:
               schema:

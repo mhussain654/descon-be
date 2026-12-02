@@ -23,7 +23,7 @@ RSpec.describe 'API V1 User Invitations', type: :request do
   def invite_user!
     perform_enqueued_jobs do
       post '/api/v1/users',
-           params: { user: { email: 'accepted.staff@example.com', role: 'hr' } },
+           params: { user: { name: 'New Staff', email: 'accepted.staff@example.com', role: 'hr' } },
            headers: { 'Authorization' => "Bearer #{admin_access_token}" }
     end
 

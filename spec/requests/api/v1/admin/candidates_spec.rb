@@ -571,6 +571,27 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
       expect(AuditEvent.where(action_code: 'candidate_updated').count).to eq(1)
     end
 
+    it 'records each changed field with its old and new value, masking identity numbers' do
+      actor = create(:user, role: 'hr')
+      candidate = create(:candidate, full_name: 'Old Name', passport_number: 'AB1234567')
+      create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
+      old_mobile = candidate.mobile_number
+
+      patch "/api/v1/admin/candidates/#{candidate.public_id}",
+            params: { candidate: { full_name: 'New Name', mobile_number: '+923001112222',
+                                   passport_number: 'CD7654321' } },
+            headers: { 'Authorization' => "Bearer #{access_token_for(actor)}" }
+
+      expect(response).to have_http_status(:ok)
+      event = AuditEvent.find_by!(action_code: 'candidate_updated')
+      expect(event.actor).to eq(actor)
+      expect(event.metadata.fetch('changes')).to eq(
+        'full_name' => ['Old Name', 'New Name'],
+        'mobile_number' => [old_mobile, '+923001112222'],
+        'passport_number' => %w[*****4567 *****4321]
+      )
+    end
+
     it 'clears the passport number when sent blank' do
       actor = create(:user, role: 'hr')
       candidate = create(:candidate, passport_number: 'AB123456')

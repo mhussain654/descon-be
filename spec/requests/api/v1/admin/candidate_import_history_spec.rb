@@ -34,6 +34,8 @@ RSpec.describe 'API V1 Admin Candidate Import History', type: :request do
     expect(response.parsed_body.fetch('data').map { |batch| batch.fetch('id') }).to eq([own_batch.public_id])
     expect(response.parsed_body.dig('meta', 'pagination')).to include('page' => 1, 'per_page' => 1, 'total_count' => 1)
     expect(response.headers['Cache-Control']).to eq('private, no-store')
+    expect(response.parsed_body.dig('data', 0, 'imported_by'))
+      .to eq('id' => actor.public_id, 'role' => 'hr', 'name' => actor.name)
   end
 
   it 'includes a zero-filled batch-status summary in meta' do

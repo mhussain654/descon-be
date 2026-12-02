@@ -60,7 +60,7 @@ RSpec.describe 'API V1 SMS Templates', type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body.fetch('data'))
         .to include('template_id_en' => '20010', 'template_id_ur' => '20011', 'enabled' => false,
-                    'updated_by' => { 'id' => developer.public_id, 'role' => 'developer' })
+                    'updated_by' => { 'id' => developer.public_id, 'role' => 'developer', 'name' => developer.name })
       expect(SmsTemplate.find_for(:fee_pending)).to have_attributes(template_id_en: '20010', updated_by: developer)
       audit = AuditEvent.find_by!(action_code: 'sms_template_updated')
       expect(audit.metadata).to include('message_code' => 'fee_pending')

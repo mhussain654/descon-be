@@ -25,7 +25,7 @@ module Admin
         resolver = @finding.resolved_by
         return nil if resolver.blank?
 
-        { id: resolver.public_id, role: resolver.role }
+        ::Users::ActorReference.call(resolver)
       end
     end
   end

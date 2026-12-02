@@ -61,7 +61,7 @@ RSpec.describe 'API V1 Admin Communications', type: :request do
           'registration_number' => assignment.registration_number,
           'candidate_id' => assignment.candidate.public_id
         },
-        'initiated_by' => { 'id' => actor.public_id, 'role' => 'developer' },
+        'initiated_by' => { 'id' => actor.public_id, 'role' => 'developer', 'name' => actor.name },
         'recipient_masked' => '+92300*****12',
         'provider_reference' => nil,
         'error_code' => nil,

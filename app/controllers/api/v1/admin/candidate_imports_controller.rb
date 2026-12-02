@@ -120,9 +120,9 @@ module Api
           @import_batch ||= import_batches_scope.find_by!(public_id: params.expect(:id))
         end
 
-        # The staff member's imports in their working campaign, with each import's campaign preloaded.
+        # The staff member's imports in their working campaign, with each import's campaign and importer preloaded.
         def history_scope
-          campaign_selection.apply_to_campaign_records(import_batches_scope.includes(:campaign))
+          campaign_selection.apply_to_campaign_records(import_batches_scope.includes(:campaign, :actor))
         end
 
         # Scopes import batches to what the current staff member is authorized to see.

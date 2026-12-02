@@ -23,7 +23,7 @@ module Api
         end
       end
 
-      # Updates an existing staff user's role and/or staff_state.
+      # Updates an existing staff user's name, role and/or staff_state.
       def update
         authorize target_user, :update?
         render_success(data: update_payload)
@@ -57,16 +57,18 @@ module Api
         { user: serialized_user(updated_user), message: t('api.users.updated') }
       end
 
-      # Validates that only the email/role keys were submitted, then returns the strong-params hash for creation.
+      # Validates that only the name/email/role (and password) keys were submitted, then returns the strong-params
+      # hash for creation.
       def create_user_attributes
-        enforce_allowed_keys!(params[:user], allowed_keys: %w[email role password password_confirmation],
+        enforce_allowed_keys!(params[:user], allowed_keys: %w[name email role password password_confirmation],
                                              prefix: 'user')
         create_params.to_h.symbolize_keys
       end
 
-      # Validates that only the role/staff_state keys were submitted, then returns the strong-params hash for update.
+      # Validates that only the name/role/staff_state keys were submitted, then returns the strong-params hash for
+      # update.
       def update_user_attributes
-        enforce_allowed_keys!(params[:user], allowed_keys: %w[role staff_state], prefix: 'user')
+        enforce_allowed_keys!(params[:user], allowed_keys: %w[name role staff_state], prefix: 'user')
         update_params.to_h.symbolize_keys
       end
 
@@ -79,12 +81,12 @@ module Api
 
       # Strong-params the fields allowed when creating a user.
       def create_params
-        params.expect(user: %i[email role password password_confirmation])
+        params.expect(user: %i[name email role password password_confirmation])
       end
 
       # Strong-params the fields allowed when updating a user.
       def update_params
-        params.expect(user: %i[role staff_state])
+        params.expect(user: %i[name role staff_state])
       end
 
       # Looks up (and memoizes) the policy-scoped target user by public id, from the route param.

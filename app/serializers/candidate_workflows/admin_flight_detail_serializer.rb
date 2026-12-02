@@ -21,7 +21,7 @@ module CandidateWorkflows
     def serialized_actor(actor)
       return if actor.blank?
 
-      { id: actor.public_id, role: actor.role }
+      ::Users::ActorReference.call(actor)
     end
   end
 end
