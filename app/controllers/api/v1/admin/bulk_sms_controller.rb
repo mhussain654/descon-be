@@ -110,8 +110,9 @@ module Api
           Integer(create_params[:limit], exception: false) || raise(ValidationError.new(field: 'bulk_sms.limit'))
         end
 
+        # Candidate batches only: Contact SMS batches are on their own page.
         def batch_scope
-          policy_scope(::BulkSmsBatch, policy_scope_class: ::Admin::BulkSmsPolicy::Scope)
+          policy_scope(::BulkSmsBatch, policy_scope_class: ::Admin::BulkSmsPolicy::Scope).for_candidates
         end
 
         def counts_by_batch(batch_ids)

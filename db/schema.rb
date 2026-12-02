@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_110100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -180,9 +180,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_100000) do
     t.datetime "sends_until", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "audience", default: "candidates", null: false
     t.index ["created_at"], name: "index_bulk_sms_batches_on_created_at"
     t.index ["created_by_id"], name: "index_bulk_sms_batches_on_created_by_id"
     t.index ["public_id"], name: "index_bulk_sms_batches_on_public_id", unique: true
+    t.check_constraint "audience::text = ANY (ARRAY['candidates'::character varying, 'contacts'::character varying]::text[])", name: "bulk_sms_batches_audience_values"
     t.check_constraint "requested_limit > 0 AND selected_count > 0 AND send_interval_seconds > 0", name: "bulk_sms_batches_counts_positive"
   end
 
@@ -1266,6 +1268,100 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_100000) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
+  create_table "sms_contact_deliveries", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.bigint "sms_contact_id", null: false
+    t.bigint "bulk_sms_batch_id", null: false
+    t.bigint "sent_by_id", null: false
+    t.string "message_code", null: false
+    t.string "locale", null: false
+    t.jsonb "variables", default: {}, null: false
+    t.string "status", default: "pending", null: false
+    t.string "error_code"
+    t.string "provider_reference"
+    t.datetime "sent_at"
+    t.string "dedupe_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bulk_sms_batch_id"], name: "index_sms_contact_deliveries_on_bulk_sms_batch_id"
+    t.index ["dedupe_key"], name: "index_sms_contact_deliveries_on_dedupe_key", unique: true
+    t.index ["public_id"], name: "index_sms_contact_deliveries_on_public_id", unique: true
+    t.index ["sent_by_id"], name: "index_sms_contact_deliveries_on_sent_by_id"
+    t.index ["sms_contact_id", "message_code"], name: "idx_on_sms_contact_id_message_code_8e19c1bc47"
+    t.index ["status"], name: "index_sms_contact_deliveries_on_status"
+    t.check_constraint "locale::text = ANY (ARRAY['en'::character varying, 'ur'::character varying]::text[])", name: "sms_contact_deliveries_locale_values"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'sent'::character varying, 'failed'::character varying, 'skipped'::character varying]::text[])", name: "sms_contact_deliveries_status_values"
+  end
+
+  create_table "sms_contact_group_memberships", force: :cascade do |t|
+    t.bigint "sms_contact_id", null: false
+    t.bigint "sms_contact_group_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["sms_contact_group_id"], name: "index_sms_contact_group_memberships_on_sms_contact_group_id"
+    t.index ["sms_contact_id", "sms_contact_group_id"], name: "index_sms_contact_memberships_unique", unique: true
+  end
+
+  create_table "sms_contact_groups", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.string "name", null: false
+    t.bigint "created_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "lower((name)::text)", name: "index_sms_contact_groups_on_lower_name", unique: true
+    t.index ["created_by_id"], name: "index_sms_contact_groups_on_created_by_id"
+    t.index ["public_id"], name: "index_sms_contact_groups_on_public_id", unique: true
+  end
+
+  create_table "sms_contact_import_rows", force: :cascade do |t|
+    t.bigint "sms_contact_import_id", null: false
+    t.bigint "sms_contact_id"
+    t.integer "row_number", null: false
+    t.string "mobile_number", null: false
+    t.string "full_name"
+    t.string "status", null: false
+    t.string "error_code"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["sms_contact_id"], name: "index_sms_contact_import_rows_on_sms_contact_id"
+    t.index ["sms_contact_import_id", "row_number"], name: "index_sms_contact_import_rows_unique", unique: true
+    t.check_constraint "status::text = ANY (ARRAY['valid'::character varying, 'invalid'::character varying]::text[])", name: "sms_contact_import_rows_status_values"
+  end
+
+  create_table "sms_contact_imports", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.bigint "created_by_id", null: false
+    t.bigint "sms_contact_group_id"
+    t.string "group_name", null: false
+    t.string "source_filename", null: false
+    t.integer "total_rows", default: 0, null: false
+    t.integer "valid_rows", default: 0, null: false
+    t.integer "invalid_rows", default: 0, null: false
+    t.integer "new_contacts", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_sms_contact_imports_on_created_at"
+    t.index ["created_by_id"], name: "index_sms_contact_imports_on_created_by_id"
+    t.index ["public_id"], name: "index_sms_contact_imports_on_public_id", unique: true
+    t.index ["sms_contact_group_id"], name: "index_sms_contact_imports_on_sms_contact_group_id"
+  end
+
+  create_table "sms_contacts", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.string "mobile_number", null: false
+    t.string "full_name"
+    t.string "cnic"
+    t.string "passport_number"
+    t.string "campaign_name"
+    t.bigint "created_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campaign_name"], name: "index_sms_contacts_on_campaign_name"
+    t.index ["created_by_id"], name: "index_sms_contacts_on_created_by_id"
+    t.index ["mobile_number"], name: "index_sms_contacts_on_mobile_number", unique: true
+    t.index ["public_id"], name: "index_sms_contacts_on_public_id", unique: true
+  end
+
   create_table "sms_templates", force: :cascade do |t|
     t.string "message_code", null: false
     t.string "template_id_en"
@@ -1516,6 +1612,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_100000) do
   add_foreign_key "role_permissions", "permissions", on_delete: :cascade
   add_foreign_key "role_permissions", "roles", on_delete: :cascade
   add_foreign_key "sessions", "users"
+  add_foreign_key "sms_contact_deliveries", "bulk_sms_batches"
+  add_foreign_key "sms_contact_deliveries", "sms_contacts"
+  add_foreign_key "sms_contact_deliveries", "users", column: "sent_by_id"
+  add_foreign_key "sms_contact_group_memberships", "sms_contact_groups"
+  add_foreign_key "sms_contact_group_memberships", "sms_contacts"
+  add_foreign_key "sms_contact_groups", "users", column: "created_by_id"
+  add_foreign_key "sms_contact_import_rows", "sms_contact_imports"
+  add_foreign_key "sms_contact_import_rows", "sms_contacts"
+  add_foreign_key "sms_contact_imports", "sms_contact_groups", on_delete: :nullify
+  add_foreign_key "sms_contact_imports", "users", column: "created_by_id"
+  add_foreign_key "sms_contacts", "users", column: "created_by_id"
   add_foreign_key "sms_templates", "users", column: "updated_by_id"
   add_foreign_key "support_settings", "users", column: "updated_by_id"
   add_foreign_key "training_videos", "users", column: "created_by_id"

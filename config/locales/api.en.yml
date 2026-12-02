@@ -163,6 +163,7 @@ en:
       bulk_sms_nothing_to_send: "There is no candidate left to send this SMS to with these filters."
       bulk_sms_message_unavailable: "This SMS cannot be sent in bulk: it needs a send.pk template and may only use the candidate's name and country."
       bulk_sms_batch_too_large: "One bulk SMS can go to at most %{limit} candidates."
+      sms_contacts_language_unavailable: "This message has no template in that language. Choose the other language."
       ai_call_bulk_batch_too_large: "A bulk call can include at most %{limit} candidates."
       ai_call_bulk_voice_inactive: "This call type is switched off."
       sms_message_unavailable: "This SMS cannot be sent: it has no send.pk template."
@@ -229,6 +230,17 @@ en:
         greeting: "Hello %{email},"
         body: "You have been invited as a %{role} staff user. Complete setup within %{expires_in_hours} hours using the token below."
         token_label: "Invitation token"
+    sms_contacts:
+      errors:
+        group_not_found: "That group no longer exists. Choose another one."
+        group_required: "Choose a group for these contacts, or type a name for a new one."
+        file_missing: "Choose a file to upload."
+        invalid_file_type: "Upload an Excel (.xlsx) or CSV file."
+        file_too_large: "The file is too large. Upload a file of at most 5 MB."
+        no_rows: "The file has no contacts below its header row."
+        too_many_rows: "The file has more than 5,000 contacts. Split it into smaller files."
+        unreadable_file: "The file could not be read. Save it again as .xlsx or CSV and upload it."
+        mobile_number_column_missing: "The file needs a mobile number column (for example \"mobile_number\" or \"Phone\")."
     candidate_imports:
       completed: "Candidate import completed."
       errors:

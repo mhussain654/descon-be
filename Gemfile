@@ -6,6 +6,8 @@ gem 'aws-sdk-s3'
 gem 'aws-sdk-textract'
 gem 'bcrypt'
 gem 'caxlsx'
+# Reads uploaded Excel (.xlsx) contact lists for Contact SMS (Contacts::SpreadsheetReader).
+gem 'roo', '~> 3.0'
 gem 'combine_pdf', '~> 1.0'
 gem 'csv'
 gem 'devise'

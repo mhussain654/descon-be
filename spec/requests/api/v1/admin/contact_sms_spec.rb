@@ -1,0 +1,247 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'API V1 Admin Contact SMS', type: :request do
+  include ActiveJob::TestHelper
+
+  before do
+    ensure_staff_authorization_reference_data!
+    create(:sms_template, message_code: 'registered', template_id_en: '20001', template_id_ur: '20002')
+  end
+
+  let(:developer) { create(:user, role: 'developer') }
+  let(:admin) { create(:user, role: 'admin') }
+
+  def headers(user, extra = {})
+    post '/api/v1/auth/login', params: { auth: { email: user.email, password: 'Password123!' } }
+    { 'Authorization' => "Bearer #{response.parsed_body.dig('data', 'access_token')}" }.merge(extra)
+  end
+
+  def json_headers(user, extra = {}) = headers(user, { 'Content-Type' => 'application/json' }.merge(extra))
+
+  def csv_file(content, name: 'contacts.csv')
+    Rack::Test::UploadedFile.new(StringIO.new(content), 'text/csv', original_filename: name)
+  end
+
+  def xlsx_file(rows)
+    package = Axlsx::Package.new
+    package.workbook.add_worksheet(name: 'Contacts') { |sheet| rows.each { |row| sheet.add_row(row) } }
+    file = Tempfile.new(%w[contacts .xlsx])
+    package.serialize(file.path)
+    Rack::Test::UploadedFile.new(file.path, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                 original_filename: 'contacts.xlsx')
+  end
+
+  def upload(user, file, group_name: 'Olayan Electricians', group_id: nil)
+    post '/api/v1/admin/sms_contact_imports',
+         params: { sms_contact_import: { file:, group_name:, group_id: }.compact }, headers: headers(user)
+    response.parsed_body['data']
+  end
+
+  def name_template
+    SmsTemplate.create!(message_code: 'job_offer', custom: true, name_en: 'Job offer', custom_variables: %w[name],
+                        template_id_en: '20010', enabled: false)
+  end
+
+  def contacts_page(params = {})
+    get '/api/v1/admin/sms_contacts', params:, headers: headers(developer)
+    response.parsed_body
+  end
+
+  describe 'uploading contacts into a group' do
+    it 'imports an Excel file into a new group, keeping one contact per number and reporting left-out rows' do
+      rows = [
+        ['Mobile Number', 'Name', 'CNIC', 'Passport', 'Campaign', 'Notes'],
+        [3_001_234_567, 'Ali Khan', '35202-1234567-1', 'ab1234567', 'Olayan 2026', 'ignored'],
+        ['0300-1234567', 'Same Number', nil, nil, nil, nil],
+        ['12345', 'Too Short', nil, nil, nil, nil],
+        [nil, 'No Number', nil, nil, nil, nil],
+        [nil, nil, nil, nil, nil, nil],
+        ['+92 321 7654321', nil, nil, nil, nil, nil]
+      ]
+      import = upload(developer, xlsx_file(rows))
+
+      expect(response).to have_http_status(:created)
+      expect(import).to include('source_filename' => 'contacts.xlsx', 'total_rows' => 5, 'valid_rows' => 2,
+                                'invalid_rows' => 3, 'new_contacts' => 2)
+      expect(import.dig('group', 'name')).to eq('Olayan Electricians')
+      expect(SmsContact.order(:mobile_number).pluck(:mobile_number, :full_name, :passport_number))
+        .to eq([['+923001234567', 'Ali Khan', 'AB1234567'], ['+923217654321', nil, nil]])
+      expect(SmsContactGroup.sole.contacts.count).to eq(2)
+
+      get "/api/v1/admin/sms_contact_imports/#{import['id']}/rows", params: { filter: { status: 'invalid' } },
+                                                                    headers: headers(developer)
+      expect(response.parsed_body['data'].pluck('row_number', 'error_code')).to eq(
+        [[3, 'duplicate_mobile_number'], [4, 'mobile_number_invalid'], [5, 'mobile_number_missing']]
+      )
+      expect(AuditEvent.find_by!(action_code: 'sms_contacts_imported')).to have_attributes(actor: developer)
+    end
+
+    it 'adds a number already in the book to another group, updating it from the newer file, like WhatsApp' do
+      first = upload(developer, csv_file("mobile,name,campaign\n03001112222,Ali,Olayan\n"), group_name: 'Olayan')
+      second = upload(developer, csv_file("phone,name\n0300 1112222,Ali Khan\n03003334444,\n"),
+                      group_id: nil, group_name: 'olayan ')
+
+      expect(second.dig('group', 'id')).to eq(first.dig('group', 'id'))
+      expect(second['new_contacts']).to eq(1)
+
+      upload(developer, csv_file("mobile\n03001112222\n"), group_name: 'Drivers')
+
+      contact = SmsContact.find_by!(mobile_number: '+923001112222')
+      expect(contact).to have_attributes(full_name: 'Ali Khan', campaign_name: 'Olayan')
+      expect(contact.groups.pluck(:name)).to contain_exactly('Olayan', 'Drivers')
+      expect(SmsContact.count).to eq(2)
+    end
+
+    it 'needs a group, and refuses a file without a mobile number column or of another type' do
+      upload(developer, csv_file("mobile\n03001112222\n"), group_name: nil)
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('sms_contact_import.group_name')
+
+      upload(developer, csv_file("name,cnic\nAli,123\n"))
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('sms_contact_import.file')
+
+      upload(developer, csv_file("mobile\n0300\n", name: 'contacts.txt'))
+      expect(response.parsed_body.dig('errors', 0, 'message')).to eq('Upload an Excel (.xlsx) or CSV file.')
+      expect(SmsContact.count).to eq(0)
+    end
+
+    it 'uploads into an existing group by its id, and refuses an unknown group' do
+      first = upload(developer, csv_file("mobile\n03001112222\n"), group_name: 'Shortlist')
+      upload(developer, csv_file("mobile\n03003334444\n"), group_name: nil, group_id: first.dig('group', 'id'))
+      expect(SmsContactGroup.sole.contacts.count).to eq(2)
+
+      upload(developer, csv_file("mobile\n03005556666\n"), group_name: nil, group_id: SecureRandom.uuid)
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('sms_contact_import.group_id')
+    end
+
+    it 'is refused to staff without send_contact_sms, admin included' do
+      upload(admin, csv_file("mobile\n03001112222\n"))
+
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
+
+  describe 'groups' do
+    it 'creates, renames and deletes a group, and removes a member while the contact stays' do
+      upload(developer, csv_file("mobile\n03001112222\n03003334444\n"), group_name: 'Shortlist')
+      group = SmsContactGroup.sole
+
+      get '/api/v1/admin/sms_contact_groups', headers: headers(developer)
+      expect(response.parsed_body['data'].sole).to include('name' => 'Shortlist', 'member_count' => 2)
+
+      patch "/api/v1/admin/sms_contact_groups/#{group.public_id}",
+            params: { sms_contact_group: { name: 'Final shortlist' } }.to_json, headers: json_headers(developer)
+      expect(response.parsed_body['data']).to include('name' => 'Final shortlist', 'member_count' => 2)
+
+      contact = SmsContact.find_by!(mobile_number: '+923001112222')
+      delete "/api/v1/admin/sms_contact_groups/#{group.public_id}/members/#{contact.public_id}",
+             headers: headers(developer)
+      expect(response).to have_http_status(:no_content)
+      expect(group.contacts.count).to eq(1)
+
+      post '/api/v1/admin/sms_contact_groups', params: { sms_contact_group: { name: 'final SHORTLIST' } }.to_json,
+                                               headers: json_headers(developer)
+      expect(response).to have_http_status(:unprocessable_content)
+
+      delete "/api/v1/admin/sms_contact_groups/#{group.public_id}", headers: headers(developer)
+      expect(response).to have_http_status(:no_content)
+      expect(SmsContactGroup.count).to eq(0)
+      expect(SmsContact.count).to eq(2)
+
+      get '/api/v1/admin/sms_contact_imports', headers: headers(developer)
+      expect(response.parsed_body['data'].sole['group']).to eq('id' => nil, 'name' => 'Shortlist')
+    end
+  end
+
+  describe 'choosing who to text' do
+    before do
+      upload(developer, csv_file("mobile,name,campaign\n03001112222,Ali Khan,Olayan\n03003334444,,Olayan\n"),
+             group_name: 'Olayan')
+      upload(developer, csv_file("mobile,name\n03005556666,Bilal\n"), group_name: 'Drivers')
+    end
+
+    it 'filters by groups, search and campaign, and says who a message can still reach' do
+      olayan = SmsContactGroup.find_by!(name: 'Olayan').public_id
+      drivers = SmsContactGroup.find_by!(name: 'Drivers').public_id
+
+      expect(contacts_page['data'].size).to eq(3)
+      expect(contacts_page(group_ids: [olayan])['data'].pluck('mobile_number'))
+        .to contain_exactly('+923001112222', '+923003334444')
+      expect(contacts_page(group_ids: [olayan, drivers])['meta']['summary']).to eq('matching' => 3)
+      expect(contacts_page(search: '0300 555')['data'].pluck('full_name')).to eq(['Bilal'])
+      expect(contacts_page(search: 'ali')['data'].pluck('full_name')).to eq(['Ali Khan'])
+      expect(contacts_page(campaign: 'Olayan')['data'].size).to eq(2)
+
+      name_template
+      page = contacts_page(group_ids: [olayan], message_code: 'job_offer')
+      summary = { 'matching' => 2, 'sent' => 0, 'remaining' => 1, 'missing_name' => 1 }
+      expect(page['meta']).to include('summary' => summary, 'campaigns' => ['Olayan'], 'batch_limit' => 500)
+      expect(page['data'].first).to include('sms_state' => 'not_sent',
+                                            'groups' => [{ 'id' => olayan,
+                                                           'name' => 'Olayan' }])
+    end
+
+    it 'lists the messages contacts can be sent, and refuses an unknown sent mode' do
+      name_template
+      create(:sms_template, message_code: 'medical_appointment', template_id_en: '20003')
+
+      get '/api/v1/admin/sms_contacts/templates', headers: headers(developer)
+      expect(response.parsed_body['data'].pluck('message_code')).to contain_exactly('registered', 'job_offer')
+
+      contacts_page(message_code: 'registered', sent: 'sometimes')
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    def send_batch(body, key: SecureRandom.uuid)
+      post '/api/v1/admin/sms_contact_batches', params: { sms_batch: body }.to_json,
+                                                headers: json_headers(developer, 'Idempotency-Key' => key)
+    end
+
+    it 'texts a whole group, paced, sends them, and never twice' do
+      olayan = SmsContactGroup.find_by!(name: 'Olayan').public_id
+
+      travel_to(Time.zone.parse('2026-12-02 10:00')) do
+        send_batch({ message_code: 'registered', locale: 'ur', limit: 500, group_ids: [olayan] })
+      end
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body['data']).to include('selected_count' => 2,
+                                                      'filters' => include('group_ids' => [olayan]))
+      expect(enqueued_jobs.pluck(:job)).to all(eq(SmsContacts::DeliveryJob))
+      send_times = enqueued_jobs.pluck(:at).compact
+      expect(send_times.max - send_times.min).to eq(3.0)
+
+      with_env('SMS_PROVIDER' => 'test') { perform_enqueued_jobs }
+      expect(SmsContactDelivery.pluck(:status, :locale)).to all(eq(%w[sent ur]))
+      expect(contacts_page(group_ids: [olayan], message_code: 'registered', sent: 'sent')['data'].pluck('sms_state'))
+        .to all(eq('sent'))
+
+      send_batch({ message_code: 'registered', locale: 'ur', limit: 500, group_ids: [olayan] })
+      expect(response).to have_http_status(:unprocessable_content)
+
+      get '/api/v1/admin/sms_contact_batches', headers: headers(developer)
+      expect(response.parsed_body['data'].sole.dig('counts', 'sent')).to eq(2)
+    end
+
+    it 'texts only the ticked contacts, only those with a name for a message that uses it, in a language it has' do
+      name_template
+      ali = SmsContact.find_by!(mobile_number: '+923001112222').public_id
+      unnamed = SmsContact.find_by!(mobile_number: '+923003334444').public_id
+
+      send_batch({ message_code: 'job_offer', locale: 'ur', limit: 10, contact_ids: [ali] })
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('sms_batch.locale')
+
+      send_batch({ message_code: 'job_offer', locale: 'en', limit: 10, contact_ids: [ali, unnamed] })
+      expect(response).to have_http_status(:created)
+      expect(SmsContactDelivery.sole).to have_attributes(variables: { 'name' => 'Ali Khan' })
+    end
+
+    it 'keeps contact batches off the candidate Bulk SMS page' do
+      send_batch({ message_code: 'registered', locale: 'en', limit: 1 })
+
+      get '/api/v1/admin/bulk_sms', headers: headers(developer)
+      expect(response.parsed_body['data']).to be_empty
+    end
+  end
+end

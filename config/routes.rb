@@ -152,6 +152,16 @@ Rails.application.routes.draw do
           get :candidates, on: :collection
           get :templates, on: :collection
         end
+        resources :sms_contact_groups, only: %i[index create update destroy] do
+          resources :members, only: :destroy, controller: :sms_contact_group_members
+        end
+        resources :sms_contact_imports, only: %i[index create] do
+          get :rows, on: :member
+        end
+        resources :sms_contacts, only: :index do
+          get :templates, on: :collection
+        end
+        resources :sms_contact_batches, only: %i[index create]
         resources :training_videos, only: %i[index create update destroy] do
           post :upload, on: :collection
         end

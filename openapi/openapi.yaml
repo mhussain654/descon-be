@@ -2102,6 +2102,41 @@ components:
           additionalProperties: false
           required: [robocall_voice_id, limit]
       required: [bulk_call]
+    AdminSmsContactBatchRequest:
+      type: object
+      properties:
+        sms_batch:
+          type: object
+          properties:
+            message_code:
+              type: string
+              description: >-
+                The message to send (from /admin/sms_contacts/templates): one whose send.pk template uses
+                no values, or only the contact's name.
+            locale:
+              type: string
+              enum: [en, ur]
+              description: The template language; the message must have a template in it (422 otherwise).
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 500
+              description: The most contacts this batch texts; the next ones still to send to are chosen.
+            group_ids:
+              type: array
+              items: { type: string, format: uuid }
+              description: Contacts in any of these groups; empty or left out for the whole contact book.
+            search:
+              type: string
+              description: Part of a name or mobile number.
+            campaign:
+              type: string
+            contact_ids:
+              type: array
+              items: { type: string, format: uuid }
+              description: Only these ticked contacts (still within the groups and filters); left out to send to all matching.
+          required: [message_code, locale, limit]
+      required: [sms_batch]
     AdminBulkSmsRequest:
       type: object
       properties:
@@ -13144,6 +13179,418 @@ paths:
           description: Authenticated staff user lacks trigger_ai_calls, or is inactive
         '404':
           description: No such batch
+  /api/v1/admin/sms_contact_groups:
+    get:
+      summary: Contact SMS groups
+      description: >-
+        Every contact group, most recently changed first, with how many contacts are in it. Requires the developer-only `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The groups
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                groups:
+                  value:
+                    data:
+                      - id: 8b1f2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d
+                        name: Olayan Electricians
+                        member_count: 236
+                        created_by: { id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa, role: developer, name: Adil }
+                        created_at: '2026-12-02T09:00:00Z'
+                        updated_at: '2026-12-02T09:00:00Z'
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-02T09:00:01Z'
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+    post:
+      summary: Create a contact group
+      description: >-
+        A new, empty group (uploads add its members). Names are unique, ignoring case. Audited. Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sms_contact_group:
+                  type: object
+                  properties:
+                    name: { type: string, maxLength: 80 }
+                  required: [name]
+              required: [sms_contact_group]
+      responses:
+        '201':
+          description: The group
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '422':
+          description: Blank, too long, or already used name
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+  /api/v1/admin/sms_contact_groups/{id}:
+    patch:
+      summary: Rename a contact group
+      description: >-
+        Audited. Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sms_contact_group:
+                  type: object
+                  properties:
+                    name: { type: string, maxLength: 80 }
+                  required: [name]
+              required: [sms_contact_group]
+      responses:
+        '200':
+          description: The renamed group
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '404':
+          description: No such group
+        '422':
+          description: Blank, too long, or already used name
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+    delete:
+      summary: Delete a contact group
+      description: >-
+        Removes the group and its memberships; the contacts stay in the contact book and their other groups, and uploads keep the group's name. Audited. Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          description: No such group
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+  /api/v1/admin/sms_contact_groups/{sms_contact_group_id}/members/{id}:
+    delete:
+      summary: Remove a contact from a group
+      description: >-
+        The contact stays in the contact book and its other groups. Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sms_contact_group_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: id
+          in: path
+          required: true
+          description: The contact's id
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '204':
+          description: Removed
+        '404':
+          description: No such group, contact or membership
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+  /api/v1/admin/sms_contact_imports:
+    get:
+      summary: Recent contact uploads
+      description: >-
+        The 50 most recent uploads, newest first: file, group (`id` null once the group is deleted), row counts and who uploaded. Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The uploads
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                imports:
+                  value:
+                    data:
+                      - id: 5c1f7a3e-2b8d-4c6e-9a1f-3d2e4b5c6a7f
+                        source_filename: olayan-shortlist.xlsx
+                        group: { id: 8b1f2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d, name: Olayan Electricians }
+                        total_rows: 240
+                        valid_rows: 236
+                        invalid_rows: 4
+                        new_contacts: 200
+                        created_by: { id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa, role: developer, name: Adil }
+                        created_at: '2026-12-02T09:00:00Z'
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-02T09:00:01Z'
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+    post:
+      summary: Upload contacts (Excel or CSV) into a group
+      description: >-
+        Imports an Excel workbook (.xlsx, first sheet) or a CSV file of at most 5 MB and 5,000 rows, with a header row, into a group: `group_id` for an existing group, or `group_name` (an existing group of that name, any case, or a new one). Only a mobile number column is required (named e.g. mobile_number, mobile, phone); name, CNIC, passport and campaign columns are optional and any other column is ignored. Numbers are normalized to +92...; a row whose number is missing, not a Pakistani mobile number, or repeated in the file is reported and skipped. The contact book keeps one contact per number: a known number keeps its contact (the file's non-blank values replace the saved ones) and joins the group, keeping its other groups. Audited. Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                sms_contact_import[file]:
+                  type: string
+                  format: binary
+                sms_contact_import[group_id]:
+                  type: string
+                  format: uuid
+                sms_contact_import[group_name]:
+                  type: string
+              required: ['sms_contact_import[file]']
+      responses:
+        '201':
+          description: The upload (same shape as an item of GET /admin/sms_contact_imports)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '422':
+          description: >-
+            No group chosen or named, an unknown group, or the file is missing, not .xlsx or .csv, too large,
+            unreadable, has no rows or too many, or has no mobile number column
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+  /api/v1/admin/sms_contact_imports/{id}/rows:
+    get:
+      summary: An upload's row report
+      description: >-
+        The upload's rows in file order, paginated (page[size] at most 100), optionally only `valid` or `invalid` ones with why (`error_code`: mobile_number_missing, mobile_number_invalid or duplicate_mobile_number). Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: filter[status]
+          in: query
+          schema: { type: string, enum: [valid, invalid] }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The rows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Unsupported filter value or page parameter
+        '404':
+          description: No such upload
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+  /api/v1/admin/sms_contacts:
+    get:
+      summary: The contact book, filtered
+      description: >-
+        Contacts in any of `group_ids` (none = everyone), matching `search` (part of a name or number) and `campaign`, by name, paginated (page[size] at most 100), each with its groups. With `message_code`, `sent` chooses who is listed (`not_sent` -- the default, `sent` -- pending or sent, or `all`), each row's `sms_state` says not_sent, queued or sent, and `meta.summary` adds how many were already sent it, how many it can still go to (`remaining`) and, for a message that uses the name, how many have no name and are left out (`missing_name`). `meta.campaigns` lists every campaign for the filter. CNIC and passport numbers are masked. Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: group_ids[]
+          in: query
+          schema: { type: array, items: { type: string, format: uuid } }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: campaign
+          in: query
+          schema: { type: string }
+        - name: message_code
+          in: query
+          schema: { type: string }
+        - name: sent
+          in: query
+          schema: { type: string, enum: [not_sent, sent, all], default: not_sent }
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The contacts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                contacts:
+                  value:
+                    data:
+                      - id: 0f8e7d6c-5b4a-4392-8171-6e5d4c3b2a19
+                        mobile_number: '+923001234567'
+                        full_name: Ali Khan
+                        cnic: 35202-*******-1
+                        passport_number: '******567'
+                        campaign_name: Olayan 2026
+                        groups: [{ id: 8b1f2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d, name: Olayan Electricians }]
+                        sms_state: not_sent
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-02T09:00:01Z'
+                      pagination: { page: 1, per_page: 50, total_count: 236, total_pages: 5 }
+                      summary: { matching: 236, sent: 0, remaining: 230, missing_name: 6 }
+                      campaigns: [Olayan 2026]
+                      batch_limit: 500
+                      per_minute: 20
+                    errors: []
+        '400':
+          description: Unsupported `sent` value or page parameter
+        '422':
+          description: The message cannot be sent to contacts
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+  /api/v1/admin/sms_contacts/templates:
+    get:
+      summary: The messages Contact SMS can send
+      description: >-
+        Every send.pk message with a template in at least one language that uses no values or only the contact's name (contacts are not candidates, so there is no country). Same shape as /admin/bulk_sms/templates. Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The messages
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+  /api/v1/admin/sms_contact_batches:
+    get:
+      summary: Recent Contact SMS batches
+      description: >-
+        The 50 most recent contact batches, newest first, with their progress (same shape as a bulk SMS batch; `filters` records the groups, search, campaign, number ticked and language). Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The batches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+    post:
+      summary: Text contacts
+      description: >-
+        Sends the chosen message, in the chosen language, to the next `limit` contacts due: in any of `group_ids` and matching the filters (or only `contact_ids`, if given), not already sent it (a failed try can be sent again), and with a name when the message uses it. Only queues the SMS: one every few seconds from the brand name, after any bulk SMS batch still sending, so candidate and contact SMS together stay under the send.pk rate. Returns the batch. Requires `send_contact_sms` and an Idempotency-Key.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKeyHeader'
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSmsContactBatchRequest'
+      responses:
+        '201':
+          description: Batch started; its SMS are queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Missing Idempotency-Key header
+        '422':
+          description: >-
+            The message cannot be sent to contacts, has no template in that language, the limit is not 1
+            to 500, or no contact is left to send to (`bulk_sms_nothing_to_send`)
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
   /api/v1/admin/bulk_sms/templates:
     get:
       summary: The messages a bulk SMS can send
