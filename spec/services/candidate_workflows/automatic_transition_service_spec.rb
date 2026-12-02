@@ -151,7 +151,7 @@ RSpec.describe CandidateWorkflows::AutomaticTransitionService do
       expect(assignment.reload.current_workflow_stage.code).to eq('under_verification')
     end
 
-    it 'moves through verified to campaign nomination when every mandatory document is approved' do
+    it 'moves to Verified, and no further, when every mandatory document is approved' do
       candidate = create(:candidate)
       assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('under_verification'))
       create_requirement(assignment:, code: 'passport')
@@ -164,10 +164,9 @@ RSpec.describe CandidateWorkflows::AutomaticTransitionService do
         request_id: 'auto-doc-review-2'
       )
 
-      expect(assignment.reload.current_workflow_stage.code).to eq('campaign_nomination')
-      expect(candidate.reload.status_code).to eq('campaign_nomination')
-      expect(assignment.candidate_stage_histories.order(:id).last(2).map { |entry| entry.to_workflow_stage.code })
-        .to eq(%w[verified campaign_nomination])
+      expect(assignment.reload.current_workflow_stage.code).to eq('verified')
+      expect(candidate.reload.status_code).to eq('verified')
+      expect(assignment.candidate_stage_histories.order(:id).last.to_workflow_stage.code).to eq('verified')
     end
 
     it 'is idempotent when the same event is retried at the already-reached stage' do

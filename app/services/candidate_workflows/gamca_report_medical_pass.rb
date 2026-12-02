@@ -2,8 +2,8 @@
 
 module CandidateWorkflows
   # A KSA candidate who uploaded a GAMCA / Wafid medical report that staff
-  # approved needs no medical booked: from Campaign Nomination (the stage just
-  # before the medical) they pass "GAMCA/Wafid Medical Pending" and "Medical
+  # approved needs no medical booked: from Verified (the stage just before the
+  # medical) they pass "GAMCA/Wafid Medical Pending" and "Medical
   # Completed" with a Fit result dated the day the report was approved, and
   # FeeStageOpener then opens the fee stage as for any fit candidate (the fee
   # SMS and call go out as usual). The medical moves are silent

@@ -101,12 +101,12 @@ RSpec.describe Admin::Candidates::Imports::PreflightService do
   it "matches the client's own names for a country, project and craft through their import aliases" do
     Country.find_by!(code: 'qatar').update!(import_aliases: ['qtr'])
     Project.find_by!(code: 'qatar_infrastructure').update!(import_aliases: ['9622'])
-    Craft.find_by!(code: 'electrician').update!(import_aliases: ['industrial electrician'])
+    Craft.find_by!(code: 'electrician').update!(import_aliases: ['site electrician'])
 
     result = described_class.call(
       actor:, request_id: 'preflight-aliases',
       file: upload([valid_row('country_code' => 'QTR', 'project_code' => ' 9622 ',
-                              'craft_code' => 'INDUSTRIAL ELECTRICIAN')])
+                              'craft_code' => 'SITE ELECTRICIAN')])
     )
 
     expect(result).to include(accepted_rows: 1, rejected_rows: 0)

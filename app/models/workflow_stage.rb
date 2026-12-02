@@ -9,6 +9,11 @@
 class WorkflowStage < ApplicationRecord
   include HasLocalizedName
 
+  # Stages no current mobilization process has any more (Campaign Nomination left
+  # every flow in Dec 2026). Kept in the catalog for the retired process versions
+  # and old histories that still refer to them.
+  RETIRED_CODES = %w[campaign_nomination].freeze
+
   CANONICAL_STAGES = [
     { code: 'registered', position: 1 },
     { code: 'documents_pending', position: 2 },

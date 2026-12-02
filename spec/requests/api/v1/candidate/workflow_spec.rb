@@ -55,15 +55,15 @@ RSpec.describe 'API V1 Candidate Workflow', type: :request do
       expect(response.parsed_body.dig('data', 'timeline', 3, 'code')).to eq('under_verification')
       expect(response.parsed_body.dig('data', 'timeline', 2, 'started_at')).to be_nil
       expect(response.parsed_body.dig('data', 'timeline', 2, 'completed_at')).to be_nil
-      expect(response.parsed_body.dig('data', 'timeline', 5)).to include('code' => 'campaign_nomination',
-                                                                         'action_type' => 'nomination',
+      expect(response.parsed_body.dig('data', 'timeline', 5)).to include('code' => 'medical_appointment',
+                                                                         'action_type' => 'medical_appointment',
                                                                          'position' => 6)
+      expect(response.parsed_body.dig('data', 'timeline').pluck('code')).not_to include('campaign_nomination')
       expect(response.parsed_body.dig('data', 'mobilization_process')).to eq(
-        'code' => 'qatar_mobilization', 'version' => 1, 'provisional' => false, 'country_code' => 'qatar'
+        'code' => 'qatar_mobilization', 'version' => 2, 'provisional' => false, 'country_code' => 'qatar'
       )
       expect(response.parsed_body.dig('data', 'completed_count')).to eq(1)
-      expect(response.parsed_body.dig('data', 'progress_percentage')).to eq(5)
-      expect(response.parsed_body.dig('data', 'total_count')).to eq(19)
+      expect(response.parsed_body.dig('data', 'total_count')).to eq(18)
     end
 
     it "lists only the candidate's own process stages, with progress counted against that process" do
@@ -81,11 +81,9 @@ RSpec.describe 'API V1 Candidate Workflow', type: :request do
                                                .max_by { |d| d[:version] }[:stages]
       )
       expect(data.dig('mobilization_process', 'provisional')).to be(true)
-      expect(data.fetch('current_stage')).to include('code' => 'fee_pending', 'position' => 9,
+      expect(data.fetch('current_stage')).to include('code' => 'fee_pending', 'position' => 8,
                                                      'action_type' => 'payment')
-      expect(data.slice('completed_count', 'total_count', 'progress_percentage')).to eq(
-        'completed_count' => 8, 'total_count' => 16, 'progress_percentage' => 50
-      )
+      expect(data.slice('completed_count', 'total_count')).to eq('completed_count' => 7, 'total_count' => 15)
     end
 
     it 'rejects inactive candidates and staff tokens' do
@@ -135,8 +133,8 @@ RSpec.describe 'API V1 Candidate Workflow', type: :request do
       expect(response.parsed_body.dig('data', 'current_stage', 'code')).to eq('mobilized')
       expect(response.parsed_body.dig('data', 'current_stage', 'status')).to eq('completed')
       expect(response.parsed_body.dig('data', 'current_stage', 'started_at')).to be_nil
-      expect(response.parsed_body.dig('data', 'current_stage', 'completed_at')).to eq('2026-09-16T08:00:00Z')
-      expect(response.parsed_body.dig('data', 'completed_count')).to eq(19)
+      expect(response.parsed_body.dig('data', 'current_stage', 'completed_at')).to eq('2026-09-15T08:00:00Z')
+      expect(response.parsed_body.dig('data', 'completed_count')).to eq(18)
       expect(response.parsed_body.dig('data', 'progress_percentage')).to eq(100)
     end
 

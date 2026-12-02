@@ -174,7 +174,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
     it 'offers the centre, address, date and time, filled in with the admin defaults that are set' do
       MedicalAppointmentSetting.current.update!(center_name: 'Al Shifa Medical Centre', appointment_on: '2026-11-20',
                                                 appointment_time: '09:30')
-      candidate, = candidate_at('campaign_nomination')
+      candidate, = candidate_at('verified')
 
       expect(medical_appointment_fields(candidate)).to eq(
         [{ name: 'medical_center_name', type: 'string', required: false, default: 'Al Shifa Medical Centre' },
@@ -186,7 +186,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
 
     it "saves the details sent with the move on the candidate's history, untouched by later default changes" do
       MedicalAppointmentSetting.current.update!(center_name: 'Old Centre', appointment_time: '09:30')
-      candidate, assignment = candidate_at('campaign_nomination')
+      candidate, assignment = candidate_at('verified')
       details = { 'medical_center_name' => 'Al Shifa Medical Centre',
                   'medical_center_address' => '12 Mall Road, Lahore',
                   'medical_appointment_date' => '2026-11-20', 'medical_appointment_time' => '10:15' }
@@ -198,7 +198,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
     end
 
     it 'refuses a time that is not HH:MM on a 24-hour clock' do
-      candidate, = candidate_at('campaign_nomination')
+      candidate, = candidate_at('verified')
 
       expect { transition!(candidate, 'medical_appointment', { 'medical_appointment_time' => '9:30 am' }) }
         .to raise_error(ValidationError) do |error|

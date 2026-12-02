@@ -184,6 +184,22 @@ RSpec.describe 'API V1 Admin Mobilizations', type: :request do
       expect(names).to eq(%w[Sooner Later])
     end
 
+    it 'sorts by mobilization day (not yet mobilized last either way) and by candidate name' do
+      flight_for('Bilal', departure: 4.days.ago, mobilized: true)
+      flight_for('ahmed', departure: 2.days.ago, mobilized: true)
+      flight_for('Zain', departure: 1.day.from_now)
+      headers = staff_headers
+
+      get path, params: { sort: 'mobilized_on' }, headers: headers
+      expect(names).to eq(%w[Bilal ahmed Zain])
+      get path, params: { sort: '-mobilized_on' }, headers: headers
+      expect(names).to eq(%w[ahmed Bilal Zain])
+      get path, params: { sort: 'full_name' }, headers: headers
+      expect(names).to eq(%w[ahmed Bilal Zain])
+      get path, params: { sort: '-full_name' }, headers: headers
+      expect(names).to eq(%w[Zain Bilal ahmed])
+    end
+
     it 'rejects invalid filters, sorts and page sizes' do
       headers = staff_headers
 
@@ -200,7 +216,7 @@ RSpec.describe 'API V1 Admin Mobilizations', type: :request do
       get path, params: { filter: { project_code: 'qatar' } }, headers: headers
       expect(response).to have_http_status(:bad_request)
 
-      get path, params: { sort: 'full_name' }, headers: headers
+      get path, params: { sort: 'created_at' }, headers: headers
       expect(response).to have_http_status(:bad_request)
 
       get path, params: { page: { size: 101 } }, headers: headers

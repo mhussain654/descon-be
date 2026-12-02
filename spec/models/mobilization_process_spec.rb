@@ -70,7 +70,8 @@ RSpec.describe MobilizationProcess, type: :model do
 
     expect(ksa.first_stage.code).to eq('registered')
     expect(ksa.terminal_stage.code).to eq('mobilized')
-    expect(ksa.next_stage_after(ksa.stage_for(stage('verified'))).code).to eq('campaign_nomination')
+    expect(ksa.next_stage_after(ksa.stage_for(stage('verified'))).code).to eq('gamca_medical_pending')
+    expect(ksa.includes_stage_code?('campaign_nomination')).to be(false)
     expect(ksa.next_stage_after(ksa.terminal_stage)).to be_nil
     expect(ksa.next_stage_after(nil)).to be_nil
     expect(ksa.stage_for(nil)).to be_nil

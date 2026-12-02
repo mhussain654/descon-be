@@ -10,6 +10,7 @@ RSpec.describe Payments::IssueFeeVoucherJob do
   include ActiveJob::TestHelper
 
   before do
+    only_spec_document_requirements!
     ensure_staff_authorization_reference_data!
     ensure_canonical_workflow_stages!
     OnboardingFeeSetting.current.update!(amount: 51)
@@ -21,9 +22,9 @@ RSpec.describe Payments::IssueFeeVoucherJob do
   def stage(code) = WorkflowStage.find_by!(code:)
 
   def ksa_candidate_at_nomination
-    candidate = create(:candidate, status_code: 'campaign_nomination', mobile_number: '+923001234567')
+    candidate = create(:candidate, status_code: 'verified', mobile_number: '+923001234567')
     assignment = create(:candidate_assignment, candidate:, country: process_country(:saudi_arabia),
-                                               current_workflow_stage: stage('campaign_nomination'))
+                                               current_workflow_stage: stage('verified'))
     approve_documents(assignment)
     [candidate, assignment]
   end

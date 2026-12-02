@@ -104,7 +104,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
 
       expect(response).to have_http_status(:ok)
       summary = response.parsed_body.dig('meta', 'summary')
-      expect(summary.size).to eq(WorkflowStage::CANONICAL_STAGES.size)
+      expect(summary.size).to eq(WorkflowStage::CANONICAL_STAGES.size - WorkflowStage::RETIRED_CODES.size)
       expect(summary.find { |row| row['code'] == 'fee_paid' }).to eq('code' => 'fee_paid', 'count' => 1)
     end
 

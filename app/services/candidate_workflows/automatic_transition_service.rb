@@ -9,7 +9,7 @@ module CandidateWorkflows
   #
   # Moves that need nothing typed and no decision from staff happen here, so
   # staff only act where they have something to enter (client request, Nov 2026):
-  # approved documents carry on to Campaign Nomination, and a paid fee carries on
+  # approved documents carry on to Verified (the medical comes next), and a paid fee carries on
   # to the first step of the country's next phase -- Tasheer registration (KSA)
   # or the visa (UAE, Oman and the common process). A Qatar candidate stays at
   # Fee Paid: staff must share the documents with the Qatar BU first and then
@@ -21,7 +21,7 @@ module CandidateWorkflows
       assignment_created: 'documents_pending',
       documents_uploaded: 'documents_uploaded',
       documents_submitted: 'under_verification',
-      documents_reviewed: 'campaign_nomination',
+      documents_reviewed: 'verified',
       fee_paid: %w[e_number_processing visa_processing fee_paid]
     }.freeze
 

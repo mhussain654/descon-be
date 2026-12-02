@@ -6,6 +6,12 @@ module MobilizationProcesses
   # version is immutable: to change one, add a new definition with the next
   # `version` -- never edit a published entry in place (the Seeder refuses).
   #
+  # Campaign Nomination is no longer part of any current flow (client decision,
+  # Dec 2026): candidates are interviewed and selected into a campaign before
+  # they are enrolled, so there is nothing left to nominate. Approved documents
+  # now stop at Verified and the medical comes next. The stage stays in the
+  # catalog only for the retired versions that still list it.
+  #
   # The client's finalized flows (Nov 2026) give KSA, Qatar, UAE and Oman
   # each their own process. Every flow runs Enrolled -> Document Submission ->
   # Medical -> Mobilization Fee, then its own visa steps, then Protection ->
@@ -64,7 +70,9 @@ module MobilizationProcesses
     # The UAE/Oman flow, also used by the common process.
     STANDARD_STAGES = (STANDARD_OPENING + %w[visa_processing visa_issued_or_rejected] + DEPARTURE_STAGES).freeze
 
-    ALL = [
+    RETIRED_STAGE_CODES = WorkflowStage::RETIRED_CODES
+
+    FLOWS = [
       {
         code: 'common_mobilization',
         version: 1,
@@ -118,6 +126,13 @@ module MobilizationProcesses
       { code: 'uae_mobilization', version: 1, country_code: 'uae', provisional: false, stages: STANDARD_STAGES },
       { code: 'oman_mobilization', version: 1, country_code: 'oman', provisional: false, stages: STANDARD_STAGES }
     ].freeze
+
+    # Then the same flows without the retired stages (Campaign Nomination, Dec 2026): for each process, its
+    # latest version above, republished as the next version.
+    ALL = (FLOWS + FLOWS.group_by { |flow| flow.fetch(:code) }.values.map do |versions|
+      latest = versions.max_by { |flow| flow.fetch(:version) }
+      latest.merge(version: latest.fetch(:version) + 1, stages: latest.fetch(:stages) - RETIRED_STAGE_CODES)
+    end).freeze
 
     module_function
 

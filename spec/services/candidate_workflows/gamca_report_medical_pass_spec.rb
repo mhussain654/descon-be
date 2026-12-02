@@ -6,6 +6,7 @@ RSpec.describe CandidateWorkflows::GamcaReportMedicalPass do
   include ActiveJob::TestHelper
 
   before do
+    only_spec_document_requirements!
     ensure_staff_authorization_reference_data!
     ensure_canonical_workflow_stages!
   end
@@ -20,11 +21,11 @@ RSpec.describe CandidateWorkflows::GamcaReportMedicalPass do
     end
   end
 
-  # A candidate at Campaign Nomination with approved documents and bank details.
+  # A candidate at Verified with approved documents and bank details.
   def nominated_candidate(country: :saudi_arabia)
-    candidate = create(:candidate, status_code: 'campaign_nomination')
+    candidate = create(:candidate, status_code: 'verified')
     assignment = create(:candidate_assignment, candidate:, country: process_country(country),
-                                               current_workflow_stage: stage('campaign_nomination'))
+                                               current_workflow_stage: stage('verified'))
     create_verified_bank_detail(assignment:)
     # The report is the one required document here, so approving it means the documents are approved.
     create(:document_requirement, document_type: gamca_type, country: assignment.country, project: assignment.project,
@@ -76,7 +77,7 @@ RSpec.describe CandidateWorkflows::GamcaReportMedicalPass do
     add_report(assignment, status_code: 'under_verification')
 
     expect(run(candidate)).to be(false)
-    expect(assignment.reload.current_workflow_stage.code).to eq('campaign_nomination')
+    expect(assignment.reload.current_workflow_stage.code).to eq('verified')
   end
 
   it 'does nothing for a candidate not at the stage just before the medical' do
@@ -94,7 +95,7 @@ RSpec.describe CandidateWorkflows::GamcaReportMedicalPass do
     add_report(assignment)
 
     expect(run(candidate)).to be(false)
-    expect(assignment.reload.current_workflow_stage.code).to eq('campaign_nomination')
+    expect(assignment.reload.current_workflow_stage.code).to eq('verified')
   end
 
   it 'records the report approver as the recorder when no one triggered it' do

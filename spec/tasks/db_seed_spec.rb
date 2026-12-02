@@ -110,8 +110,8 @@ RSpec.describe 'db:seed rake task' do
     expect(Country.pluck(:code)).to include('uae', 'saudi_arabia', 'qatar', 'oman', 'kuwait', 'azerbaijan',
                                             'south_africa')
     expect(MobilizationProcess.active.pluck(:code, :version)).to contain_exactly(
-      ['common_mobilization', 2], ['ksa_mobilization', 2], ['qatar_mobilization', 1], ['uae_mobilization', 1],
-      ['oman_mobilization', 1]
+      ['common_mobilization', 3], ['ksa_mobilization', 3], ['qatar_mobilization', 2], ['uae_mobilization', 2],
+      ['oman_mobilization', 2]
     )
     expect(MobilizationProcess.resolve_for(Country.find_by!(code: 'oman')).code).to eq('oman_mobilization')
     expect(MobilizationProcess.resolve_for(Country.find_by!(code: 'kuwait')).code).to eq('common_mobilization')

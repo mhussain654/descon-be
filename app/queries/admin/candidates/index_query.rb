@@ -46,7 +46,12 @@ module Admin
       def summary
         scope = filters.except('status').reduce(preloaded_scope) { |s, (name, value)| filter_scope(s, name, value) }
         counts = scope.group(:status_code).count
-        WorkflowStage::CANONICAL_STAGES.map { |stage| { code: stage.fetch(:code), count: counts.fetch(stage.fetch(:code), 0) } }
+        WorkflowStage::CANONICAL_STAGES.filter_map do |stage|
+          code = stage.fetch(:code)
+          count = counts.fetch(code, 0)
+          # A retired stage only shows while somebody is still at it.
+          { code:, count: } unless WorkflowStage::RETIRED_CODES.include?(code) && count.zero?
+        end
       end
 
       # Among candidates whose flight is recorded: how many have uploaded their

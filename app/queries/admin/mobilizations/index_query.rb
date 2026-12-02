@@ -11,7 +11,8 @@ module Admin
       MAX_PAGE_SIZE = 100
       ALLOWED_FILTERS = (%w[flight_date boarding_pass status country_code] + FilterScope::MOBILIZED_DATE_FILTERS +
                          RegisteredDateFilter::NAMES).freeze
-      ALLOWED_SORTS = %w[departure_at -departure_at].freeze
+      # Departure time (latest first by default), mobilization day (not yet mobilized last) or candidate name.
+      ALLOWED_SORTS = %w[departure_at -departure_at mobilized_on -mobilized_on full_name -full_name].freeze
 
       attr_reader :pagination, :applied_filters
 
@@ -102,7 +103,15 @@ module Admin
         raise UnsupportedSortError.new(sort_name: raw.delete_prefix('-')) unless ALLOWED_SORTS.include?(raw)
 
         direction = raw.start_with?('-') ? :desc : :asc
-        scope.order(flight_departure_at: direction, public_id: :asc)
+        scope.order(sort_order(raw.delete_prefix('-'), direction)).order(public_id: :asc)
+      end
+
+      def sort_order(field, direction)
+        case field
+        when 'mobilized_on' then CandidateFlightDetail.arel_table[:mobilized_on].public_send(direction).nulls_last
+        when 'full_name' then Candidate.arel_table[:full_name].lower.public_send(direction)
+        else { flight_departure_at: direction }
+        end
       end
 
       def paginate(scope)

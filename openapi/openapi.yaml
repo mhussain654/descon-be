@@ -73,7 +73,7 @@ components:
       name: sort
       schema:
         type: string
-        enum: [created_at, -created_at, email, -email, public_id, -public_id, role, -role, staff_state, -staff_state]
+        enum: [created_at, -created_at, name, -name, email, -email, public_id, -public_id, role, -role, staff_state, -staff_state]
       description: Allowlisted sort fields for user collections.
     UserRoleFilter:
       in: query
@@ -6837,7 +6837,13 @@ paths:
           schema: { type: string, enum: [scheduled, departing_today, departed, not_confirmed] }
         - name: sort
           in: query
-          schema: { type: string, enum: [departure_at, -departure_at], default: -departure_at }
+          description: >-
+            Departure time, mobilization day (candidates not yet mobilized come last either way) or
+            candidate name; `-` for descending.
+          schema:
+            type: string
+            enum: [departure_at, -departure_at, mobilized_on, -mobilized_on, full_name, -full_name]
+            default: -departure_at
         - name: page[number]
           in: query
           schema: { type: integer, minimum: 1, default: 1 }
@@ -11170,6 +11176,12 @@ paths:
         - $ref: '#/components/parameters/DocumentSubmissionCandidateFilter'
         - $ref: '#/components/parameters/DocumentSubmissionProjectFilter'
         - $ref: '#/components/parameters/DocumentSubmissionCountryFilter'
+        - name: sort
+          in: query
+          description: >-
+            By submission time: `submitted_at` (oldest first, the default, so whoever has waited
+            longest is reviewed first) or `-submitted_at` (newest first). 400 `unsupported_sort` otherwise.
+          schema: { type: string, enum: [submitted_at, -submitted_at], default: submitted_at }
       responses:
         '200':
           description: Paginated review queue

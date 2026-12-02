@@ -195,8 +195,8 @@ RSpec.describe 'API V1 Candidate Application Progress', type: :request do
 
         expect(response).to have_http_status(:ok)
         expect(response.parsed_body.dig('data', 'workflow', 'completed_count')).to eq(3)
-        expect(response.parsed_body.dig('data', 'workflow', 'total_count')).to eq(19)
-        expect(response.parsed_body.dig('data', 'workflow', 'progress_percentage')).to eq(15)
+        expect(response.parsed_body.dig('data', 'workflow', 'total_count')).to eq(18)
+        expect(response.parsed_body.dig('data', 'workflow', 'progress_percentage')).to eq(16)
         expect(response.parsed_body.dig('data', 'workflow', 'timeline', 0, 'completed_at'))
           .to eq('2026-08-29T09:00:00Z')
         expect(response.parsed_body.dig('data', 'workflow', 'timeline', 1, 'completed_at'))

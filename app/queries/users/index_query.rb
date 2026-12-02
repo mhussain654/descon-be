@@ -10,6 +10,7 @@ module Users
     ALLOWED_SORTS = {
       'created_at' => :created_at,
       'email' => :email,
+      'name' => :name,
       'public_id' => :public_id,
       'role' => :role,
       'staff_state' => :staff_state

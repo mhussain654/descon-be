@@ -16,7 +16,7 @@ RSpec.describe 'mobilization_processes:restart_on_current_process rake task' do
                                                current_workflow_stage: WorkflowStage.find_by!(code: 'fee_pending'))
 
     expect { Rake::Task['mobilization_processes:restart_on_current_process'].invoke }
-      .to output(/#{assignment.public_id}: now on oman_mobilization v1 at registered\n1 candidate assignment/)
+      .to output(/#{assignment.public_id}: now on oman_mobilization v2 at registered\n1 candidate assignment/)
       .to_stdout
   end
 end

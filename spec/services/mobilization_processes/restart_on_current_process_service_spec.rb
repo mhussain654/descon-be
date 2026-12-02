@@ -24,15 +24,15 @@ RSpec.describe MobilizationProcesses::RestartOnCurrentProcessService do
 
       expect(described_class.call).to contain_exactly(ksa, uae)
 
-      expect(ksa.reload.mobilization_process).to have_attributes(code: 'ksa_mobilization', version: 2)
-      expect(uae.reload.mobilization_process).to have_attributes(code: 'uae_mobilization', version: 1)
+      expect(ksa.reload.mobilization_process).to have_attributes(code: 'ksa_mobilization', version: 3)
+      expect(uae.reload.mobilization_process).to have_attributes(code: 'uae_mobilization', version: 2)
       [ksa, uae].each do |assignment|
         expect(assignment.current_workflow_stage.code).to eq('registered')
         expect(assignment.current_mobilization_process_stage).to eq(assignment.mobilization_process.first_stage)
         expect(assignment.candidate.reload.status_code).to eq('registered')
       end
       expect(AuditEvent.find_by!(action_code: described_class::ACTION_CODE, entity_id: ksa.id).metadata)
-        .to include('from_process' => 'ksa_mobilization v1', 'to_process' => 'ksa_mobilization v2')
+        .to include('from_process' => 'ksa_mobilization v1', 'to_process' => 'ksa_mobilization v3')
     end
   end
 
@@ -44,7 +44,7 @@ RSpec.describe MobilizationProcesses::RestartOnCurrentProcessService do
 
       expect(described_class.call).to contain_exactly(qatar)
 
-      expect(qatar.reload.mobilization_process).to have_attributes(code: 'qatar_mobilization', version: 1)
+      expect(qatar.reload.mobilization_process).to have_attributes(code: 'qatar_mobilization', version: 2)
       expect(qatar.current_workflow_stage.code).to eq('registered')
       expect(no_own_flow.reload.mobilization_process).to eq(common)
     end

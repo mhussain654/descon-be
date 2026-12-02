@@ -144,7 +144,6 @@ RSpec.describe CandidateWorkflows::TransitionService do
                                                current_workflow_stage: stage_for('registered'))
 
     advance_through_documents!(candidate:, assignment:, actor:)
-    transition!(candidate:, actor:, to_stage_code: 'campaign_nomination')
     transition!(candidate:, actor:, to_stage_code: 'medical_appointment',
                 evidence: { medical_appointment_date: '2026-08-20' })
     transition!(candidate:, actor:, to_stage_code: 'medical_fit',
@@ -181,8 +180,8 @@ RSpec.describe CandidateWorkflows::TransitionService do
     expect(history_codes(assignment)).to eq(qatar_codes.drop(1))
     expect(candidate.reload.status_code).to eq('mobilized')
     expect(assignment.reload).to be_terminal_stage
-    expect(result.fetch(:snapshot)).to have_attributes(completed_count: 19, total_count: 19, progress_percentage: 100)
-    expect(AuditEvent.where(action_code: 'candidate_workflow_transitioned', entity_id: assignment.id).count).to eq(18)
+    expect(result.fetch(:snapshot)).to have_attributes(completed_count: 18, total_count: 18, progress_percentage: 100)
+    expect(AuditEvent.where(action_code: 'candidate_workflow_transitioned', entity_id: assignment.id).count).to eq(17)
   end
 
   def active_definition_stages(code)
@@ -208,7 +207,6 @@ RSpec.describe CandidateWorkflows::TransitionService do
                                                current_workflow_stage: stage_for('registered'))
 
     advance_through_documents!(candidate:, assignment:, actor:)
-    transition!(candidate:, actor:, to_stage_code: 'campaign_nomination')
     transition!(candidate:, actor:, to_stage_code: 'gamca_medical_pending')
     transition!(candidate:, actor:, to_stage_code: 'gamca_medical_completed',
                 evidence: { medical_outcome_code: 'fit', medical_result_date: '2026-08-22' })
@@ -228,7 +226,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
                 evidence: { visa_outcome_code: 'issued', visa_outcome_date: '2026-09-10' })
     finish_departure!(candidate:, actor:)
 
-    expect(assignment.mobilization_process).to have_attributes(code: 'ksa_mobilization', version: 2)
+    expect(assignment.mobilization_process).to have_attributes(code: 'ksa_mobilization', version: 3)
     expect(history_codes(assignment)).to eq(active_definition_stages('ksa_mobilization').drop(1))
     expect(candidate.reload.status_code).to eq('mobilized')
     expect(assignment.reload).to be_terminal_stage
@@ -242,7 +240,6 @@ RSpec.describe CandidateWorkflows::TransitionService do
                                                  current_workflow_stage: stage_for('registered'))
 
       advance_through_documents!(candidate:, assignment:, actor:)
-      transition!(candidate:, actor:, to_stage_code: 'campaign_nomination')
       transition!(candidate:, actor:, to_stage_code: 'medical_pending')
       transition!(candidate:, actor:, to_stage_code: 'medical_completed',
                   evidence: { medical_outcome_code: 'fit', medical_result_date: '2026-08-22' })
@@ -266,9 +263,9 @@ RSpec.describe CandidateWorkflows::TransitionService do
     qatar_candidate = create(:candidate)
     ksa_candidate = create(:candidate)
     qatar_assignment = create(:candidate_assignment, candidate: qatar_candidate, country: process_country(:qatar),
-                                                     current_workflow_stage: stage_for('campaign_nomination'))
+                                                     current_workflow_stage: stage_for('verified'))
     ksa_assignment = create(:candidate_assignment, candidate: ksa_candidate, country: process_country(:saudi_arabia),
-                                                   current_workflow_stage: stage_for('campaign_nomination'))
+                                                   current_workflow_stage: stage_for('verified'))
 
     expect(qatar_assignment.next_process_stage.code).to eq('medical_appointment')
     expect(ksa_assignment.next_process_stage.code).to eq('gamca_medical_pending')
@@ -276,8 +273,8 @@ RSpec.describe CandidateWorkflows::TransitionService do
     transition!(candidate: qatar_candidate, actor:, to_stage_code: 'medical_appointment')
     transition!(candidate: ksa_candidate, actor:, to_stage_code: 'gamca_medical_pending')
 
-    expect(qatar_assignment.reload.current_mobilization_process_stage.position).to eq(7)
-    expect(ksa_assignment.reload.current_mobilization_process_stage.position).to eq(7)
+    expect(qatar_assignment.reload.current_mobilization_process_stage.position).to eq(6)
+    expect(ksa_assignment.reload.current_mobilization_process_stage.position).to eq(6)
     expect(qatar_assignment.mobilization_process.code).to eq('qatar_mobilization')
     expect(ksa_assignment.mobilization_process.code).to eq('ksa_mobilization')
   end
@@ -287,7 +284,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
     qatar_candidate = create(:candidate)
     ksa_candidate = create(:candidate)
     create(:candidate_assignment, candidate: qatar_candidate, country: process_country(:qatar),
-                                  current_workflow_stage: stage_for('campaign_nomination'))
+                                  current_workflow_stage: stage_for('verified'))
     create(:candidate_assignment, candidate: ksa_candidate, country: process_country(:saudi_arabia),
                                   current_workflow_stage: stage_for('fee_paid'))
 
@@ -313,11 +310,11 @@ RSpec.describe CandidateWorkflows::TransitionService do
     actor = create(:user, role: 'mps')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, country: process_country(:saudi_arabia),
-                                               current_workflow_stage: stage_for('campaign_nomination'))
+                                               current_workflow_stage: stage_for('verified'))
     original_process = assignment.mobilization_process
     replacement = MobilizationProcess.create!(code: 'ksa_mobilization', version: original_process.version + 1,
                                               country: process_country(:saudi_arabia))
-    %w[registered campaign_nomination medical_pending].each.with_index(1) do |code, position|
+    %w[registered verified medical_pending].each.with_index(1) do |code, position|
       replacement.stages.create!(workflow_stage: stage_for(code), position:, action_type: 'none')
     end
     replacement.publish!
@@ -619,7 +616,6 @@ RSpec.describe CandidateWorkflows::TransitionService do
       assignment = create(:candidate_assignment, candidate:, country: process_country(:qatar),
                                                  current_workflow_stage: stage_for('registered'))
       advance_through_documents!(candidate:, assignment:, actor:)
-      transition!(candidate:, actor:, to_stage_code: 'campaign_nomination')
       transition!(candidate:, actor:, to_stage_code: 'medical_appointment',
                   evidence: { medical_appointment_date: '2026-08-20' })
       [candidate, assignment]

@@ -45,7 +45,7 @@ module Admin
     end
 
     def ordered_scope
-      filtered_scope.order(submitted_at: :desc, public_id: :asc)
+      filtered_scope.order(submitted_at: @filters.submitted_at_direction, public_id: :asc)
     end
 
     def filtered_scope

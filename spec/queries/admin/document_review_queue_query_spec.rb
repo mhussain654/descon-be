@@ -49,7 +49,7 @@ RSpec.describe Admin::DocumentReviewQueueQuery do
 
   it 'defaults to waiting review states and supports filtering and pagination' do
     pending = build_submission(review_state: 'pending_review', submitted_at: 3.days.ago)
-    partial = build_submission(review_state: 'partially_reviewed', submitted_at: 2.days.ago)
+    build_submission(review_state: 'partially_reviewed', submitted_at: 2.days.ago)
     build_submission(review_state: 'changes_required', submitted_at: 1.day.ago)
     build_submission(review_state: 'verified', submitted_at: Time.current)
 
@@ -63,7 +63,8 @@ RSpec.describe Admin::DocumentReviewQueueQuery do
 
     result = query.call
 
-    expect(result).to eq([partial])
+    # Oldest submission first by default.
+    expect(result).to eq([pending])
     expect(query.pagination).to include(page: 1, per_page: 1, total_count: 2, total_pages: 2)
     expect(
       described_class.new(
@@ -71,6 +72,21 @@ RSpec.describe Admin::DocumentReviewQueueQuery do
         params: ActionController::Parameters.new(filter: { candidate_public_id: pending.candidate.public_id })
       ).call
     ).to eq([pending])
+  end
+
+  it 'sorts by submission time, oldest first unless asked for newest first, and refuses any other sort' do
+    newest = build_submission(review_state: 'pending_review', submitted_at: 1.hour.ago)
+    oldest = build_submission(review_state: 'pending_review', submitted_at: 3.days.ago)
+    middle = build_submission(review_state: 'pending_review', submitted_at: 1.day.ago)
+    sorted = lambda do |sort|
+      params = ActionController::Parameters.new(sort ? { sort: } : {})
+      described_class.new(scope: CandidateDocumentSubmission.all, params:).call.to_a
+    end
+
+    expect(sorted.call(nil)).to eq([oldest, middle, newest])
+    expect(sorted.call('submitted_at')).to eq([oldest, middle, newest])
+    expect(sorted.call('-submitted_at')).to eq([newest, middle, oldest])
+    expect { sorted.call('full_name') }.to raise_error(UnsupportedSortError)
   end
 
   it 'counts the bank details in the status filters and summary counts' do

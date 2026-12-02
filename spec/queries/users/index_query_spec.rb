@@ -37,6 +37,14 @@ RSpec.describe Users::IndexQuery do
     expect(index_query.pagination).to include(page: 1, per_page: 20, total_count: 2, total_pages: 1)
   end
 
+  it 'sorts by name' do
+    zara = create(:user, name: 'Zara')
+    asad = create(:user, name: 'Asad')
+
+    expect(query(sort: 'name').call.map(&:id)).to eq([asad.id, zara.id])
+    expect(query(sort: '-name').call.map(&:id)).to eq([zara.id, asad.id])
+  end
+
   it 'rejects malformed staff state filters' do
     expect do
       query(filter: { staff_state: 'ghost_state' }).call

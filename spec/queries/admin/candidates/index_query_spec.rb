@@ -47,7 +47,7 @@ RSpec.describe Admin::Candidates::IndexQuery do
 
       summary = described_class.new(scope: Candidate.all, params: params_for({})).summary
 
-      expect(summary.size).to eq(WorkflowStage::CANONICAL_STAGES.size)
+      expect(summary.size).to eq(WorkflowStage::CANONICAL_STAGES.size - WorkflowStage::RETIRED_CODES.size)
       expect(summary.find { |row| row[:code] == 'registered' }).to eq(code: 'registered', count: 2)
       expect(summary.find { |row| row[:code] == 'fee_paid' }).to eq(code: 'fee_paid', count: 1)
       expect(summary.find { |row| row[:code] == 'mobilized' }).to eq(code: 'mobilized', count: 0)

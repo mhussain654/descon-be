@@ -12,7 +12,8 @@ RSpec.describe MobilizationProcesses::Seeder do
     expect { described_class.call }.not_to change(MobilizationProcessStage, :count)
     expect(described_class.call.map { |process| [process.code, process.version] }).to eq(
       [['common_mobilization', 1], ['ksa_mobilization', 1], ['qatar_mobilization', 1], ['common_mobilization', 2],
-       ['ksa_mobilization', 2], ['uae_mobilization', 1], ['oman_mobilization', 1]]
+       ['ksa_mobilization', 2], ['uae_mobilization', 1], ['oman_mobilization', 1], ['common_mobilization', 3],
+       ['ksa_mobilization', 3], ['qatar_mobilization', 2], ['uae_mobilization', 2], ['oman_mobilization', 2]]
     )
   end
 

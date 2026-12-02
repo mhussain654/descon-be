@@ -16,8 +16,8 @@ RSpec.describe 'API V1 Admin candidate medical skip', type: :request do
   end
 
   def nominated_candidate
-    candidate = create(:candidate, status_code: 'campaign_nomination')
-    nomination = WorkflowStage.find_by!(code: 'campaign_nomination')
+    candidate = create(:candidate, status_code: 'verified')
+    nomination = WorkflowStage.find_by!(code: 'verified')
     assignment = create(:candidate_assignment, candidate:, country: process_country(:saudi_arabia),
                                                current_workflow_stage: nomination)
     create_verified_bank_detail(assignment:)

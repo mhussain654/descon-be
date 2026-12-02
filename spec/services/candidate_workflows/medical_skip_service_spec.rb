@@ -6,6 +6,7 @@ RSpec.describe CandidateWorkflows::MedicalSkipService do
   include ActiveJob::TestHelper
 
   before do
+    only_spec_document_requirements!
     ensure_staff_authorization_reference_data!
     ensure_canonical_workflow_stages!
   end
@@ -40,8 +41,8 @@ RSpec.describe CandidateWorkflows::MedicalSkipService do
     described_class.call(actor:, candidate:, reason:, request_id: 'req-skip')
   end
 
-  it 'passes both medical stages from Nomination, records "not required" with the reason, and opens the fee' do
-    candidate, assignment = candidate_at('campaign_nomination')
+  it 'passes both medical stages from Verified, records "not required" with the reason, and opens the fee' do
+    candidate, assignment = candidate_at('verified')
 
     skip(candidate)
 
@@ -64,7 +65,7 @@ RSpec.describe CandidateWorkflows::MedicalSkipService do
   end
 
   it 'sends no medical SMS or call, only the usual fee notice' do
-    candidate, = candidate_at('campaign_nomination')
+    candidate, = candidate_at('verified')
 
     skip(candidate)
 
@@ -74,7 +75,7 @@ RSpec.describe CandidateWorkflows::MedicalSkipService do
   end
 
   it 'works for any process with a medical, such as Qatar' do
-    candidate, assignment = candidate_at('campaign_nomination', country: :qatar)
+    candidate, assignment = candidate_at('verified', country: :qatar)
 
     skip(candidate)
 
@@ -89,7 +90,7 @@ RSpec.describe CandidateWorkflows::MedicalSkipService do
   end
 
   it 'refuses a missing reason and staff without manage_workflow' do
-    candidate, = candidate_at('campaign_nomination')
+    candidate, = candidate_at('verified')
 
     expect { skip(candidate, reason: ' ') }.to raise_error(ValidationError)
     expect { skip(candidate, actor: create(:user, role: 'finance')) }.to raise_error(ForbiddenError)

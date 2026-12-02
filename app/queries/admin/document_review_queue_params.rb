@@ -6,6 +6,9 @@ module Admin
     DEFAULT_PAGE_SIZE = 20
     DEFAULT_STATUSES = %w[pending_review partially_reviewed].freeze
     MAX_PAGE_SIZE = 100
+    # Oldest submission first by default, so staff review whoever has waited longest.
+    DEFAULT_SORT = 'submitted_at'
+    ALLOWED_SORTS = %w[submitted_at -submitted_at].freeze
     REVIEW_STATES = %w[
       pending_review partially_reviewed changes_required verified rejected expired_pcc near_expiry_pcc
     ].freeze
@@ -30,6 +33,14 @@ module Admin
     end
 
     def project_code = filter_value(:project_code)
+
+    # `submitted_at` (oldest first, the default) or `-submitted_at` (newest first).
+    def submitted_at_direction
+      raw = @params[:sort].to_s.strip.presence || DEFAULT_SORT
+      raise UnsupportedSortError.new(sort_name: raw.delete_prefix('-')) unless ALLOWED_SORTS.include?(raw)
+
+      raw.start_with?('-') ? :desc : :asc
+    end
 
     def statuses
       values = filter_value(:status).to_s.split(',').map(&:strip).compact_blank

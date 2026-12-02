@@ -40,7 +40,7 @@ RSpec.describe CandidateWorkflows::TransitionResultSerializer do
           started_at: '2026-08-29T09:00:00Z'
         ),
         completed_count: 1,
-        total_count: 19,
+        total_count: 18,
         progress_percentage: 5
       ),
       transition: include(
