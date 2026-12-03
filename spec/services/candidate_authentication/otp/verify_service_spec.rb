@@ -9,6 +9,7 @@ RSpec.describe CandidateAuthentication::Otp::VerifyService do
     AuthenticationEvent.delete_all
     AuditEvent.delete_all
     CandidateSmsDelivery.delete_all
+    CandidateNotification.delete_all
     CandidateBankDetail.delete_all
     CandidateAssignment.delete_all
     CandidateOtpChallenge.delete_all
@@ -24,6 +25,7 @@ RSpec.describe CandidateAuthentication::Otp::VerifyService do
     AuthenticationEvent.delete_all
     AuditEvent.delete_all
     CandidateSmsDelivery.delete_all
+    CandidateNotification.delete_all
     CandidateBankDetail.delete_all
     CandidateAssignment.delete_all
     CandidateOtpChallenge.delete_all

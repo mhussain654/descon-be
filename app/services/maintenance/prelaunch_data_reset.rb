@@ -31,7 +31,7 @@ module Maintenance
       candidate_flight_details candidate_medical_results candidate_protection_records candidate_qvc_attempts
       candidate_visa_decisions candidate_stage_histories candidate_stage_history_corrections
       candidate_workflow_events candidate_otp_challenges candidate_sessions candidate_refresh_tokens
-      candidate_sms_deliveries communications
+      candidate_sms_deliveries candidate_notifications app_announcements communications
       candidate_ai_calls candidate_ai_call_events candidate_ai_call_transcripts bulk_call_batches bulk_call_batch_items
       candidate_import_batches candidate_import_row_results
       payments payment_events payment_reconciliation_runs payment_reconciliation_findings

@@ -117,7 +117,8 @@ module CandidateSms
       # An issued visa names the country it is for.
       def visa_decision(decision)
         { message_code: "visa_#{decision.outcome_code}", dedupe_key: "visa_decision:#{decision.id}",
-          variables: decision.outcome_code == 'issued' ? { country: visa_country(decision) } : {} }
+          variables: decision.outcome_code == 'issued' ? { country: visa_country(decision) } : {},
+          translations: decision.outcome_code == 'issued' ? { country: visa_country_names(decision) } : {} }
       end
 
       private
@@ -125,6 +126,10 @@ module CandidateSms
       def visa_country(decision)
         assignment = decision.candidate_assignment
         ScheduleDelivery.country_name(assignment, ScheduleDelivery.locale_for(assignment.candidate))
+      end
+
+      def visa_country_names(decision)
+        %w[en ur].index_with { |locale| ScheduleDelivery.country_name(decision.candidate_assignment, locale) }
       end
     end
   end

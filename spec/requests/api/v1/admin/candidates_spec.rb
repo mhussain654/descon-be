@@ -26,6 +26,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     Payment.delete_all
     CandidateDocumentSubmission.delete_all
     CandidateSmsDelivery.delete_all
+    CandidateNotification.delete_all
     CandidateBankDetail.delete_all
     CandidateAssignment.delete_all
     Campaign.where(kind: 'regular').delete_all
@@ -50,6 +51,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     CandidateProtectionRecord.delete_all
     Payment.delete_all
     CandidateSmsDelivery.delete_all
+    CandidateNotification.delete_all
     CandidateBankDetail.delete_all
     CandidateAssignment.delete_all
     Campaign.where(kind: 'regular').delete_all

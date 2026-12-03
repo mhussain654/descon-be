@@ -72,7 +72,8 @@ module Candidates
         CandidateSms::ScheduleDelivery.call(
           assignment: document.candidate_assignment, message_code: 'document_rejected',
           dedupe_key: "document_rejected:#{document.id}",
-          variables: { document: document_name(document, locale) }
+          variables: { document: document_name(document, locale) },
+          translations: { document: { 'en' => document_name(document, 'en'), 'ur' => document_name(document, 'ur') } }
         )
       end
 

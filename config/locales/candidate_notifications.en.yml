@@ -1,0 +1,68 @@
+en:
+  candidate_notifications:
+    registered:
+      title: "Upload your documents"
+      body: "Your registration is complete. Please upload your documents."
+    documents_submitted:
+      title: "Documents received"
+      body: "We received your documents and will check them."
+    document_rejected:
+      title: "Upload a document again"
+      body: "%{document} was not accepted. Please upload it again."
+      body_without_details: "A document was not accepted. Please upload it again."
+    verified:
+      title: "Documents verified"
+      body: "Your documents have been checked and verified."
+    medical_appointment:
+      title: "Medical appointment"
+      body: "Your medical appointment is on %{date}."
+      body_without_details: "Your medical appointment has been booked."
+    medical_appointment_changed:
+      title: "Medical appointment changed"
+      body: "Your medical appointment is now on %{date}."
+      body_without_details: "Your medical appointment has changed."
+    medical_unfit:
+      title: "Medical result"
+      body: "Your medical result was unfit. Please contact Descon."
+    fee_pending:
+      title: "Fee payment due"
+      body: "Please pay your fee. Open Payment to see how."
+    fee_paid:
+      title: "Fee received"
+      body: "Your fee payment has been recorded."
+    qvc_appointment:
+      title: "QVC appointment"
+      body: "Your QVC appointment is on %{date}."
+      body_without_details: "Your QVC appointment has been booked."
+    qvc_appointment_changed:
+      title: "QVC appointment changed"
+      body: "Your QVC appointment is now on %{date}."
+      body_without_details: "Your QVC appointment has changed."
+    visa_issued:
+      title: "Visa issued"
+      body: "Your visa for %{country} has been issued."
+      body_without_details: "Your visa has been issued."
+    visa_rejected:
+      title: "Visa update"
+      body: "Your visa was not approved. Please contact Descon."
+    protection_call:
+      title: "Protection appearance"
+      body: "Please appear for protection on %{date}."
+      body_without_details: "Please check your protection appearance."
+    ticket_and_flight_details:
+      title: "Protection completed"
+      body: "Your ticket and flight details will be shared next."
+    ticket_handover:
+      title: "Ticket handover"
+      body: "Your ticket handover has been recorded. Check your status."
+    flight_details:
+      title: "Flight details"
+      body: "%{airline} flight %{flight} on %{date} at %{time}."
+      body_without_details: "Your flight details have been added."
+    flight_details_changed:
+      title: "Flight details changed"
+      body: "Your flight is now on %{date} at %{time}."
+      body_without_details: "Your flight details have changed."
+    mobilized:
+      title: "Mobilization complete"
+      body: "Your mobilization has been confirmed."

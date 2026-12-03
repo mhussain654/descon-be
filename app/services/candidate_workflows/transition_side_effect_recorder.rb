@@ -3,6 +3,8 @@
 module CandidateWorkflows
   # rubocop:disable Metrics/ClassLength
   class TransitionSideEffectRecorder < ApplicationService
+    NOTIFICATION_ONLY_STAGES = %w[verified fee_pending fee_paid mobilized].freeze
+
     def initialize(history_entry:, context:, transition:)
       @history_entry = history_entry
       @context = context
@@ -29,7 +31,17 @@ module CandidateWorkflows
     def notify_candidate!
       trigger_workflow_stage_call!
       CandidateSms::StageMessage.call(history_entry: @history_entry, context: @context, evidence:)
+      record_stage_notification!
       issue_fee_voucher! if destination_stage_code == 'fee_pending'
+    end
+
+    # Stages announced in the app without an SMS of their own. The fee stage shares its
+    # key with the fee SMS, which goes out later or not at all, so it is listed once.
+    def record_stage_notification!
+      return unless NOTIFICATION_ONLY_STAGES.include?(destination_stage_code)
+
+      CandidateNotifications::Record.call(assignment:, message_code: destination_stage_code,
+                                          dedupe_key: "#{destination_stage_code}:#{@history_entry.id}")
     end
 
     # Enqueued inside this transaction, like the call job: it only exists if the transition commits.

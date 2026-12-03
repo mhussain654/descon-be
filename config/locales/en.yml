@@ -68,6 +68,7 @@ en:
       edit_candidate_cnic: "Correct a candidate's CNIC"
       send_bulk_sms: "Send bulk SMS"
       send_contact_sms: "Send SMS to uploaded contacts"
+      manage_app_notifications: "Manage app notifications"
       record_manual_payment: "Mark a candidate's fee as paid"
       view_admin_dashboard: "View admin dashboard"
       view_mps_dashboard: "View operations dashboard"

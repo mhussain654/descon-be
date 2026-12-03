@@ -10792,6 +10792,85 @@ paths:
         '401': { description: Missing or expired staff token }
         '403': { description: Missing manage_training_settings permission }
         '404': { description: Video not found }
+  /api/v1/candidate/notifications:
+    get:
+      summary: List the candidate's in-app notifications, newest first
+      description: >-
+        Title and body are given in English and Urdu. meta.unread_count counts all unread
+        notifications, not only this page. While staff have app notifications switched off,
+        meta.enabled is false, the list is empty and the app hides its bell. A staff-written
+        message has message_code `announcement` and target `none`; its title is optional, so
+        title.en and title.ur may be null.
+      security:
+        - candidateBearerAuth: []
+      parameters:
+        - name: page[number]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page[size]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: The requested page of notifications
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+              examples:
+                notifications:
+                  value:
+                    data: [{ id: 3f0b6a52-6a51-4c53-9d55-0c3a6c1f2b10, message_code: fee_pending, target: payment, title: { en: Fee payment due, ur: 'فیس کی ادائیگی باقی ہے' }, body: { en: Please pay your fee. Open Payment to see how., ur: 'براہ کرم اپنی فیس ادا کریں۔' }, read: false, created_at: '2026-12-03T09:00:00Z' }]
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363, enabled: true, unread_count: 1, pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 } }
+                    errors: []
+        '400': { description: Invalid page number or size }
+        '401': { description: Missing or expired candidate access token }
+        '403': { description: Consent missing or candidate inactive }
+  /api/v1/candidate/notifications/{notification_id}/read:
+    post:
+      summary: Mark one of the candidate's notifications as read
+      security:
+        - candidateBearerAuth: []
+      parameters:
+        - name: notification_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Marked as read (repeating the call changes nothing)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+              examples:
+                read:
+                  value:
+                    data: { unread_count: 0 }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '401': { description: Missing or expired candidate access token }
+        '403': { description: Consent missing or candidate inactive }
+        '404': { description: Not one of this candidate's notifications }
+  /api/v1/candidate/notification_reads:
+    post:
+      summary: Mark all of the candidate's notifications as read
+      security:
+        - candidateBearerAuth: []
+      responses:
+        '200':
+          description: All marked as read
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessEnvelope' }
+              examples:
+                read:
+                  value:
+                    data: { unread_count: 0 }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '401': { description: Missing or expired candidate access token }
+        '403': { description: Consent missing or candidate inactive }
   /api/v1/candidate/support_setting:
     get:
       summary: Read the shared support/helpline number
@@ -14031,6 +14110,253 @@ paths:
           description: Authenticated staff user lacks manage_ai_call_settings, or is inactive
         '422':
           description: A knob is out of its valid range (e.g. calling_hours_start > 23)
+  /api/v1/admin/candidates/{candidate_id}/notifications:
+    get:
+      summary: One candidate's in-app notifications, newest first
+      description: >-
+        The candidate page's Notifications tab: automatic progress updates and staff messages, with
+        when each was read. meta.enabled says whether candidates can currently see them. Requires the
+        developer-only `manage_app_notifications`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: candidate_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: page[number]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page[size]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The requested page, with meta.pagination and meta.enabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: [{ id: 3f0b6a52-6a51-4c53-9d55-0c3a6c1f2b10, message_code: announcement, target: none, title: { en: null, ur: null }, body: { en: Our office is closed on Friday., ur: Our office is closed on Friday. }, read: false, read_at: null, created_at: '2026-12-03T09:00:00Z' }]
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363, enabled: true, pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 } }
+                    errors: []
+        '400':
+          description: Invalid page number or size
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+        '404':
+          description: No such candidate
+  /api/v1/admin/app_notification_setting:
+    get:
+      summary: Whether the candidate app's notifications are switched on
+      description: Requires the developer-only `manage_app_notifications`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The switch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: { in_app_enabled: false }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+    patch:
+      summary: Switch the candidate app's notifications on or off
+      description: >-
+        Off (the default) hides the bell in the app and refuses new messages; progress notifications
+        are still recorded and appear when it is switched on. Audited. Requires
+        `manage_app_notifications`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [app_notification_setting]
+              properties:
+                app_notification_setting:
+                  type: object
+                  required: [in_app_enabled]
+                  properties:
+                    in_app_enabled: { type: boolean }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: { in_app_enabled: true }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+        '422':
+          description: in_app_enabled is not true or false
+  /api/v1/admin/app_announcements:
+    get:
+      summary: Messages sent to the app, newest first
+      description: Requires the developer-only `manage_app_notifications`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page[number]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page[size]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The requested page of messages, with meta.pagination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: [{ id: 0b8f7a2c-1f2d-4c57-9a43-5f0c1d3a7e21, title_en: Office closed, title_ur: null, body_en: Our office is closed on Friday., body_ur: null, audience: { country_code: null, workflow_stage_code: null, candidate: null, chosen_candidates: false }, recipient_count: 120, created_by: { id: 2c9a1e4b-7d35-4a8e-b1f6-93c5d0a2e774, name: Developer }, created_at: '2026-12-03T09:00:00Z' }]
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Invalid page number or size
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+    post:
+      summary: Send a message to the app's notification lists
+      description: >-
+        Adds the message to the in-app list of every active candidate the audience matches (a group
+        is limited to the staff member's selected campaign; hand-picked candidates are not). The English
+        message is required and titles are optional; where the Urdu is left out, the English is
+        shown. Audited. Requires `manage_app_notifications` and an `Idempotency-Key`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKeyHeader'
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [app_announcement]
+              properties:
+                app_announcement:
+                  type: object
+                  required: [body_en]
+                  properties:
+                    title_en: { type: string, maxLength: 80 }
+                    title_ur: { type: string, maxLength: 80 }
+                    body_en: { type: string, maxLength: 500 }
+                    body_ur: { type: string, maxLength: 500 }
+                    country_code: { type: string, description: Only candidates whose current assignment is for this country }
+                    workflow_stage_code: { type: string, description: Only candidates at this workflow stage }
+                    candidate_ids: { type: array, maxItems: 100, items: { type: string, format: uuid }, description: Only these candidates (country and stage are then not needed). An empty list matches nobody. }
+      responses:
+        '201':
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: { id: 0b8f7a2c-1f2d-4c57-9a43-5f0c1d3a7e21, title_en: Office closed, title_ur: null, body_en: Our office is closed on Friday., body_ur: null, audience: { country_code: null, workflow_stage_code: null, candidate: null, chosen_candidates: false }, recipient_count: 120, created_by: { id: 2c9a1e4b-7d35-4a8e-b1f6-93c5d0a2e774, name: Developer }, created_at: '2026-12-03T09:00:00Z' }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Missing Idempotency-Key, or unknown country or stage
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+        '409':
+          description: The Idempotency-Key was used for a different request
+        '422':
+          description: Missing or too long wording, nobody matches, more than 100 candidates chosen, or notifications are switched off
+  /api/v1/admin/app_announcement_audiences:
+    post:
+      summary: Count who a message would reach
+      description: Sends nothing. Requires `manage_app_notifications`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [audience]
+              properties:
+                audience:
+                  type: object
+                  properties:
+                    country_code: { type: string, description: Only candidates whose current assignment is for this country }
+                    workflow_stage_code: { type: string, description: Only candidates at this workflow stage }
+                    candidate_ids: { type: array, maxItems: 100, items: { type: string, format: uuid }, description: Only these candidates (country and stage are then not needed). An empty list matches nobody. }
+      responses:
+        '200':
+          description: How many active candidates match
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: { recipient_count: 120 }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Unknown country or stage
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
   /api/v1/admin/app_feature_setting:
     get:
       summary: Read the App Settings feature switches
