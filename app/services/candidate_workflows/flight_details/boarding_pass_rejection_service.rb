@@ -60,7 +60,11 @@ module CandidateWorkflows
         CandidateSms::ScheduleDelivery.call(
           assignment: detail.candidate_assignment, message_code: 'document_rejected',
           dedupe_key: "boarding_pass_rejected:#{detail.id}:#{detail.boarding_pass_uploaded_at.to_i}",
-          variables: { document: I18n.t('api.boarding_pass_document_name', locale:) }
+          variables: { document: I18n.t('api.boarding_pass_document_name', locale:) },
+          translations: {
+            document: %w[en ur].index_with { |l| I18n.t('api.boarding_pass_document_name', locale: l) },
+            target: 'status'
+          }
         )
       end
 

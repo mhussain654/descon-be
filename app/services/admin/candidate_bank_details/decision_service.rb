@@ -79,8 +79,13 @@ module Admin
         locale = CandidateSms::ScheduleDelivery.locale_for(@candidate)
         CandidateSms::ScheduleDelivery.call(
           assignment:, message_code: 'document_rejected', dedupe_key: "bank_detail_rejected:#{bank_detail.id}",
-          variables: { document: I18n.t('candidate_bank_details.document_name', locale:) }
+          variables: { document: I18n.t('candidate_bank_details.document_name', locale:) },
+          translations: { document: document_names }
         )
+      end
+
+      def document_names
+        %w[en ur].index_with { |locale| I18n.t('candidate_bank_details.document_name', locale:) }
       end
 
       def advance_workflow!

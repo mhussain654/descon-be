@@ -1,0 +1,82 @@
+# frozen_string_literal: true
+
+module AppAnnouncements
+  # Sends one staff-written message to the in-app notification list of everyone
+  # in the audience: the announcement, their notifications and the audit event
+  # are saved together or not at all. Refused while the app's notifications are
+  # switched off, or when nobody matches.
+  class Send < ApplicationService
+    INSERT_BATCH = 1_000
+
+    def initialize(actor:, content:, audience:, request_id:)
+      @actor = actor
+      @content = content
+      @audience = audience
+      @request_id = request_id
+    end
+
+    def call
+      ensure_sendable!
+
+      AppAnnouncement.transaction do
+        announcement = create_announcement!
+        deliver(announcement)
+        record_audit!(announcement)
+        announcement
+      end
+    end
+
+    private
+
+    def ensure_sendable!
+      unless AppFeatureSetting.current.in_app_notifications_enabled
+        raise ValidationError.new(message: I18n.t('api.errors.app_notifications_disabled'))
+      end
+      return if @audience.recipients.any?
+
+      raise ValidationError.new(message: I18n.t('api.errors.app_announcement_nobody'))
+    end
+
+    def create_announcement!
+      AppAnnouncement.create!(
+        **@content.to_h.symbolize_keys.slice(:title_en, :title_ur, :body_en, :body_ur),
+        created_by: @actor, filters: @audience.filters, recipient_count: @audience.recipients.size,
+        candidate_id: (@audience.recipients.first.first if @audience.single_candidate?)
+      )
+    end
+
+    def deliver(announcement)
+      variables = wording(announcement)
+      @audience.recipients.each_slice(INSERT_BATCH) do |slice|
+        rows = slice.map { |candidate_id, assignment_id| row(announcement, variables, candidate_id, assignment_id) }
+        CandidateNotification.insert_all!(rows) # rubocop:disable Rails/SkipsModelValidations -- built complete here
+      end
+    end
+
+    # A message written only in English shows in English to Urdu readers too.
+    # With no title, the app shows the message alone.
+    def wording(announcement)
+      {
+        'title' => { 'en' => announcement.title_en, 'ur' => announcement.title_ur || announcement.title_en },
+        'body' => { 'en' => announcement.body_en, 'ur' => announcement.body_ur || announcement.body_en }
+      }
+    end
+
+    def row(announcement, variables, candidate_id, assignment_id)
+      {
+        public_id: SecureRandom.uuid, candidate_id:, candidate_assignment_id: assignment_id,
+        message_code: CandidateNotification::ANNOUNCEMENT_CODE,
+        dedupe_key: "announcement:#{announcement.public_id}:#{candidate_id}", variables:
+      }
+    end
+
+    def record_audit!(announcement)
+      AuditEvent.create!(
+        actor: @actor, entity_type: 'AppAnnouncement', entity_id: announcement.id,
+        action_code: 'app_announcement_sent', request_id: @request_id, occurred_at: Time.current,
+        metadata: { title: announcement.title_en || announcement.body_en.truncate(80), filters: announcement.filters,
+                    recipient_count: announcement.recipient_count }
+      )
+    end
+  end
+end

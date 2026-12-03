@@ -8,6 +8,10 @@ module CandidateSms
   # that transaction commits. An inactive candidate gets nothing; a message
   # switched off in App Settings (all progress SMS, or this one message) is
   # recorded as skipped and not queued.
+  #
+  # The same event is added to the candidate's in-app notifications, even when its
+  # SMS is switched off. `translations` gives the values that differ by language
+  # ({ document: { 'en' => ..., 'ur' => ... } }); the SMS itself uses `variables`.
   class ScheduleDelivery < ApplicationService
     DATE_FORMAT = '%d-%m-%Y'
 
@@ -23,11 +27,12 @@ module CandidateSms
       locale.to_s == 'ur' ? country.name_ur : country.name_en
     end
 
-    def initialize(assignment:, message_code:, dedupe_key:, variables: {})
+    def initialize(assignment:, message_code:, dedupe_key:, variables: {}, translations: {})
       @assignment = assignment
       @message_code = message_code.to_s
       @dedupe_key = dedupe_key
       @variables = variables
+      @translations = translations
     end
 
     def call
@@ -36,6 +41,7 @@ module CandidateSms
       candidate = @assignment.candidate
       return unless candidate.active?
 
+      record_notification
       enabled = AppFeatureSetting.enabled?(:progress_sms) && SmsTemplate.enabled?(@message_code)
       delivery_id = insert_delivery(candidate, enabled:)
       DeliveryJob.perform_later(candidate_sms_delivery_id: delivery_id) if delivery_id && enabled
@@ -44,6 +50,11 @@ module CandidateSms
     private
 
     def known_message? = @message_code != 'otp' && SmsTemplate.known?(@message_code)
+
+    def record_notification
+      CandidateNotifications::Record.call(assignment: @assignment, message_code: @message_code,
+                                          dedupe_key: @dedupe_key, variables: @variables.merge(@translations))
+    end
 
     # ON CONFLICT DO NOTHING rather than a uniqueness rescue: a unique violation
     # would abort the caller's whole transaction (the stage change with it).

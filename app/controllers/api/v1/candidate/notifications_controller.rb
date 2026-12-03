@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+module Api
+  module V1
+    module Candidate
+      # The candidate's in-app notifications, newest first, with their unread count.
+      # While staff have notifications switched off (`enabled: false`) the list is
+      # empty and the app hides its bell.
+      class NotificationsController < ProtectedController
+        DEFAULT_PAGE_SIZE = 20
+        MAX_PAGE_SIZE = 50
+
+        def index
+          authorize current_candidate, policy_class: ::Candidates::NotificationPolicy
+
+          page = page_param(:number) || 1
+          size = page_param(:size) || DEFAULT_PAGE_SIZE
+          raise InvalidQueryParameterError.new(field: 'page.size') if size > MAX_PAGE_SIZE
+
+          response.headers['Cache-Control'] = 'private, no-store'
+          render_notifications(page, size)
+        end
+
+        private
+
+        def render_notifications(page, size)
+          enabled = ::AppFeatureSetting.current.in_app_notifications_enabled
+          scope = listed(enabled)
+          records = scope.newest_first.offset((page - 1) * size).limit(size)
+
+          render_collection(
+            data: records.map { |record| ::Candidates::NotificationSerializer.new(record).as_json },
+            pagination: pagination(scope.count, page, size),
+            meta: { enabled:, unread_count: scope.unread.count }
+          )
+        end
+
+        def listed(enabled) = enabled ? current_candidate.candidate_notifications : ::CandidateNotification.none
+
+        def pagination(total, page, size)
+          { page:, per_page: size, total_count: total, total_pages: (total.to_f / size).ceil }
+        end
+
+        def page_param(name)
+          value = params.dig(:page, name)
+          return if value.blank?
+
+          number = Integer(value, exception: false)
+          number&.positive? ? number : raise(InvalidQueryParameterError.new(field: "page.#{name}"))
+        end
+      end
+    end
+  end
+end

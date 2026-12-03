@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_110100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -65,6 +65,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_110100) do
     t.check_constraint "outbound_trigger_cooldown_minutes >= 0", name: "ai_call_operational_settings_outbound_trigger_cooldown_minutes_"
   end
 
+  create_table "app_announcements", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.bigint "created_by_id", null: false
+    t.bigint "candidate_id"
+    t.string "title_en"
+    t.string "title_ur"
+    t.text "body_en", null: false
+    t.text "body_ur"
+    t.jsonb "filters", default: {}, null: false
+    t.integer "recipient_count", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["candidate_id"], name: "index_app_announcements_on_candidate_id"
+    t.index ["created_at"], name: "index_app_announcements_on_created_at"
+    t.index ["created_by_id"], name: "index_app_announcements_on_created_by_id"
+    t.index ["public_id"], name: "index_app_announcements_on_public_id", unique: true
+  end
+
   create_table "app_feature_settings", force: :cascade do |t|
     t.boolean "singleton_guard", default: true, null: false
     t.boolean "card_payment_enabled", default: true, null: false
@@ -79,6 +97,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_110100) do
     t.boolean "document_identity_check_enabled", default: false, null: false
     t.integer "voucher_due_days", default: 15, null: false
     t.integer "voucher_grace_days", default: 2, null: false
+    t.boolean "in_app_notifications_enabled", default: false, null: false
     t.index ["singleton_guard"], name: "index_app_feature_settings_on_singleton_guard", unique: true
     t.index ["updated_by_id"], name: "index_app_feature_settings_on_updated_by_id"
     t.check_constraint "voucher_due_days >= 1 AND voucher_due_days <= 60", name: "app_feature_settings_voucher_due_days_range"
@@ -574,6 +593,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_110100) do
     t.index ["public_id"], name: "index_candidate_medical_results_on_public_id", unique: true
     t.index ["recorded_by_id"], name: "index_candidate_medical_results_on_recorded_by_id"
     t.check_constraint "outcome_code::text = ANY (ARRAY['fit'::character varying, 'unfit'::character varying, 'not_required'::character varying]::text[])", name: "candidate_medical_results_outcome_code_values"
+  end
+
+  create_table "candidate_notifications", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.bigint "candidate_id", null: false
+    t.bigint "candidate_assignment_id", null: false
+    t.string "message_code", null: false
+    t.string "dedupe_key", null: false
+    t.jsonb "variables", default: {}, null: false
+    t.datetime "read_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["candidate_assignment_id"], name: "index_candidate_notifications_on_candidate_assignment_id"
+    t.index ["candidate_id", "created_at"], name: "index_candidate_notifications_on_candidate_id_and_created_at"
+    t.index ["candidate_id"], name: "index_candidate_notifications_unread", where: "(read_at IS NULL)"
+    t.index ["dedupe_key"], name: "index_candidate_notifications_on_dedupe_key", unique: true
+    t.index ["public_id"], name: "index_candidate_notifications_on_public_id", unique: true
   end
 
   create_table "candidate_otp_challenges", force: :cascade do |t|
@@ -1492,6 +1528,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_110100) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "ai_call_operational_settings", "users", column: "updated_by_id"
+  add_foreign_key "app_announcements", "candidates"
+  add_foreign_key "app_announcements", "users", column: "created_by_id"
   add_foreign_key "app_feature_settings", "users", column: "updated_by_id"
   add_foreign_key "audit_events", "candidate_assignments"
   add_foreign_key "audit_events", "candidates"
@@ -1547,6 +1585,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_110100) do
   add_foreign_key "candidate_medical_results", "candidate_assignments"
   add_foreign_key "candidate_medical_results", "candidate_stage_histories"
   add_foreign_key "candidate_medical_results", "users", column: "recorded_by_id"
+  add_foreign_key "candidate_notifications", "candidate_assignments"
+  add_foreign_key "candidate_notifications", "candidates"
   add_foreign_key "candidate_otp_challenges", "candidates"
   add_foreign_key "candidate_otp_challenges", "users", column: "sent_by_id"
   add_foreign_key "candidate_protection_records", "candidate_assignments"

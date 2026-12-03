@@ -23,6 +23,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
     CandidateProtectionRecord.delete_all
     Payment.delete_all
     CandidateSmsDelivery.delete_all
+    CandidateNotification.delete_all
     CandidateBankDetail.delete_all
     CandidateAssignment.delete_all
     CandidateSession.delete_all
@@ -44,6 +45,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
     CandidateProtectionRecord.delete_all
     Payment.delete_all
     CandidateSmsDelivery.delete_all
+    CandidateNotification.delete_all
     CandidateBankDetail.delete_all
     CandidateAssignment.delete_all
     CandidateSession.delete_all

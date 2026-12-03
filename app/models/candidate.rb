@@ -3,6 +3,8 @@
 # A person registered in the recruitment pipeline, identified by CNIC and mobile number, who
 # progresses through one or more assignments toward overseas deployment.
 class Candidate < ApplicationRecord
+  include CandidateMessageHistory
+
   PREFERRED_LOCALES = %w[en ur].freeze
   # Used to talk to a candidate (e.g. AI calls) before they've chosen a language.
   DEFAULT_COMMUNICATION_LOCALE = 'en'
@@ -34,7 +36,6 @@ class Candidate < ApplicationRecord
   has_many :candidate_otp_challenges, dependent: :destroy
   has_many :candidate_consents, dependent: :restrict_with_exception
   has_many :candidate_ai_calls, dependent: :restrict_with_exception
-  has_many :candidate_sms_deliveries, dependent: :restrict_with_exception
 
   # Optional photo the candidate uploads/changes from their own profile (see
   # Candidates::ProfilePhotos::UpdateService). Served only through short-lived

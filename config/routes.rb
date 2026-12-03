@@ -36,6 +36,10 @@ Rails.application.routes.draw do
         resource :profile, only: %i[show update] do
           resource :photo, only: %i[update destroy], controller: :profile_photos
         end
+        resources :notifications, only: :index do
+          resource :read, only: :create, controller: :notification_reads
+        end
+        resources :notification_reads, only: :create
         resource :workflow_state, only: :show
         resource :workflow_history, only: :show
         resource :flight_detail, only: :show, controller: :flight_details do
@@ -122,6 +126,7 @@ Rails.application.routes.draw do
           resources :sms_messages, only: %i[index create], controller: :candidate_sms_messages
           resource :sms_sender, only: :update, controller: :candidate_sms_senders
           resources :otps, only: %i[index create], controller: :candidate_otps
+          resources :notifications, only: :index, controller: :candidate_notifications
           resources :uploaded_documents, only: :index, controller: :candidate_uploaded_documents do
             post :access, on: :member
           end
@@ -152,6 +157,9 @@ Rails.application.routes.draw do
           get :candidates, on: :collection
           get :templates, on: :collection
         end
+        resource :app_notification_setting, only: %i[show update]
+        resources :app_announcements, only: %i[index create]
+        resources :app_announcement_audiences, only: :create
         resources :sms_contact_groups, only: %i[index create update destroy] do
           resources :members, only: :destroy, controller: :sms_contact_group_members
         end

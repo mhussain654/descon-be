@@ -1,0 +1,68 @@
+ur:
+  candidate_notifications:
+    registered:
+      title: "اپنی دستاویزات اپ لوڈ کریں"
+      body: "آپ کی رجسٹریشن مکمل ہو گئی ہے۔ براہ کرم اپنی دستاویزات اپ لوڈ کریں۔"
+    documents_submitted:
+      title: "دستاویزات موصول ہو گئیں"
+      body: "ہمیں آپ کی دستاویزات مل گئی ہیں، ان کی جانچ کی جائے گی۔"
+    document_rejected:
+      title: "دستاویز دوبارہ اپ لوڈ کریں"
+      body: "%{document} قبول نہیں ہوئی۔ براہ کرم دوبارہ اپ لوڈ کریں۔"
+      body_without_details: "ایک دستاویز قبول نہیں ہوئی۔ براہ کرم دوبارہ اپ لوڈ کریں۔"
+    verified:
+      title: "دستاویزات کی تصدیق ہو گئی"
+      body: "آپ کی دستاویزات کی جانچ اور تصدیق ہو گئی ہے۔"
+    medical_appointment:
+      title: "میڈیکل اپائنٹمنٹ"
+      body: "آپ کی میڈیکل اپائنٹمنٹ %{date} کو ہے۔"
+      body_without_details: "آپ کی میڈیکل اپائنٹمنٹ بک ہو گئی ہے۔"
+    medical_appointment_changed:
+      title: "میڈیکل اپائنٹمنٹ تبدیل ہو گئی"
+      body: "آپ کی میڈیکل اپائنٹمنٹ اب %{date} کو ہے۔"
+      body_without_details: "آپ کی میڈیکل اپائنٹمنٹ تبدیل ہو گئی ہے۔"
+    medical_unfit:
+      title: "میڈیکل کا نتیجہ"
+      body: "آپ کا میڈیکل نتیجہ ان فٹ آیا ہے۔ براہ کرم ڈیسکون سے رابطہ کریں۔"
+    fee_pending:
+      title: "فیس کی ادائیگی باقی ہے"
+      body: "براہ کرم اپنی فیس ادا کریں۔ طریقہ دیکھنے کے لیے ادائیگی کھولیں۔"
+    fee_paid:
+      title: "فیس موصول ہو گئی"
+      body: "آپ کی فیس کی ادائیگی درج ہو گئی ہے۔"
+    qvc_appointment:
+      title: "QVC اپائنٹمنٹ"
+      body: "آپ کی QVC اپائنٹمنٹ %{date} کو ہے۔"
+      body_without_details: "آپ کی QVC اپائنٹمنٹ بک ہو گئی ہے۔"
+    qvc_appointment_changed:
+      title: "QVC اپائنٹمنٹ تبدیل ہو گئی"
+      body: "آپ کی QVC اپائنٹمنٹ اب %{date} کو ہے۔"
+      body_without_details: "آپ کی QVC اپائنٹمنٹ تبدیل ہو گئی ہے۔"
+    visa_issued:
+      title: "ویزا جاری ہو گیا"
+      body: "%{country} کے لیے آپ کا ویزا جاری ہو گیا ہے۔"
+      body_without_details: "آپ کا ویزا جاری ہو گیا ہے۔"
+    visa_rejected:
+      title: "ویزا کی اطلاع"
+      body: "آپ کا ویزا منظور نہیں ہوا۔ براہ کرم ڈیسکون سے رابطہ کریں۔"
+    protection_call:
+      title: "پروٹیکشن کی حاضری"
+      body: "براہ کرم %{date} کو پروٹیکشن کے لیے حاضر ہوں۔"
+      body_without_details: "براہ کرم اپنی پروٹیکشن حاضری دیکھیں۔"
+    ticket_and_flight_details:
+      title: "پروٹیکشن مکمل ہو گئی"
+      body: "آپ کا ٹکٹ اور فلائٹ کی تفصیل جلد بتائی جائے گی۔"
+    ticket_handover:
+      title: "ٹکٹ کی حوالگی"
+      body: "آپ کے ٹکٹ کی حوالگی درج ہو گئی ہے۔ اپنی صورتحال دیکھیں۔"
+    flight_details:
+      title: "فلائٹ کی تفصیل"
+      body: "%{airline} فلائٹ %{flight}، تاریخ %{date}، وقت %{time}۔"
+      body_without_details: "آپ کی فلائٹ کی تفصیل شامل کر دی گئی ہے۔"
+    flight_details_changed:
+      title: "فلائٹ کی تفصیل تبدیل ہو گئی"
+      body: "آپ کی فلائٹ اب %{date} کو %{time} بجے ہے۔"
+      body_without_details: "آپ کی فلائٹ کی تفصیل تبدیل ہو گئی ہے۔"
+    mobilized:
+      title: "موبلائزیشن مکمل"
+      body: "آپ کی موبلائزیشن کی تصدیق ہو گئی ہے۔"

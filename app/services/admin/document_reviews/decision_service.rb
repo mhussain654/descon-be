@@ -63,7 +63,8 @@ module Admin
         locale = CandidateSms::ScheduleDelivery.locale_for(assignment.candidate)
         CandidateSms::ScheduleDelivery.call(
           assignment:, message_code: 'document_rejected', dedupe_key: "document_rejected:#{document.id}",
-          variables: { document: document.document_type.public_send(locale == 'ur' ? :name_ur : :name_en) }
+          variables: { document: document.document_type.public_send(locale == 'ur' ? :name_ur : :name_en) },
+          translations: { document: { 'en' => document.document_type.name_en, 'ur' => document.document_type.name_ur } }
         )
       end
 
