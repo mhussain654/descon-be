@@ -7668,6 +7668,7 @@ paths:
                       project: null
                       craft: null
                       driver_only: false
+                      next_of_kin_spouse_only: false
                       requirement_level: required
                       active: true
                       minimum_files: 1
@@ -7701,6 +7702,7 @@ paths:
                 document_type_code: police_character_certificate
                 country_code: qatar
                 requirement_level: optional
+                next_of_kin_spouse_only: false
                 maximum_files: 1
                 accepted_content_types: [application/pdf]
                 instructions_en: Upload the signed certificate.
@@ -7713,8 +7715,10 @@ paths:
     patch:
       summary: Edit a checklist row
       description: >-
-        Developer-only. Only requirement level, on/off, maximum files, file types
-        and instructions change; scope stays as seeded. `expected_updated_at`
+        Developer-only. Only requirement level, on/off, `next_of_kin_spouse_only`
+        (asked for only when the candidate's next of kin is their wife; refused
+        with 422 for the next of kin's own CNIC), maximum files, file types and
+        instructions change; scope stays as seeded. `expected_updated_at`
         guards against overwriting a newer edit (409).
       security: [{ bearerAuth: [] }]
       parameters:
@@ -7730,6 +7734,7 @@ paths:
               document_requirement:
                 requirement_level: not_applicable
                 active: true
+                next_of_kin_spouse_only: false
                 maximum_files: 3
                 accepted_content_types: [application/pdf, image/jpeg]
                 instructions_en: Upload both sides.

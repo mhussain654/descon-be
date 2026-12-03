@@ -21,7 +21,8 @@ module Admin
         country: self.class.ref(@requirement.country),
         project: self.class.ref(@requirement.project),
         craft: self.class.ref(@requirement.craft),
-        driver_only: @requirement.driver_only
+        driver_only: @requirement.driver_only,
+        next_of_kin_spouse_only: @requirement.next_of_kin_spouse_only
       }
     end
 

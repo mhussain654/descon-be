@@ -106,6 +106,28 @@ RSpec.describe 'API V1 Admin document requirements', type: :request do
       )
     end
 
+    it 'turns "only when the next of kin is the wife" on and off' do
+      update_requirement({ next_of_kin_spouse_only: true })
+
+      expect(response.parsed_body.dig('data', 'next_of_kin_spouse_only')).to be(true)
+      expect(requirement.reload.next_of_kin_spouse_only).to be(true)
+
+      update_requirement({ next_of_kin_spouse_only: false })
+      expect(requirement.reload.next_of_kin_spouse_only).to be(false)
+    end
+
+    it "refuses it for the next of kin's own CNIC, which is where the relation is given" do
+      next_of_kin_type = DocumentType.find_by(code: CandidateDocument::NEXT_OF_KIN_REQUIREMENT_CODE) ||
+                         create(:document_type, code: CandidateDocument::NEXT_OF_KIN_REQUIREMENT_CODE)
+      requirement.update!(document_type: next_of_kin_type)
+
+      update_requirement({ next_of_kin_spouse_only: true })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('next_of_kin_spouse_only')
+      expect(requirement.reload.next_of_kin_spouse_only).to be(false)
+    end
+
     it 'refuses an unsupported file type' do
       update_requirement({ accepted_content_types: %w[text/plain] })
 

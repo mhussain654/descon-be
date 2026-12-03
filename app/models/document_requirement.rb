@@ -9,7 +9,8 @@
 #
 # `driver_only` rows apply only to assignments whose craft is a driver craft
 # (Craft#is_driver), so e.g. the Qatar driving licence never reaches
-# non-drivers. `active` is only "is this configuration row enabled" -- never
+# non-drivers. `next_of_kin_spouse_only` rows apply only once the candidate's
+# next of kin is their wife (the marriage certificate). `active` is only "is this configuration row enabled" -- never
 # country applicability.
 class DocumentRequirement < ApplicationRecord
   REQUIREMENT_LEVELS = %w[required optional not_applicable].freeze
@@ -26,13 +27,14 @@ class DocumentRequirement < ApplicationRecord
               message: :taken
             }
   validates :requirement_level, inclusion: { in: REQUIREMENT_LEVELS }
-  validates :active, :driver_only, :combined_pdf_allowed, inclusion: { in: [true, false] }
+  validates :active, :driver_only, :next_of_kin_spouse_only, :combined_pdf_allowed, inclusion: { in: [true, false] }
   validates :display_position, numericality: { only_integer: true }
   validates :minimum_files, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validates :maximum_files, numericality: { only_integer: true, greater_than_or_equal_to: :minimum_files }
   validates :maximum_file_size, numericality: { only_integer: true, greater_than: 0 }
   validate :side_codes_are_known
   validate :content_types_are_supported
+  validate :next_of_kin_document_is_not_spouse_only
 
   # Kept under the old boolean column's name, which callers across the app read.
   def required = requirement_level == 'required' # rubocop:disable Naming/PredicateMethod
@@ -72,5 +74,13 @@ class DocumentRequirement < ApplicationRecord
   def content_types_are_supported
     types = Array(accepted_content_types)
     errors.add(:accepted_content_types, :inclusion) if types.empty? || (types - CONTENT_TYPES).any?
+  end
+
+  # The relation is given with the next of kin's own document, so hiding that
+  # document until the relation is known would hide it for good.
+  def next_of_kin_document_is_not_spouse_only
+    return unless next_of_kin_spouse_only && document_type&.code == CandidateDocument::NEXT_OF_KIN_REQUIREMENT_CODE
+
+    errors.add(:next_of_kin_spouse_only, :invalid)
   end
 end

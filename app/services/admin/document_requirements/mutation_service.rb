@@ -4,12 +4,12 @@ module Admin
   module DocumentRequirements
     # Adds a document to the common checklist or a country's, or edits a
     # checklist row (developer-only, `manage_reference_data`). Only the
-    # candidate-facing settings change here: requirement level, on/off, file
-    # count and types, and instructions. Scope (country, project, craft,
+    # candidate-facing settings change here: requirement level, on/off, only
+    # when the next of kin is the wife, file count and types, and instructions. Scope (country, project, craft,
     # drivers) and upload labels stay as seeded.
     class MutationService < ApplicationService
-      EDITABLE_FIELDS = %i[requirement_level active maximum_files accepted_content_types instructions_en
-                           instructions_ur].freeze
+      EDITABLE_FIELDS = %i[requirement_level active next_of_kin_spouse_only maximum_files accepted_content_types
+                           instructions_en instructions_ur].freeze
 
       def initialize(actor:, attributes:, requirement: nil, expected_updated_at: nil, request_id: nil)
         @actor = actor

@@ -7,8 +7,8 @@ module Api
       # and per country, on or off), adding a document to a checklist, and
       # editing a row's candidate-facing settings.
       class DocumentRequirementsController < ProtectedStaffController
-        EDITABLE_PARAMS = [:requirement_level, :active, :maximum_files, :instructions_en, :instructions_ur,
-                           { accepted_content_types: [] }].freeze
+        EDITABLE_PARAMS = [:requirement_level, :active, :next_of_kin_spouse_only, :maximum_files, :instructions_en,
+                           :instructions_ur, { accepted_content_types: [] }].freeze
 
         def index
           authorize :reference_data, :manage?, policy_class: ::Admin::ReferenceDataPolicy
