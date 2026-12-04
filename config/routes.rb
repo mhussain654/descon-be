@@ -147,7 +147,9 @@ Rails.application.routes.draw do
         resources :audit_events, only: :index
         resources :job_logs, only: :index
         namespace :authentication_logs do
-          resources :candidates, only: %i[index show]
+          resources :candidates, only: %i[index show] do
+            get :export, on: :collection, to: 'candidate_exports#show'
+          end
           resources :staff, only: %i[index show]
         end
         resources :communications, only: :index
@@ -175,7 +177,7 @@ Rails.application.routes.draw do
         resources :sms_contact_imports, only: %i[index create] do
           get :rows, on: :member
         end
-        resources :sms_contacts, only: :index do
+        resources :sms_contacts, only: %i[index create update destroy] do
           get :templates, on: :collection
         end
         resources :sms_contact_batches, only: %i[index create]

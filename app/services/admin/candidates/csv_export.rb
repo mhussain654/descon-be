@@ -2,12 +2,9 @@
 
 module Admin
   module Candidates
-    # The candidate list as a CSV file for staff, one row per candidate. Mobile
-    # numbers are written as 0300-1234567, which Excel keeps as text instead of
-    # turning into a number.
+    # The candidate list as a CSV file for staff, one row per candidate.
     class CsvExport < ::Admin::Exports::ListCsv
       COLUMNS = %i[name cnic mobile_number file_number passport_number current_stage].freeze
-      PAKISTANI_MOBILE_FORMAT = /\A\+92(3\d{2})(\d{7})\z/
 
       private
 
@@ -27,10 +24,6 @@ module Admin
           candidate.passport_number,
           assignment&.current_workflow_stage&.name_for
         ]
-      end
-
-      def local_mobile_number(number)
-        number.to_s.sub(PAKISTANI_MOBILE_FORMAT, '0\1-\2')
       end
     end
   end

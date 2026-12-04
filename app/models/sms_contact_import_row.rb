@@ -8,7 +8,7 @@ class SmsContactImportRow < ApplicationRecord
   ERROR_CODES = %w[mobile_number_missing mobile_number_invalid duplicate_mobile_number].freeze
 
   belongs_to :sms_contact_import, inverse_of: :rows
-  belongs_to :sms_contact, optional: true
+  belongs_to :sms_contact, optional: true, inverse_of: :import_rows
 
   validates :row_number, numericality: { only_integer: true, greater_than: 0 }
   validates :status, inclusion: { in: STATUSES }

@@ -45,6 +45,8 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
     expect(response.body.bytes.first(3)).to eq([0xEF, 0xBB, 0xBF])
   end
 
+  def local_form(number) = number.sub(Admin::Exports::ListCsv::PAKISTANI_MOBILE_FORMAT, '0\1-\2')
+
   describe 'mobilizations' do
     def flight_for(name, **attributes)
       assignment = create(:candidate_assignment, candidate: create(:candidate, full_name: name))
@@ -89,7 +91,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
       create(:payment, candidate_assignment: create(:candidate_assignment, candidate:), **attributes)
     end
 
-    it 'downloads the filtered payments with the CNIC still masked' do
+    it 'downloads the filtered payments with the full CNIC' do
       payment = payment_for('Zainab Bibi', status_code: 'checkout_pending', external_reference: 'EXT-1')
       payment_for('Filtered Out', status_code: 'failed')
 
@@ -100,8 +102,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
       expect(record).to include('Name' => 'Zainab Bibi', 'Reference' => 'EXT-1',
                                 'Payment status' => 'Checkout pending', 'Payment type' => 'Onboarding fee',
                                 'Reconciliation' => 'Clean', 'Amount' => payment.amount.to_s('F'))
-      expect(record['CNIC (masked)']).to match(/\A\d{5}-\*{7}-\d\z/)
-      expect(response.body).not_to include(payment.candidate_assignment.candidate.cnic)
+      expect(record['CNIC']).to eq(payment.candidate_assignment.candidate.cnic)
       expect(export_audit('payments_exported').metadata).to eq('row_count' => 1, 'filter_codes' => ['status'])
     end
 
@@ -147,7 +148,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
   describe 'bulk calls' do
     let(:voice) { create(:robocall_voice) }
 
-    it 'downloads the listed candidates for the call type, with the mobile number masked' do
+    it 'downloads the listed candidates for the call type, with the full mobile number' do
       called, assignment = candidate_at('verified', full_name: 'Already Called')
       candidate_at('verified', full_name: 'Not Yet')
       call_with_voice(assignment, voice, outcome: 'answered', status: 'completed')
@@ -160,8 +161,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
       expect(records['Already Called']).to include('Call' => 'Called', 'Last call status' => 'Completed',
                                                    'Last call result' => 'Answered')
       expect(records['Not Yet']).to include('Call' => 'Not called', 'Last called at' => nil)
-      expect(records['Not Yet']['Mobile number (masked)']).to include('*')
-      expect(response.body).not_to include(called.mobile_number)
+      expect(records['Already Called']['Mobile number']).to eq(local_form(called.mobile_number))
       expect(export_audit('bulk_call_candidates_exported').metadata).to include('row_count' => 2)
     end
 
@@ -176,7 +176,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
     before { create(:sms_template, message_code: 'registered', template_id_en: '20001') }
 
     it 'downloads the listed candidates for the message' do
-      _, assignment = candidate_at('verified', full_name: 'Already Sent')
+      sent, assignment = candidate_at('verified', full_name: 'Already Sent')
       candidate_at('verified', full_name: 'Not Yet')
       sms_for(assignment, 'registered', sent_at: Time.current)
 
@@ -186,7 +186,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
       records = exported_records.index_by { |record| record['Name'] }
       expect(records['Already Sent']).to include('SMS' => 'Sent', 'Last SMS status' => 'Sent')
       expect(records['Not Yet']).to include('SMS' => 'Not sent', 'Last SMS status' => nil)
-      expect(records['Not Yet']['Mobile number (masked)']).to include('*')
+      expect(records['Already Sent']['Mobile number']).to eq(local_form(sent.mobile_number))
       expect(export_audit('bulk_sms_candidates_exported').metadata['filter_codes']).to include('status', 'sent')
     end
 

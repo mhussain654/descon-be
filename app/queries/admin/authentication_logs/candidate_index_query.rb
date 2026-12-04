@@ -10,18 +10,16 @@ module Admin
     #
     # Sort with `sort` (prefix `-` for newest/largest first); the default is
     # the most recent sign-in first, candidates who never signed in last.
-    # `filter[activity]` is `signed_in` or `never_signed_in`.
+    # Filters (activity and the day last used) are CandidateFilters'.
     class CandidateIndexQuery < ApplicationQuery
       SORT_COLUMNS = Sort.columns(
         'last_login_at' => 'session_stats.last_login_at',
         'last_seen_at' => 'session_stats.last_seen_at',
-        'login_count' => 'login_count',
-        'otp_count' => 'otp_count',
+        # The expressions rather than the SELECT aliases, so the export can also pluck ids in this order.
+        'login_count' => 'COALESCE(session_stats.login_count, 0)',
+        'otp_count' => 'COALESCE(otp_stats.otp_count, 0)',
         'full_name' => 'candidates.full_name'
       )
-      ACTIVITIES = %w[signed_in never_signed_in].freeze
-      ALLOWED_FILTERS = %w[activity].freeze
-
       attr_reader :applied_filters
 
       delegate :pagination, to: :@page
@@ -34,10 +32,18 @@ module Admin
         @applied_filters = {}
       end
 
+      # One page of the list.
       def call
-        listed = apply_filters(apply_search(joined_scope))
-        sorted = Sort.apply(listed.select(select_sql), @params[:sort], columns: SORT_COLUMNS)
-        @page.apply(sorted, total_count: listed.count).to_a
+        sorted = sorted_scope
+        @page.apply(sorted, total_count: @listed.count).to_a
+      end
+
+      # Every match, filtered and sorted but not paginated (what the export writes).
+      def sorted_scope
+        filters = CandidateFilters.new(@params[:filter])
+        @listed = filters.apply(apply_search(joined_scope))
+        @applied_filters = filters.applied
+        Sort.apply(@listed.select(select_sql), @params[:sort], columns: SORT_COLUMNS)
       end
 
       private
@@ -51,7 +57,8 @@ module Admin
 
       def select_sql
         <<~SQL.squish
-          candidates.id, candidates.public_id, candidates.full_name, candidates.cnic, candidates.active,
+          candidates.id, candidates.public_id, candidates.full_name, candidates.cnic, candidates.mobile_number,
+          candidates.active,
           current_assignments.registration_number AS registration_number,
           COALESCE(otp_stats.otp_count, 0) AS otp_count, otp_stats.last_otp_at,
           COALESCE(session_stats.login_count, 0) AS login_count,
@@ -99,28 +106,6 @@ module Admin
         scope.where('candidates.full_name ILIKE :name OR current_assignments.registration_number = :number',
                     name:, number:)
              .or(scope.where(cnic: ::Candidates::CnicNormalizer.call(value)))
-      end
-
-      def apply_filters(scope)
-        filters = raw_filters
-        activity = filters['activity']
-        return scope if activity.blank?
-
-        raise InvalidQueryParameterError.new(field: 'filter.activity') unless ACTIVITIES.include?(activity)
-
-        @applied_filters = { activity: }
-        never_signed_in = { session_stats: { candidate_id: nil } }
-        activity == 'signed_in' ? scope.where.not(never_signed_in) : scope.where(never_signed_in)
-      end
-
-      def raw_filters
-        raw = @params[:filter]
-        return {} unless raw.respond_to?(:to_unsafe_h)
-
-        raw.to_unsafe_h.compact_blank.tap do |values|
-          invalid = values.keys - ALLOWED_FILTERS
-          raise UnsupportedFilterError.new(filter_name: invalid.first) if invalid.any?
-        end
       end
     end
   end

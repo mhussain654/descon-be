@@ -13,7 +13,7 @@ module Admin
         {
           id: @item.id,
           candidate: { id: @item.candidate.public_id, full_name: @item.candidate.full_name,
-                       mobile_number_masked: PhoneNumbers::Masker.call(@item.candidate.mobile_number) },
+                       mobile_number: @item.candidate.mobile_number },
           status: @item.status,
           skip_reason: @item.skip_reason,
           call: serialized_call

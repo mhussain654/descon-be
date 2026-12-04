@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module PushNotifications
-  # Pushes one notification to the candidate's signed-in phones, in their
-  # language and with the same words as the in-app list. Sent once: a repeated
+  # Pushes one notification to the candidate's signed-in phones, in the language
+  # each app is shown in and with the same words as its list. Sent once: a repeated
   # job does nothing. Nothing is sent when staff have switched notifications off,
   # the candidate is inactive, or they have already read it.
   class DeliveryService < ApplicationService
@@ -34,14 +34,14 @@ module PushNotifications
     end
 
     def deliver(notification)
-      content = content_for(notification)
       CandidatePushDevice.reachable_for(notification.candidate).find_each do |device|
-        send_to(device, notification, content)
+        send_to(device, notification, content_for(notification, device))
       end
     end
 
-    def content_for(notification)
-      locale = CandidateSms::ScheduleDelivery.locale_for(notification.candidate)
+    # A phone that has not said which language its app is in gets the candidate's saved one.
+    def content_for(notification, device)
+      locale = device.locale.presence || CandidateSms::ScheduleDelivery.locale_for(notification.candidate)
       content = CandidateNotifications::Content.call(notification:, locale:)
       { title: content[:title].presence || DEFAULT_TITLE, body: content[:body] }
     end

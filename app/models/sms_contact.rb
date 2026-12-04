@@ -11,8 +11,9 @@ class SmsContact < ApplicationRecord
   belongs_to :created_by, class_name: 'User'
   has_many :memberships, class_name: 'SmsContactGroupMembership', dependent: :destroy, inverse_of: :sms_contact
   has_many :groups, through: :memberships, source: :sms_contact_group
-  has_many :deliveries, class_name: 'SmsContactDelivery', dependent: :restrict_with_exception,
-                        inverse_of: :sms_contact
+  # Kept when the contact is removed, so batch counts and upload reports stay true.
+  has_many :deliveries, class_name: 'SmsContactDelivery', dependent: :nullify, inverse_of: :sms_contact
+  has_many :import_rows, class_name: 'SmsContactImportRow', dependent: :nullify, inverse_of: :sms_contact
 
   before_validation :assign_public_id, on: :create
 

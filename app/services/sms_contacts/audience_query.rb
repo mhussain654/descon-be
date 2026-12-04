@@ -100,8 +100,9 @@ module SmsContacts
       digits.length >= 3 ? condition.or(scope.where('sms_contacts.mobile_number LIKE ?', "%#{digits}%")) : condition
     end
 
+    # Without removed contacts' SMS: one empty id would make `NOT IN` match nobody.
     def already_sent
-      SmsContactDelivery.where(message_code: @message_code, status: %w[pending sent])
+      SmsContactDelivery.where(message_code: @message_code, status: %w[pending sent]).where.not(sms_contact_id: nil)
     end
 
     def needs_name? = @template&.variables&.include?('name')

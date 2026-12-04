@@ -2,8 +2,7 @@
 
 module Admin
   module Exports
-    # The bulk call page's candidate list as CSV, for the chosen call type. The
-    # mobile number stays masked, as on the page.
+    # The bulk call page's candidate list as CSV, for the chosen call type.
     class BulkCallsCsv < ListCsv
       COLUMNS = %i[name file_number mobile_number call_state last_called_at last_call_status last_call_outcome].freeze
 
@@ -21,7 +20,8 @@ module Admin
 
       def cells(row)
         last_call = row[:last_call] || {}
-        row.values_at(:full_name, :registration_number, :mobile_number_masked) + [
+        row.values_at(:full_name, :registration_number) + [
+          local_mobile_number(row[:mobile_number]),
           label(:call_state, row[:call_state]),
           local_time(last_call[:called_at]),
           label(:call_status, last_call[:status]),

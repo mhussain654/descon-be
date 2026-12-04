@@ -47,7 +47,7 @@ module Admin
         {
           id: candidate.public_id,
           full_name: candidate.full_name,
-          masked_cnic: ::Candidates::CnicMasker.call(candidate.cnic),
+          cnic: candidate.cnic,
           registration_number: @payment.candidate_assignment.registration_number
         }
       end

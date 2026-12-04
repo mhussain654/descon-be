@@ -6,12 +6,14 @@ class SmsContactDelivery < ApplicationRecord
   STATUSES = CandidateSmsDelivery::STATUSES
   LOCALES = CandidateSmsDelivery::LOCALES
 
-  belongs_to :sms_contact, inverse_of: :deliveries
+  # Empty once the contact has been removed from the book.
+  belongs_to :sms_contact, optional: true, inverse_of: :deliveries
   belongs_to :bulk_sms_batch, inverse_of: :contact_deliveries
   belongs_to :sent_by, class_name: 'User'
 
   before_validation :assign_public_id, on: :create
 
+  validates :sms_contact, presence: true, on: :create
   validates :public_id, :dedupe_key, presence: true, uniqueness: true
   validates :message_code, presence: true
   validates :status, inclusion: { in: STATUSES }

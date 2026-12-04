@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -71,7 +71,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
     t.bigint "candidate_id"
     t.string "title_en"
     t.string "title_ur"
-    t.text "body_en", null: false
+    t.text "body_en"
     t.text "body_ur"
     t.jsonb "filters", default: {}, null: false
     t.integer "recipient_count", null: false
@@ -81,6 +81,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
     t.index ["created_at"], name: "index_app_announcements_on_created_at"
     t.index ["created_by_id"], name: "index_app_announcements_on_created_by_id"
     t.index ["public_id"], name: "index_app_announcements_on_public_id", unique: true
+    t.check_constraint "body_en IS NOT NULL OR body_ur IS NOT NULL", name: "app_announcements_have_a_message"
   end
 
   create_table "app_feature_settings", force: :cascade do |t|
@@ -660,6 +661,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
     t.string "endpoint_arn"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "locale"
     t.index ["candidate_session_id"], name: "index_candidate_push_devices_on_candidate_session_id", unique: true
     t.index ["token"], name: "index_candidate_push_devices_on_token", unique: true
   end
@@ -1318,7 +1320,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
 
   create_table "sms_contact_deliveries", force: :cascade do |t|
     t.string "public_id", null: false
-    t.bigint "sms_contact_id", null: false
+    t.bigint "sms_contact_id"
     t.bigint "bulk_sms_batch_id", null: false
     t.bigint "sent_by_id", null: false
     t.string "message_code", null: false

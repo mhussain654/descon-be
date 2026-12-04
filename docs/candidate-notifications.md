@@ -19,9 +19,17 @@ developer can grant it to another role on the Roles screen.
 
 Admin → Notifications → send a message to all active candidates, a country
 and/or workflow stage (limited to the staff member's selected campaign), or up
-to 100 candidates picked in one searchable box. Only the English message is required: titles and
-Urdu are optional. A candidate sees one language, the one chosen in the app. It
-appears in the app's list and as a push; tapping it marks it read. Sent messages cannot be
+to 100 candidates picked in one searchable box. The message can be written three ways:
+
+| Written | Who sees what |
+| --- | --- |
+| English only | everyone gets the English message |
+| Urdu only | everyone gets the Urdu message |
+| English and Urdu | each candidate gets the language chosen in their app |
+
+Titles are optional. A title needs the message in the same language; with both
+messages and only one title, that title is shown with both. The message appears in
+the app's list and as a push; tapping it marks it read. Sent messages cannot be
 edited or recalled, and are kept in `app_announcements` with the sender and
 audience.
 
@@ -82,7 +90,7 @@ Firebase Cloud Messaging.
   and consent, once the candidate has allowed notifications. The entry belongs to that
   app session: signing out, a revoked session or an expired one stops pushes.
 - Each new notification queues `PushNotifications::DeliveryJob`. It sends the same
-  title and body as the in-app list, in the candidate's chosen language, with the
+  title and body as the in-app list, in the language that phone's app is shown in, with the
   notification's id and the screen to open. This includes medical, QVC and visa
   results in full (client side decision, Dec 2026), which are readable on a locked phone.
 - Nothing is pushed for a notification already read, an inactive candidate, or while

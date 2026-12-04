@@ -55,7 +55,7 @@ RSpec.describe 'API V1 Admin Bulk SMS', type: :request do
       rows = response.parsed_body['data']
       expect(rows.find { |row| row['id'] == sent.public_id }).to include('sms_state' => 'sent')
       expect(rows.find { |row| row['full_name'] == 'Not Yet' }).to include('sms_state' => 'not_sent', 'last_sms' => nil)
-      expect(rows.first['mobile_number_masked']).to include('*')
+      expect(rows.find { |row| row['id'] == sent.public_id }['mobile_number']).to eq(sent.mobile_number)
       expect(response.parsed_body['meta']).to include(
         'summary' => { 'matching' => 2, 'sent' => 1, 'remaining' => 1 }, 'batch_limit' => 500, 'per_minute' => 20
       )

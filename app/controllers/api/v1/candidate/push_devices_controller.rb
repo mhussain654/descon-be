@@ -16,7 +16,7 @@ module Api
 
         private
 
-        def device_params = params.expect(push_device: %i[token platform]).to_h.symbolize_keys
+        def device_params = params.expect(push_device: %i[token platform locale]).to_h.symbolize_keys
       end
     end
   end
