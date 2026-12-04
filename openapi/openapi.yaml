@@ -6872,6 +6872,96 @@ paths:
             text/csv:
               schema: { type: string, format: binary }
         '403': { description: Staff user lacks candidate-management permission }
+  /api/v1/admin/mobilizations/export:
+    get:
+      summary: Download the filtered Mobilization list as CSV
+      description: 'Columns: name, file number, country, project, craft, flight, departure, ticket, boarding
+        pass, mobilized day and status. Every match, not just one page, within the staff member''s working
+        campaign, as UTF-8 CSV with a byte order mark and localized headers and values. Times are in Pakistan
+        time. Each download is recorded in the audit log (`mobilizations_exported`) with the row count and
+        the names of the filters used, never their values.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/RegisteredFromFilter'
+      - $ref: '#/components/parameters/RegisteredToFilter'
+      - $ref: '#/components/parameters/CandidateCountryFilter'
+      - name: search
+        in: query
+        schema:
+          type: string
+      - name: filter[flight_date]
+        in: query
+        description: Departure day in Pakistan time; a value that is not YYYY-MM-DD returns 400 (`filter.flight_date`).
+        schema:
+          type: string
+          format: date
+          example: '2026-11-20'
+      - name: filter[mobilized_from]
+        in: query
+        description: 'Departed candidates who left on or after this day (Pakistan time): the mobilization
+          date staff recorded or, for a departure the boarding pass confirmed, the flight''s day. A value
+          that is not YYYY-MM-DD returns 400 (`filter.mobilized_from`).'
+        schema:
+          type: string
+          format: date
+          example: '2026-11-23'
+      - name: filter[mobilized_to]
+        in: query
+        description: Departed candidates who left on or before this day. A malformed value, or one earlier
+          than `filter[mobilized_from]`, returns 400 (`filter.mobilized_to`).
+        schema:
+          type: string
+          format: date
+          example: '2026-11-23'
+      - name: filter[boarding_pass]
+        in: query
+        schema:
+          type: string
+          enum:
+          - uploaded
+          - missing
+      - name: filter[status]
+        in: query
+        description: 'Departure status on today''s Pakistan date: `scheduled` (flight on a later day), `departing_today`,
+          `departed` (staff recorded the mobilization, or the flight day has passed and the candidate''s
+          boarding pass confirms it: not rejected, and its OCR check is `matched` or `unavailable`; see
+          BoardingPassCheck) or `not_confirmed` (flight day passed with neither).'
+        schema:
+          type: string
+          enum:
+          - scheduled
+          - departing_today
+          - departed
+          - not_confirmed
+      - name: sort
+        in: query
+        description: Departure time, mobilization day (candidates not yet mobilized come last either way)
+          or candidate name; `-` for descending.
+        schema:
+          type: string
+          enum:
+          - departure_at
+          - -departure_at
+          - mobilized_on
+          - -mobilized_on
+          - full_name
+          - -full_name
+          default: -departure_at
+      responses:
+        '200':
+          description: 'CSV attachment named mobilizations-YYYY-MM-DD.csv (`Cache-Control: private, no-store`)'
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not authenticated
+        '403':
+          description: Staff user lacks the candidate-view permission
+        '422':
+          description: Invalid or unsupported filter, sort or selection
   /api/v1/admin/mobilizations:
     get:
       summary: List candidates whose flight is recorded, for mobilization tracking
@@ -10923,6 +11013,35 @@ paths:
                     errors: []
         '401': { description: Missing or expired candidate access token }
         '403': { description: Consent missing or candidate inactive }
+  /api/v1/candidate/push_device:
+    put:
+      summary: Register this phone for push notifications
+      description: >-
+        Saves the phone's Firebase Cloud Messaging token against the signed-in app
+        session, so signing out stops pushes to it. Call it after sign-in and
+        whenever the token changes. A token already saved (an earlier sign-in, or
+        another candidate on a shared phone) moves to this session.
+      security:
+        - candidateBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [push_device]
+              properties:
+                push_device:
+                  type: object
+                  required: [token, platform]
+                  properties:
+                    token: { type: string, maxLength: 4096 }
+                    platform: { type: string, enum: [android] }
+      responses:
+        '204': { description: Saved }
+        '401': { description: Missing or expired candidate access token }
+        '403': { description: Consent missing or candidate inactive }
+        '422': { description: Blank token or unsupported platform }
   /api/v1/candidate/support_setting:
     get:
       summary: Read the shared support/helpline number
@@ -11323,6 +11442,52 @@ paths:
           description: Signed payload does not match the stored payment state
         '503':
           description: Provider is unavailable or not configured
+  /api/v1/admin/document_submissions/export:
+    get:
+      summary: Download the filtered document review queue as CSV
+      description: 'Columns: name, file number, country, project, craft, submitted time, review status and
+        document counts. With no `filter[status]` it holds the waiting queue, as the list does. Every match,
+        not just one page, within the staff member''s working campaign, as UTF-8 CSV with a byte order mark
+        and localized headers and values. Times are in Pakistan time. Each download is recorded in the audit
+        log (`document_reviews_exported`) with the row count and the names of the filters used, never their
+        values.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/RegisteredFromFilter'
+      - $ref: '#/components/parameters/RegisteredToFilter'
+      - $ref: '#/components/parameters/XLocaleHeader'
+      - $ref: '#/components/parameters/AcceptLanguageHeader'
+      - $ref: '#/components/parameters/DocumentSubmissionStatusFilter'
+      - $ref: '#/components/parameters/DocumentSubmissionSubmittedFromFilter'
+      - $ref: '#/components/parameters/DocumentSubmissionSubmittedToFilter'
+      - $ref: '#/components/parameters/DocumentSubmissionCandidateFilter'
+      - $ref: '#/components/parameters/DocumentSubmissionProjectFilter'
+      - $ref: '#/components/parameters/DocumentSubmissionCountryFilter'
+      - name: sort
+        in: query
+        description: 'By submission time: `submitted_at` (oldest first, the default, so whoever has waited
+          longest is reviewed first) or `-submitted_at` (newest first). 400 `unsupported_sort` otherwise.'
+        schema:
+          type: string
+          enum:
+          - submitted_at
+          - -submitted_at
+          default: submitted_at
+      responses:
+        '200':
+          description: 'CSV attachment named document-reviews-YYYY-MM-DD.csv (`Cache-Control: private, no-store`)'
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not authenticated
+        '403':
+          description: Staff user lacks the document review permission
+        '422':
+          description: Invalid or unsupported filter, sort or selection
   /api/v1/admin/document_submissions:
     get:
       summary: List candidate document submissions waiting for review
@@ -11562,6 +11727,113 @@ paths:
                         message: Document submission not found.
                     request_id: e6ab6bbd-0ba0-492a-923b-e2af86f7079f
                     timestamp: '2026-08-27T10:00:02Z'
+  /api/v1/admin/payments/export:
+    get:
+      summary: Download the filtered payments list as CSV
+      description: 'Columns: name, file number, masked CNIC, payment type, amount, currency, status, provider,
+        references, reconciliation and dates. The full CNIC is never included. Every match, not just one
+        page, within the staff member''s working campaign, as UTF-8 CSV with a byte order mark and localized
+        headers and values. Times are in Pakistan time. Each download is recorded in the audit log (`payments_exported`)
+        with the row count and the names of the filters used, never their values.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/RegisteredFromFilter'
+      - $ref: '#/components/parameters/RegisteredToFilter'
+      - $ref: '#/components/parameters/CandidateCountryFilter'
+      - $ref: '#/components/parameters/XLocaleHeader'
+      - $ref: '#/components/parameters/AcceptLanguageHeader'
+      - name: search
+        in: query
+        description: Matches candidate full name, assignment reference number, external_reference or voucher_number.
+        schema:
+          type: string
+      - name: filter[status]
+        in: query
+        schema:
+          type: string
+          enum:
+          - checkout_pending
+          - paid
+          - failed
+          - cancelled
+      - name: filter[provider_code]
+        in: query
+        schema:
+          type: string
+          example: kuickpay
+      - name: filter[payment_type_code]
+        in: query
+        schema:
+          type: string
+          example: onboarding_fee
+      - name: filter[currency_code]
+        in: query
+        schema:
+          type: string
+          example: PKR
+      - name: filter[created_from]
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: filter[created_to]
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: filter[paid_from]
+        in: query
+        description: Payments paid on or after this day, a calendar day in Pakistan time (Asia/Karachi).
+          A value that is not YYYY-MM-DD returns 400 (`filter.paid_from`).
+        schema:
+          type: string
+          format: date
+          example: '2026-11-23'
+      - name: filter[paid_to]
+        in: query
+        description: Payments paid on or before this day (Pakistan time). A malformed value, or one earlier
+          than `filter[paid_from]`, returns 400 (`filter.paid_to`).
+        schema:
+          type: string
+          format: date
+          example: '2026-11-23'
+      - name: filter[reconciliation_state]
+        in: query
+        schema:
+          type: string
+          enum:
+          - open
+          - resolved
+          - clean
+      - name: sort
+        in: query
+        description: Prefix with `-` for descending. Defaults to `-created_at`.
+        schema:
+          type: string
+          enum:
+          - created_at
+          - -created_at
+          - paid_at
+          - -paid_at
+          - amount
+          - -amount
+          - status_code
+          - -status_code
+      responses:
+        '200':
+          description: 'CSV attachment named payments-YYYY-MM-DD.csv (`Cache-Control: private, no-store`)'
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not authenticated
+        '403':
+          description: Staff user lacks the payment permission
+        '422':
+          description: Invalid or unsupported filter, sort or selection
   /api/v1/admin/payments:
     get:
       summary: List payment transactions (finance workspace)
@@ -13049,6 +13321,78 @@ paths:
           description: No such call type
         '422':
           description: Malformed or duplicate voice_id or name
+  /api/v1/admin/bulk_calls/export:
+    get:
+      summary: Download the bulk call candidate list as CSV
+      description: 'Columns: name, file number, masked mobile number, call state and the last call with
+        the chosen call type. Every match, not just one page, within the staff member''s working campaign,
+        as UTF-8 CSV with a byte order mark and localized headers and values. Times are in Pakistan time.
+        Each download is recorded in the audit log (`bulk_call_candidates_exported`) with the row count
+        and the names of the filters used, never their values.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/RegisteredFromFilter'
+      - $ref: '#/components/parameters/RegisteredToFilter'
+      - name: robocall_voice_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: filter[status]
+        in: query
+        description: A workflow stage; left out for every stage.
+        schema:
+          type: string
+      - name: filter[country_code]
+        in: query
+        schema:
+          type: string
+      - name: filter[project_code]
+        in: query
+        schema:
+          type: string
+      - name: filter[craft_code]
+        in: query
+        schema:
+          type: string
+      - name: search
+        in: query
+        schema:
+          type: string
+      - name: called
+        in: query
+        schema:
+          type: string
+          enum:
+          - not_called
+          - called
+          - all
+          default: not_called
+      - name: called_before
+        in: query
+        description: With `called` or `all`, the day (Pakistan time) before which a last call makes a candidate
+          due again. Today or earlier; defaults to today.
+        schema:
+          type: string
+          format: date
+      - $ref: '#/components/parameters/XLocaleHeader'
+      - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: 'CSV attachment named bulk-calls-YYYY-MM-DD.csv (`Cache-Control: private, no-store`)'
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not authenticated
+        '403':
+          description: Staff user lacks the bulk call permission
+        '422':
+          description: Invalid or unsupported filter, sort or selection
   /api/v1/admin/bulk_calls/candidates:
     get:
       summary: Candidates matching the filters, with whether each was already called with a call type
@@ -13774,6 +14118,77 @@ paths:
           description: Missing, invalid, expired, or revoked staff access token
         '403':
           description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
+  /api/v1/admin/bulk_sms/export:
+    get:
+      summary: Download the bulk SMS candidate list as CSV
+      description: 'Columns: name, file number, masked mobile number, SMS state and the last SMS with the
+        chosen message. Every match, not just one page, within the staff member''s working campaign, as
+        UTF-8 CSV with a byte order mark and localized headers and values. Times are in Pakistan time. Each
+        download is recorded in the audit log (`bulk_sms_candidates_exported`) with the row count and the
+        names of the filters used, never their values.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/RegisteredFromFilter'
+      - $ref: '#/components/parameters/RegisteredToFilter'
+      - name: message_code
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: filter[status]
+        in: query
+        description: A workflow stage; left out for every stage.
+        schema:
+          type: string
+      - name: filter[country_code]
+        in: query
+        schema:
+          type: string
+      - name: filter[project_code]
+        in: query
+        schema:
+          type: string
+      - name: filter[craft_code]
+        in: query
+        schema:
+          type: string
+      - name: search
+        in: query
+        schema:
+          type: string
+      - name: sent
+        in: query
+        schema:
+          type: string
+          enum:
+          - not_sent
+          - sent
+          - all
+          default: not_sent
+      - name: sent_before
+        in: query
+        description: With `sent` or `all`, the day (Pakistan time) before which a last SMS makes a candidate
+          due again. Today or earlier; defaults to today.
+        schema:
+          type: string
+          format: date
+      - $ref: '#/components/parameters/XLocaleHeader'
+      - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: 'CSV attachment named bulk-sms-YYYY-MM-DD.csv (`Cache-Control: private, no-store`)'
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not authenticated
+        '403':
+          description: Staff user lacks the bulk SMS permission
+        '422':
+          description: Invalid or unsupported filter, sort or selection
   /api/v1/admin/bulk_sms/candidates:
     get:
       summary: Candidates matching the filters, with whether each was already sent a message

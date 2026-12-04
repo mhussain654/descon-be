@@ -52,6 +52,9 @@ module Admin
         paginate(with_assignments(ordered(sent_filtered(base_scope))))
       end
 
+      # Every candidate the list shows, in its order, unpaginated (CSV export).
+      def sorted_scope = ordered(sent_filtered(base_scope))
+
       # {matching:, sent:, remaining:}; `remaining` is who the next batches would send to in the chosen mode.
       def summary
         { matching: base_scope.count, sent: base_scope.where(SENT_SQL, code: @message_code).count,

@@ -35,6 +35,12 @@ RSpec.describe CandidateNotifications::Record do
     expect(CandidateNotification.count).to eq(0)
   end
 
+  it 'records nothing for "documents received", which is not news' do
+    record(message_code: 'documents_submitted')
+
+    expect(CandidateNotification.count).to eq(0)
+  end
+
   it 'records nothing for an inactive candidate' do
     candidate.update!(active: false)
 

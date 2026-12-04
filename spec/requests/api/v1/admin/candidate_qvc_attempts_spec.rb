@@ -298,6 +298,8 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
       expect(assignment.reload.current_workflow_stage.code).to eq(expectation.fetch(:expected_stage))
       expect(candidate.reload.status_code).to eq(expectation.fetch(:expected_stage))
       expect(CandidateQvcAttempt.where(candidate_assignment: assignment).count).to eq(1)
+      expect(CandidateNotification.where(candidate:).pluck(:message_code))
+        .to eq(outcome_code ? ["qvc_#{outcome_code}"] : [])
     end
   end
 
@@ -357,6 +359,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
     expect(response.parsed_body.dig('data', 'qvc_attempt', 'outcome_code')).to eq('approved')
     expect(assignment.reload.qvc_outcome_code).to eq('approved')
     expect(CandidateQvcAttempt.where(candidate_assignment: assignment).count).to eq(2)
+    expect(CandidateNotification.where(candidate:, message_code: 'qvc_approved').count).to eq(1)
 
     patch "/api/v1/admin/candidates/#{candidate.public_id}/qvc_attempts/#{follow_up_id}",
           params: {

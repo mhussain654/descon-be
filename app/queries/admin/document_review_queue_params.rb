@@ -17,6 +17,8 @@ module Admin
       @params = params
     end
 
+    def applied = filters
+
     def candidate_public_id = filter_value(:candidate_public_id)
 
     def country_code = filter_value(:country_code)

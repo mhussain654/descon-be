@@ -42,6 +42,9 @@ module Admin
         paginate(with_assignments(ordered(called_filtered(base_scope))))
       end
 
+      # Every candidate the list shows, in its order, unpaginated (CSV export).
+      def sorted_scope = ordered(called_filtered(base_scope))
+
       # {matching:, called:, remaining:} for the chosen filters; `remaining` is who the
       # next batches would call in the chosen mode (still to call, or to call again).
       def summary

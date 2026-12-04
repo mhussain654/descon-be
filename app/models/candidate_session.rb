@@ -6,6 +6,7 @@
 class CandidateSession < ApplicationRecord
   belongs_to :candidate
   has_many :candidate_refresh_tokens, dependent: :destroy
+  has_one :candidate_push_device, dependent: :delete
 
   scope :active, -> { where(revoked_at: nil) }
 

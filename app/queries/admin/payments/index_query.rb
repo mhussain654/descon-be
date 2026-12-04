@@ -40,6 +40,9 @@ module Admin
         paginate(apply_sort(apply_filters(apply_search(preloaded_scope))))
       end
 
+      # Every match in the list's order, unpaginated (CSV export).
+      def sorted_scope = apply_sort(apply_filters(apply_search(preloaded_scope)))
+
       # Zero-filled counts per payment status, scoped by every active filter
       # except `status` -- same convention as DocumentReviewQueueQuery#summary.
       # Deliberately its own query, not a reuse of Admin::Reports::

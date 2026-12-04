@@ -8,19 +8,31 @@ class CandidateNotification < ApplicationRecord
   # A message staff wrote (AppAnnouncements::Send): its wording is in `variables`.
   ANNOUNCEMENT_CODE = 'announcement'
 
+  # Events with an SMS that are not news for the candidate, so nothing is listed
+  # or pushed. Their wording and target stay, for notifications already created.
+  NOT_ANNOUNCED_CODES = %w[documents_submitted].freeze
+
   # The app screen each notification opens; 'none' just marks it read.
   TARGETS = {
     'registered' => 'documents',
     'documents_submitted' => 'documents',
     'document_rejected' => 'documents',
     'verified' => 'status',
+    'medical_next' => 'status',
     'medical_appointment' => 'status',
     'medical_appointment_changed' => 'status',
     'medical_unfit' => 'status',
+    'medical_fit' => 'status',
     'fee_pending' => 'payment',
     'fee_paid' => 'status',
     'qvc_appointment' => 'status',
     'qvc_appointment_changed' => 'status',
+    'qvc_approved' => 'status',
+    'qvc_re_medical' => 'status',
+    'qvc_rejected' => 'status',
+    'e_number_received' => 'status',
+    'visa_processing' => 'status',
+    'visa_stamping_case_sent' => 'status',
     'visa_issued' => 'status',
     'visa_rejected' => 'status',
     'protection_call' => 'status',

@@ -40,6 +40,7 @@ Rails.application.routes.draw do
           resource :read, only: :create, controller: :notification_reads
         end
         resources :notification_reads, only: :create
+        resource :push_device, only: :update
         resource :workflow_state, only: :show
         resource :workflow_history, only: :show
         resource :flight_detail, only: :show, controller: :flight_details do
@@ -93,11 +94,16 @@ Rails.application.routes.draw do
           get :error_export, on: :member
           resource :retry, only: :create, controller: :candidate_import_retries
         end
-        resources :document_submissions, only: %i[index show]
+        resources :document_submissions, only: %i[index show] do
+          get :export, on: :collection, to: 'document_submission_exports#show'
+        end
         resources :payments, only: %i[index show] do
+          get :export, on: :collection, to: 'payment_exports#show'
           resources :corrections, only: :create, controller: 'payments/corrections'
         end
-        resources :mobilizations, only: :index
+        resources :mobilizations, only: :index do
+          get :export, on: :collection, to: 'mobilization_exports#show'
+        end
         resources :candidates, only: [] do
           resource :fee, only: %i[show update], controller: :candidate_fees
           resource :manual_payment, only: :create, controller: :candidate_manual_payments
@@ -153,10 +159,12 @@ Rails.application.routes.draw do
         resources :robocall_voices, only: %i[index create update]
         resources :bulk_calls, only: %i[index show create] do
           get :candidates, on: :collection
+          get :export, on: :collection, to: 'bulk_call_exports#show'
         end
         resources :bulk_sms, only: %i[index show create], controller: :bulk_sms do
           get :candidates, on: :collection
           get :templates, on: :collection
+          get :export, on: :collection, to: 'bulk_sms_exports#show'
         end
         resource :app_notification_setting, only: %i[show update]
         resources :app_announcements, only: %i[index create]

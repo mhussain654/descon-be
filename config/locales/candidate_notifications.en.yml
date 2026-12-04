@@ -13,6 +13,9 @@ en:
     verified:
       title: "Documents verified"
       body: "Your documents have been checked and verified."
+    medical_next:
+      title: "Medical is next"
+      body: "Your next step is the medical. Check your status for details."
     medical_appointment:
       title: "Medical appointment"
       body: "Your medical appointment is on %{date}."
@@ -24,6 +27,9 @@ en:
     medical_unfit:
       title: "Medical result"
       body: "Your medical result was unfit. Please contact Descon."
+    medical_fit:
+      title: "Medical result"
+      body: "Your medical result is fit."
     fee_pending:
       title: "Fee payment due"
       body: "Please pay your fee. Open Payment to see how."
@@ -38,6 +44,24 @@ en:
       title: "QVC appointment changed"
       body: "Your QVC appointment is now on %{date}."
       body_without_details: "Your QVC appointment has changed."
+    qvc_approved:
+      title: "QVC result"
+      body: "You have passed QVC."
+    qvc_re_medical:
+      title: "QVC re-medical needed"
+      body: "QVC needs your medical again. Check your status or contact Descon."
+    qvc_rejected:
+      title: "QVC result"
+      body: "Your QVC result was not approved. Please contact Descon."
+    e_number_received:
+      title: "E-number received"
+      body: "Your E-number has arrived. Next is biometrics at the Etimad office."
+    visa_processing:
+      title: "Visa in process"
+      body: "Your visa is now being processed."
+    visa_stamping_case_sent:
+      title: "Sent for visa stamping"
+      body: "Your case has been sent for visa stamping."
     visa_issued:
       title: "Visa issued"
       body: "Your visa for %{country} has been issued."

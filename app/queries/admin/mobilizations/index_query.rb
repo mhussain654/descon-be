@@ -29,6 +29,9 @@ module Admin
           .includes(:ticket_attachment, candidate_assignment: %i[candidate country project craft])
       end
 
+      # Every match in the list's order, unpaginated (CSV export).
+      def sorted_scope = apply_sort(filtered_scope(filters))
+
       # Counts for the summary cards and filter options. Each group is counted
       # under every active filter except its own, so its options always add up.
       def summary

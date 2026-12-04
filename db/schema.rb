@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -605,6 +605,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
     t.datetime "read_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "pushed_at"
     t.index ["candidate_assignment_id"], name: "index_candidate_notifications_on_candidate_assignment_id"
     t.index ["candidate_id", "created_at"], name: "index_candidate_notifications_on_candidate_id_and_created_at"
     t.index ["candidate_id"], name: "index_candidate_notifications_unread", where: "(read_at IS NULL)"
@@ -650,6 +651,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
     t.check_constraint "protected_on IS NULL AND ready_to_fly_at IS NULL AND ready_recorded_by_id IS NULL OR protected_on IS NOT NULL AND ready_to_fly_at IS NOT NULL AND ready_recorded_by_id IS NOT NULL", name: "candidate_protection_records_ready_fields_consistent"
     t.check_constraint "protected_on IS NULL OR appeared_on IS NOT NULL", name: "candidate_protection_records_ready_requires_appearance"
     t.check_constraint "public_id::text ~ '^[0-9a-f-]{36}$'::text", name: "candidate_protection_records_public_id_format"
+  end
+
+  create_table "candidate_push_devices", force: :cascade do |t|
+    t.bigint "candidate_session_id", null: false
+    t.string "token", null: false
+    t.string "platform", null: false
+    t.string "endpoint_arn"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["candidate_session_id"], name: "index_candidate_push_devices_on_candidate_session_id", unique: true
+    t.index ["token"], name: "index_candidate_push_devices_on_token", unique: true
   end
 
   create_table "candidate_qvc_attempts", force: :cascade do |t|
@@ -1592,6 +1604,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
   add_foreign_key "candidate_protection_records", "candidate_assignments"
   add_foreign_key "candidate_protection_records", "users", column: "appeared_recorded_by_id"
   add_foreign_key "candidate_protection_records", "users", column: "ready_recorded_by_id"
+  add_foreign_key "candidate_push_devices", "candidate_sessions", on_delete: :cascade
   add_foreign_key "candidate_qvc_attempts", "candidate_assignments"
   add_foreign_key "candidate_qvc_attempts", "users", column: "outcome_recorded_by_id"
   add_foreign_key "candidate_qvc_attempts", "users", column: "scheduled_by_id"
