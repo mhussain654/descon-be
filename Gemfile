@@ -3,6 +3,7 @@
 source 'https://rubygems.org'
 
 gem 'aws-sdk-s3'
+gem 'aws-sdk-sns' # push notifications to candidates' phones
 gem 'aws-sdk-textract'
 gem 'bcrypt'
 gem 'caxlsx'

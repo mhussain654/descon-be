@@ -45,6 +45,8 @@ RSpec.describe 'API V1 Admin Candidate Medical Results', type: :request do
         headers: { 'Authorization' => "Bearer #{token}" }
 
     results = response.parsed_body.dig('data', 'medical_results')
+    expect(CandidateNotification.where(message_code: %w[medical_unfit medical_fit]).order(:id).pluck(:message_code))
+      .to eq(%w[medical_unfit medical_fit])
     expect(results.pluck('outcome_code')).to eq(%w[fit unfit])
     expect(results.last).to include('note' => 'Re-test in 2 weeks', 'recorded_by' => include('role' => 'mps'))
   end

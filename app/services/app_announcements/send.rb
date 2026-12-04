@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module AppAnnouncements
-  # Sends one staff-written message to the in-app notification list of everyone
-  # in the audience: the announcement, their notifications and the audit event
+  # Sends one staff-written message to the in-app notification list (and phones) of
+  # everyone in the audience: the announcement, their notifications and the audit event
   # are saved together or not at all. Refused while the app's notifications are
   # switched off, or when nobody matches.
   class Send < ApplicationService
@@ -49,8 +49,16 @@ module AppAnnouncements
       variables = wording(announcement)
       @audience.recipients.each_slice(INSERT_BATCH) do |slice|
         rows = slice.map { |candidate_id, assignment_id| row(announcement, variables, candidate_id, assignment_id) }
-        CandidateNotification.insert_all!(rows) # rubocop:disable Rails/SkipsModelValidations -- built complete here
+        ids = CandidateNotification.insert_all!(rows, returning: :id).rows.flatten # rubocop:disable Rails/SkipsModelValidations -- built complete here
+        push(ids)
       end
+    end
+
+    def push(ids)
+      return unless PushNotifications::Configuration.enabled?
+
+      jobs = ids.map { |id| PushNotifications::DeliveryJob.new(candidate_notification_id: id) }
+      ActiveJob.perform_all_later(jobs)
     end
 
     # A message written only in English shows in English to Urdu readers too.

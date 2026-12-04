@@ -22,11 +22,13 @@ RSpec.describe 'config/storage.yml amazon service' do
     ENV['AWS_S3_BUCKET'] = 'descon-mps-documents-s3-bucket'
     # Building the client resolves credentials; give it fixed ones so the spec
     # never probes the EC2 metadata endpoint.
-    original_credentials = Aws.config[:credentials]
-    Aws.config[:credentials] = Aws::Credentials.new('test-key', 'test-secret')
+    # The whole config is put back: restoring only the key would leave `credentials: nil`
+    # behind, which breaks every AWS client built by a later spec.
+    original_config = Aws.config
+    Aws.config = original_config.merge(credentials: Aws::Credentials.new('test-key', 'test-secret'))
     example.run
   ensure
-    Aws.config[:credentials] = original_credentials
+    Aws.config = original_config
     keys.zip(original).each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
   end
 

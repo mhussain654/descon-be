@@ -76,10 +76,18 @@ module CandidateWorkflows
         ExpectedStageValidator.call(current_stage: locked_assignment.current_workflow_stage,
                                     expected_current_stage_code: @params.expected_current_stage_code)
         validate_result!
-        medical_result = locked_assignment.candidate_medical_results.create!(re_decision_attributes)
+        medical_result = create_re_decision!
         locked_assignment.update!(updated_at: Time.current)
         audit!(medical_result)
         { medical_result:, snapshot: StateSnapshotService.call(candidate: @params.candidate) }
+      end
+
+      # A result that turns the candidate fit is news; one that was already fit is not.
+      def create_re_decision!
+        was_fit = latest_result&.outcome_code == 'fit'
+        result = locked_assignment.candidate_medical_results.create!(re_decision_attributes)
+        CandidateNotifications::StageNotice.medical_fit(result) unless was_fit
+        result
       end
 
       def audit!(medical_result)

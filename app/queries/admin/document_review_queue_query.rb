@@ -23,6 +23,12 @@ module Admin
       paginated_scope.preload(*PRELOADS)
     end
 
+    # Every match in the list's order, unpaginated (CSV export).
+    def sorted_scope = ordered_scope
+
+    # Which filters narrow this list, by name (for the export's audit entry).
+    def applied_filters = @filters.applied
+
     # Distinct-candidate counts per review bucket, scoped by every filter
     # except `status` (so the chip counts describe "if you filtered by this
     # status" the same way the list itself would, matching the ticket's

@@ -81,6 +81,7 @@ module CandidateWorkflows
         attempt.update!(attempt_completion_attributes(recorded_at))
         update_assignment_qvc_summary!(assignment, recorded_at)
         record_attempt_audit!(assignment:, attempt:)
+        CandidateNotifications::StageNotice.qvc_outcome(attempt)
       end
 
       def normalized_outcome_code(value)
