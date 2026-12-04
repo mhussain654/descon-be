@@ -6767,6 +6767,58 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SuccessEnvelope' }
         '404': { description: Batch is not visible to the authenticated actor }
+  /api/v1/admin/candidates/export:
+    get:
+      summary: Download the filtered candidate list as UTF-8 CSV
+      description: >-
+        Every candidate matching the same `search`, `filter[...]` and `sort` parameters as
+        GET /api/v1/admin/candidates (not just one page), within the staff member's working
+        campaign. Columns: name, CNIC, mobile number (Pakistani numbers as 0300-1234567),
+        file number, passport and current stage, with localized headers and stage names. The
+        file starts with a byte order mark so Excel reads it as UTF-8. Each download is
+        recorded in the audit log (`candidates_exported`) with the candidate count and the
+        names of the filters used, never their values.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/RegisteredFromFilter'
+        - $ref: '#/components/parameters/RegisteredToFilter'
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: filter[status]
+          in: query
+          schema: { type: string }
+        - name: filter[country_code]
+          in: query
+          schema: { type: string }
+        - name: filter[project_code]
+          in: query
+          schema: { type: string }
+        - name: filter[craft_code]
+          in: query
+          schema: { type: string }
+        - name: filter[boarding_pass]
+          in: query
+          schema: { type: string, enum: [uploaded, missing] }
+        - name: filter[registration_number]
+          in: query
+          schema: { type: string, example: 900001-900050 }
+        - name: filter[sms_sender]
+          in: query
+          schema: { type: string, enum: [masking, short_code] }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [created_at, -created_at, full_name, -full_name, registration_number, -registration_number] }
+      responses:
+        '200':
+          description: 'CSV attachment named candidates-YYYY-MM-DD.csv (`Cache-Control: private, no-store`)'
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '400': { description: Invalid filter or sort parameter }
+        '401': { description: Not authenticated }
+        '403': { description: Staff user lacks candidate-view permission }
   /api/v1/admin/candidate_imports/{id}/error_export:
     get:
       summary: Download rejected and skipped import row errors as UTF-8 CSV

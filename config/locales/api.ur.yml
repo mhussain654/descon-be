@@ -243,6 +243,14 @@ ur:
         too_many_rows: "فائل میں 5,000 سے زیادہ رابطے ہیں۔ اسے چھوٹی فائلوں میں تقسیم کریں۔"
         unreadable_file: "فائل پڑھی نہیں جا سکی۔ اسے دوبارہ .xlsx یا CSV کے طور پر محفوظ کر کے اپ لوڈ کریں۔"
         mobile_number_column_missing: "فائل میں موبائل نمبر کا کالم ہونا ضروری ہے (مثلاً \"mobile_number\" یا \"Phone\")۔"
+    candidate_export:
+      headers:
+        name: "نام"
+        cnic: "شناختی کارڈ نمبر"
+        mobile_number: "موبائل نمبر"
+        file_number: "فائل نمبر"
+        passport_number: "پاسپورٹ"
+        current_stage: "موجودہ مرحلہ"
     candidate_imports:
       completed: "امیدواروں کی درآمد مکمل ہو گئی ہے۔"
       errors:

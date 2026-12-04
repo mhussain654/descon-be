@@ -244,6 +244,14 @@ en:
         too_many_rows: "The file has more than 5,000 contacts. Split it into smaller files."
         unreadable_file: "The file could not be read. Save it again as .xlsx or CSV and upload it."
         mobile_number_column_missing: "The file needs a mobile number column (for example \"mobile_number\" or \"Phone\")."
+    candidate_export:
+      headers:
+        name: "Name"
+        cnic: "CNIC"
+        mobile_number: "Mobile number"
+        file_number: "File number"
+        passport_number: "Passport"
+        current_stage: "Current stage"
     candidate_imports:
       completed: "Candidate import completed."
       errors:

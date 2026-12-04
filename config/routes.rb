@@ -56,6 +56,7 @@ Rails.application.routes.draw do
 
       namespace :admin do
         resources :candidates, only: %i[index create show update] do
+          get :export, on: :collection, to: 'candidate_exports#show'
           resource :bank_detail, path: 'bank_details', only: :show, controller: :candidate_bank_details do
             resource :proof_access,
                      only: :create,

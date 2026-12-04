@@ -32,6 +32,11 @@ module Admin
         paginate(apply_sort(filtered_scope))
       end
 
+      # Every match in the list's order, unpaginated -- for the CSV export.
+      def sorted_scope
+        apply_sort(filtered_scope)
+      end
+
       # Every active filter and the search applied, but neither sorted nor
       # paginated -- for callers (the bulk-call page) that add their own.
       def filtered_scope
