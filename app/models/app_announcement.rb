@@ -15,11 +15,22 @@ class AppAnnouncement < ApplicationRecord
 
   validates :public_id, presence: true, uniqueness: true
   validates :title_en, :title_ur, length: { maximum: TITLE_MAX_LENGTH }
-  validates :body_en, presence: true, length: { maximum: BODY_MAX_LENGTH }
-  validates :body_ur, length: { maximum: BODY_MAX_LENGTH }
+  validates :body_en, :body_ur, length: { maximum: BODY_MAX_LENGTH }
   validates :recipient_count, numericality: { only_integer: true, greater_than: 0 }
+  validate :written_in_at_least_one_language
+  validate :each_title_has_its_message
 
   private
+
+  def written_in_at_least_one_language
+    errors.add(:body_en, :blank) if body_en.blank? && body_ur.blank?
+  end
+
+  # A title on its own would be shown above the other language's message.
+  def each_title_has_its_message
+    errors.add(:body_en, :blank) if title_en.present? && body_en.blank? && body_ur.present?
+    errors.add(:body_ur, :blank) if title_ur.present? && body_ur.blank?
+  end
 
   def assign_public_id
     self.public_id ||= SecureRandom.uuid

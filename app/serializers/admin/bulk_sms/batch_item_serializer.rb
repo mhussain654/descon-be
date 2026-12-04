@@ -13,7 +13,7 @@ module Admin
         {
           id: @delivery.public_id,
           candidate: { id: candidate.public_id, full_name: candidate.full_name,
-                       mobile_number_masked: PhoneNumbers::Masker.call(candidate.mobile_number) },
+                       mobile_number: candidate.mobile_number },
           status: @delivery.status,
           error_code: @delivery.error_code,
           locale: @delivery.locale,

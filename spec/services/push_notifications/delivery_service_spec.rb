@@ -75,6 +75,16 @@ RSpec.describe PushNotifications::DeliveryService do
     expect(record.reload.pushed_at).to be_present
   end
 
+  it 'uses the language each phone’s app is shown in over the saved one' do
+    phone.update!(locale: 'en')
+    record = notification
+
+    deliver(record)
+
+    words = CandidateNotifications::Content.call(notification: record, locale: 'en')
+    expect(published.first[:message]).to include(words[:title])
+  end
+
   it 'skips signed-out and expired sessions and other candidates’ phones' do
     phone(token: 'signed-out', revoked: true)
     phone(token: 'expired', expired: true)

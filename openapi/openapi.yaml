@@ -1454,14 +1454,14 @@ components:
           format: uuid
         full_name:
           type: string
-        masked_cnic:
+        cnic:
           type: string
-          example: 42101-*******-1
+          example: 42101-1234567-1
         registration_number:
           type: integer
           nullable: true
           description: The client's registration (file) number, unique across the organisation; null until staff add it. Sent to KuickPay as the voucher's registration number.
-      required: [id, full_name, masked_cnic]
+      required: [id, full_name, cnic]
     AdminPaymentSummary:
       type: object
       properties:
@@ -2340,7 +2340,7 @@ components:
         id: { type: string, description: Candidate public id }
         full_name: { type: string }
         registration_number: { type: integer, nullable: true, description: From the latest assignment }
-        masked_cnic: { type: string, example: '35202-*******-1' }
+        cnic: { type: string, example: '35202-1234567-1' }
         active: { type: boolean }
         store_review_account:
           type: boolean
@@ -2350,7 +2350,7 @@ components:
         login_count: { type: integer }
         last_login_at: { type: string, format: date-time, nullable: true }
         last_seen_at: { type: string, format: date-time, nullable: true }
-      required: [id, full_name, registration_number, masked_cnic, active, store_review_account, otp_count,
+      required: [id, full_name, registration_number, cnic, active, store_review_account, otp_count,
                  last_otp_at, login_count, last_login_at, last_seen_at]
     AdminAuthenticationCandidateDetail:
       allOf:
@@ -10326,7 +10326,7 @@ paths:
                       candidate:
                         id: d8805480-7d1b-4ef4-aee6-c76dd026e3e4
                         full_name: Ahmed Ali
-                        masked_cnic: 42101-*******-1
+                        cnic: 42101-1234567-1
                         registration_number: 500001
                       payment_type_code: onboarding_fee
                       status: paid
@@ -11018,8 +11018,8 @@ paths:
       summary: Register this phone for push notifications
       description: >-
         Saves the phone's Firebase Cloud Messaging token against the signed-in app
-        session, so signing out stops pushes to it. Call it after sign-in and
-        whenever the token changes. A token already saved (an earlier sign-in, or
+        session, so signing out stops pushes to it. Call it after sign-in and whenever
+        the token or the app's language changes. A token already saved (an earlier sign-in, or
         another candidate on a shared phone) moves to this session.
       security:
         - candidateBearerAuth: []
@@ -11037,6 +11037,7 @@ paths:
                   properties:
                     token: { type: string, maxLength: 4096 }
                     platform: { type: string, enum: [android] }
+                    locale: { type: string, enum: [en, ur], description: "The language the app is shown in; pushes use it. Without it, the candidate's saved language." }
       responses:
         '204': { description: Saved }
         '401': { description: Missing or expired candidate access token }
@@ -11730,8 +11731,8 @@ paths:
   /api/v1/admin/payments/export:
     get:
       summary: Download the filtered payments list as CSV
-      description: 'Columns: name, file number, masked CNIC, payment type, amount, currency, status, provider,
-        references, reconciliation and dates. The full CNIC is never included. Every match, not just one
+      description: 'Columns: name, file number, CNIC, payment type, amount, currency, status, provider,
+        references, reconciliation and dates. Every match, not just one
         page, within the staff member''s working campaign, as UTF-8 CSV with a byte order mark and localized
         headers and values. Times are in Pakistan time. Each download is recorded in the audit log (`payments_exported`)
         with the row count and the names of the filters used, never their values.'
@@ -11919,7 +11920,7 @@ paths:
                         candidate:
                           id: d8805480-7d1b-4ef4-aee6-c76dd026e3e4
                           full_name: Ahmed Ali
-                          masked_cnic: 42101-*******-1
+                          cnic: 42101-1234567-1
                           registration_number: 500001
                         payment_type_code: onboarding_fee
                         status: paid
@@ -12006,7 +12007,7 @@ paths:
                       candidate:
                         id: d8805480-7d1b-4ef4-aee6-c76dd026e3e4
                         full_name: Ahmed Ali
-                        masked_cnic: 42101-*******-1
+                        cnic: 42101-1234567-1
                         registration_number: 500001
                       payment_type_code: onboarding_fee
                       status: paid
@@ -12721,7 +12722,19 @@ paths:
           schema: { type: string }
         - name: filter[activity]
           in: query
-          schema: { type: string, enum: [signed_in, never_signed_in] }
+          description: >-
+            `signed_in`: signed in to the app right now (active account with a live session).
+            `signed_out`: has signed in before but is not signed in now (signed out, session expired
+            or ended, or account deactivated). `never_signed_in`: has never signed in.
+          schema: { type: string, enum: [signed_in, signed_out, never_signed_in] }
+        - name: filter[last_seen_from]
+          in: query
+          description: Last used the app on or after this day (Pakistan time).
+          schema: { type: string, format: date }
+        - name: filter[last_seen_to]
+          in: query
+          description: Last used the app on or before this day (Pakistan time).
+          schema: { type: string, format: date }
         - name: sort
           in: query
           description: Prefix `-` for descending. Rows without a value always come last.
@@ -12750,7 +12763,7 @@ paths:
                       - id: 9b0e6f8c-3c1d-4a7e-8f62-1d2c3b4a5e6f
                         full_name: Ali Raza
                         registration_number: 900002
-                        masked_cnic: '35202-*******-1'
+                        cnic: '35202-1234567-1'
                         active: true
                         store_review_account: false
                         otp_count: 4
@@ -12765,7 +12778,59 @@ paths:
                       applied_filters: {}
                     errors: []
         '400':
-          description: Unsupported filter, sort or activity, or a bad page number or size
+          description: Unsupported filter, sort or activity, a bad date or date range, or a bad page number or size
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer (lacks view_authentication_logs), or inactive
+  /api/v1/admin/authentication_logs/candidates/export:
+    get:
+      summary: Download candidate sign-ins as CSV (developer only)
+      description: >-
+        Every candidate matching the search and filters, in the chosen order, as a UTF-8 CSV file:
+        name, mobile number, CNIC, last sign-in, last used app (Pakistan time), sign-ins and OTPs
+        sent. The download is written to the audit log. Developer only (`view_authentication_logs`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: filter[activity]
+          in: query
+          description: >-
+            `signed_in`: signed in to the app right now (active account with a live session).
+            `signed_out`: has signed in before but is not signed in now (signed out, session expired
+            or ended, or account deactivated). `never_signed_in`: has never signed in.
+          schema: { type: string, enum: [signed_in, signed_out, never_signed_in] }
+        - name: filter[last_seen_from]
+          in: query
+          description: Last used the app on or after this day (Pakistan time).
+          schema: { type: string, format: date }
+        - name: filter[last_seen_to]
+          in: query
+          description: Last used the app on or before this day (Pakistan time).
+          schema: { type: string, format: date }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            default: -last_login_at
+            enum: [last_login_at, -last_login_at, last_seen_at, -last_seen_at, login_count, -login_count,
+                   otp_count, -otp_count, full_name, -full_name]
+      responses:
+        '200':
+          description: The CSV file
+          content:
+            text/csv:
+              schema: { type: string }
+        '400':
+          description: Unsupported filter, sort or activity, or a bad date or date range
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
@@ -12805,7 +12870,7 @@ paths:
                       id: 9b0e6f8c-3c1d-4a7e-8f62-1d2c3b4a5e6f
                       full_name: Ali Raza
                       registration_number: 900002
-                      masked_cnic: '35202-*******-1'
+                      cnic: '35202-1234567-1'
                       active: true
                       store_review_account: false
                       otp_count: 1
@@ -13044,7 +13109,7 @@ paths:
                         initiated_by:
                           id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
                           role: admin
-                        recipient_masked: '+92300*****12'
+                        recipient: '+923001234512'
                         provider_reference: null
                         error_code: null
                         sent_at: '2026-09-01T10:05:00Z'
@@ -13324,7 +13389,7 @@ paths:
   /api/v1/admin/bulk_calls/export:
     get:
       summary: Download the bulk call candidate list as CSV
-      description: 'Columns: name, file number, masked mobile number, call state and the last call with
+      description: 'Columns: name, file number, mobile number, call state and the last call with
         the chosen call type. Every match, not just one page, within the staff member''s working campaign,
         as UTF-8 CSV with a byte order mark and localized headers and values. Times are in Pakistan time.
         Each download is recorded in the audit log (`bulk_call_candidates_exported`) with the row count
@@ -13484,7 +13549,7 @@ paths:
                       - id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
                         full_name: Ahmed Khan
                         registration_number: 500001
-                        mobile_number_masked: '+92300*****12'
+                        mobile_number: '+923001234512'
                         call_state: not_called
                         last_call: null
                     meta:
@@ -13937,7 +14002,7 @@ paths:
     get:
       summary: The contact book, filtered
       description: >-
-        Contacts in any of `group_ids` (none = everyone), matching `search` (part of a name or number) and `campaign`, by name, paginated (page[size] at most 100), each with its groups. With `message_code`, `sent` chooses who is listed (`not_sent` -- the default, `sent` -- pending or sent, or `all`), each row's `sms_state` says not_sent, queued or sent, and `meta.summary` adds how many were already sent it, how many it can still go to (`remaining`) and, for a message that uses the name, how many have no name and are left out (`missing_name`). `meta.campaigns` lists every campaign for the filter. CNIC and passport numbers are masked. Requires `send_contact_sms`.
+        Contacts in any of `group_ids` (none = everyone), matching `search` (part of a name or number) and `campaign`, by name, paginated (page[size] at most 100), each with its groups. With `message_code`, `sent` chooses who is listed (`not_sent` -- the default, `sent` -- pending or sent, or `all`), each row's `sms_state` says not_sent, queued or sent, and `meta.summary` adds how many were already sent it, how many it can still go to (`remaining`) and, for a message that uses the name, how many have no name and are left out (`missing_name`). `meta.campaigns` lists every campaign for the filter. Requires `send_contact_sms`.
       security:
         - bearerAuth: []
       parameters:
@@ -13974,8 +14039,8 @@ paths:
                       - id: 0f8e7d6c-5b4a-4392-8171-6e5d4c3b2a19
                         mobile_number: '+923001234567'
                         full_name: Ali Khan
-                        cnic: 35202-*******-1
-                        passport_number: '******567'
+                        cnic: 35202-1234567-1
+                        passport_number: AB1234567
                         campaign_name: Olayan 2026
                         groups: [{ id: 8b1f2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d, name: Olayan Electricians }]
                         sms_state: not_sent
@@ -13992,6 +14057,124 @@ paths:
           description: Unsupported `sent` value or page parameter
         '422':
           description: The message cannot be sent to contacts
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+    post:
+      summary: Add one contact
+      description: >-
+        Only the mobile number is required; the other values are the same optional ones an upload takes.
+        A number already in the book is refused (change that contact instead). Audited. Requires
+        `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sms_contact]
+              properties:
+                sms_contact:
+                  type: object
+                  required: [mobile_number]
+                  properties:
+                    mobile_number: { type: string, example: '0300 1234567', description: A Pakistani mobile number, saved as +923001234567 }
+                    full_name: { type: string, maxLength: 100, nullable: true }
+                    cnic: { type: string, maxLength: 100, nullable: true }
+                    passport_number: { type: string, maxLength: 100, nullable: true }
+                    campaign_name: { type: string, maxLength: 100, nullable: true }
+                    group_ids: { type: array, items: { type: string, format: uuid }, description: Replaces the contact's groups; an empty list takes it out of all of them }
+      responses:
+        '201':
+          description: The new contact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                contact:
+                  value:
+                    data: { id: 0f8e7d6c-5b4a-4392-8171-6e5d4c3b2a19, mobile_number: '+923001234567', full_name: Ali Khan, cnic: 35202-1234567-1, passport_number: AB1234567, campaign_name: Olayan 2026, groups: [{ id: 8b1f2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d, name: Olayan Electricians }], sms_state: null }
+                    meta: { request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5, timestamp: '2026-12-04T09:00:01Z' }
+                    errors: []
+        '422':
+          description: Number missing, not a Pakistani mobile number or already in the book, or an unknown group
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+  /api/v1/admin/sms_contacts/{id}:
+    patch:
+      summary: Change a contact
+      description: >-
+        Only the values sent are changed; a blank one clears it (the mobile number cannot be blank).
+        Audited with the names of what changed. Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sms_contact]
+              properties:
+                sms_contact:
+                  type: object
+                  properties:
+                    mobile_number: { type: string, example: '0300 1234567', description: A Pakistani mobile number, saved as +923001234567 }
+                    full_name: { type: string, maxLength: 100, nullable: true }
+                    cnic: { type: string, maxLength: 100, nullable: true }
+                    passport_number: { type: string, maxLength: 100, nullable: true }
+                    campaign_name: { type: string, maxLength: 100, nullable: true }
+                    group_ids: { type: array, items: { type: string, format: uuid }, description: Replaces the contact's groups; an empty list takes it out of all of them }
+      responses:
+        '200':
+          description: The contact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                contact:
+                  value:
+                    data: { id: 0f8e7d6c-5b4a-4392-8171-6e5d4c3b2a19, mobile_number: '+923001234567', full_name: Ali Khan, cnic: 35202-1234567-1, passport_number: AB1234567, campaign_name: Olayan 2026, groups: [{ id: 8b1f2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d, name: Olayan Electricians }], sms_state: null }
+                    meta: { request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5, timestamp: '2026-12-04T09:00:01Z' }
+                    errors: []
+        '422':
+          description: Number blank, not a Pakistani mobile number or used by another contact, or an unknown group
+        '404':
+          description: No such contact
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+    delete:
+      summary: Remove a contact
+      description: >-
+        Removes it from the book and every group. An SMS still waiting to go to it is not sent; SMS
+        already sent stay in their batch counts. Audited. Requires `send_contact_sms`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '204':
+          description: Removed
+        '404':
+          description: No such contact
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
@@ -14121,7 +14304,7 @@ paths:
   /api/v1/admin/bulk_sms/export:
     get:
       summary: Download the bulk SMS candidate list as CSV
-      description: 'Columns: name, file number, masked mobile number, SMS state and the last SMS with the
+      description: 'Columns: name, file number, mobile number, SMS state and the last SMS with the
         chosen message. Every match, not just one page, within the staff member''s working campaign, as
         UTF-8 CSV with a byte order mark and localized headers and values. Times are in Pakistan time. Each
         download is recorded in the audit log (`bulk_sms_candidates_exported`) with the row count and the
@@ -14280,7 +14463,7 @@ paths:
                       - id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
                         full_name: Ahmed Khan
                         registration_number: 500001
-                        mobile_number_masked: '+92300*****12'
+                        mobile_number: '+923001234512'
                         sms_state: sent
                         last_sms:
                           status: sent
@@ -14731,9 +14914,12 @@ paths:
       summary: Send a message to the app's notification lists
       description: >-
         Adds the message to the in-app list of every active candidate the audience matches (a group
-        is limited to the staff member's selected campaign; hand-picked candidates are not). The English
-        message is required and titles are optional; where the Urdu is left out, the English is
-        shown. Audited. Requires `manage_app_notifications` and an `Idempotency-Key`.
+        is limited to the staff member's selected campaign; hand-picked candidates are not). Write the
+        message in English, Urdu or both (`body_en`, `body_ur`: at least one). Written in one language,
+        every recipient gets it whatever language their app is in; written in both, each gets their own.
+        Titles are optional, and a title needs the message in the same language; with both messages and
+        only one title, that title is used for both. Audited. Requires `manage_app_notifications` and an
+        `Idempotency-Key`.
       security:
         - bearerAuth: []
       parameters:
@@ -14750,7 +14936,9 @@ paths:
               properties:
                 app_announcement:
                   type: object
-                  required: [body_en]
+                  anyOf:
+                    - required: [body_en]
+                    - required: [body_ur]
                   properties:
                     title_en: { type: string, maxLength: 80 }
                     title_ur: { type: string, maxLength: 80 }
@@ -14785,7 +14973,7 @@ paths:
   /api/v1/admin/app_announcement_audiences:
     post:
       summary: Count who a message would reach
-      description: Sends nothing. Requires `manage_app_notifications`.
+      description: Sends nothing. An empty `audience` object means everyone. Requires `manage_app_notifications`.
       security:
         - bearerAuth: []
       parameters:

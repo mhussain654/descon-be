@@ -2,8 +2,7 @@
 
 module Admin
   module Exports
-    # The bulk SMS page's candidate list as CSV, for the chosen message. The
-    # mobile number stays masked, as on the page.
+    # The bulk SMS page's candidate list as CSV, for the chosen message.
     class BulkSmsCsv < ListCsv
       COLUMNS = %i[name file_number mobile_number sms_state last_sms_created_at last_sms_status
                    last_sms_sent_at].freeze
@@ -22,7 +21,8 @@ module Admin
 
       def cells(row)
         last_sms = row[:last_sms] || {}
-        row.values_at(:full_name, :registration_number, :mobile_number_masked) + [
+        row.values_at(:full_name, :registration_number) + [
+          local_mobile_number(row[:mobile_number]),
           label(:sms_state, row[:sms_state]),
           local_time(last_sms[:created_at]),
           label(:sms_status, last_sms[:status]),

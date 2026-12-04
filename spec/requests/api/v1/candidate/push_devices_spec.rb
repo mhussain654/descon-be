@@ -23,6 +23,16 @@ RSpec.describe 'Candidate push device', type: :request do
                                                         platform: 'android')
   end
 
+  it 'keeps the language the app is shown in, ignoring one it has no wording for' do
+    put '/api/v1/candidate/push_device',
+        params: { push_device: { token: 'fcm-token-1', platform: 'android', locale: 'ur' } }, headers: headers
+    expect(CandidatePushDevice.sole.locale).to eq('ur')
+
+    put '/api/v1/candidate/push_device',
+        params: { push_device: { token: 'fcm-token-1', platform: 'android', locale: 'fr' } }, headers: headers
+    expect(CandidatePushDevice.sole.locale).to be_nil
+  end
+
   it 'keeps one entry per session, replacing its older token' do
     register
     register(token: 'fcm-token-2')

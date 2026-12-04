@@ -59,8 +59,8 @@ RSpec.describe 'API V1 Admin Bulk Calls', type: :request do
       expect(meta['pagination']).to include('total_count' => 2)
     end
 
-    it 'shows only what is left to call by default, and masks the phone number' do
-      candidate_at('verified', full_name: 'Not Yet')
+    it 'shows only what is left to call by default, with the full phone number' do
+      waiting, = candidate_at('verified', full_name: 'Not Yet')
       _, assignment = candidate_at('verified', full_name: 'Done')
       call_with_voice(assignment, voice)
 
@@ -68,7 +68,7 @@ RSpec.describe 'API V1 Admin Bulk Calls', type: :request do
 
       rows = response.parsed_body['data']
       expect(rows.pluck('full_name')).to eq(['Not Yet'])
-      expect(rows.first['mobile_number_masked']).to include('*')
+      expect(rows.first['mobile_number']).to eq(waiting.mobile_number)
     end
 
     it 'shows a candidate whose call is still queued in a batch as queued' do

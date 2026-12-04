@@ -11,7 +11,17 @@ module Api
         def create
           authorize(::AppAnnouncement, :create?, policy_class: ::Admin::AppAnnouncementPolicy)
 
-          render_success(data: { recipient_count: audience(params.expect(audience: AUDIENCE_PARAMS)).recipients.size })
+          render_success(data: { recipient_count: audience(audience_params).recipients.size })
+        end
+
+        private
+
+        # Everyone, with no country or stage, arrives as an empty object, which `expect` calls missing.
+        def audience_params
+          given = params[:audience]
+          return {} if given.is_a?(ActionController::Parameters) && given.empty?
+
+          params.expect(audience: AUDIENCE_PARAMS)
         end
       end
     end

@@ -116,6 +116,44 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
       expect(AppAnnouncement.count).to eq(0)
     end
 
+    it 'gives everyone the English message when only English is written' do
+      send_message(developer, content)
+
+      expect(CandidateNotification.all.map(&:variables).uniq).to eq(
+        [{ 'title' => { 'en' => 'Office closed', 'ur' => 'Office closed' },
+           'body' => { 'en' => content[:body_en], 'ur' => content[:body_en] } }]
+      )
+    end
+
+    it 'gives everyone the Urdu message when only Urdu is written', :aggregate_failures do
+      send_message(developer, { title_ur: 'دفتر بند', body_ur: 'جمعہ کو دفتر بند ہے۔' })
+
+      expect(response).to have_http_status(:created)
+      expect(data).to include('title_en' => nil, 'body_en' => nil, 'body_ur' => 'جمعہ کو دفتر بند ہے۔')
+      expect(CandidateNotification.first.variables).to eq(
+        'title' => { 'en' => 'دفتر بند', 'ur' => 'دفتر بند' },
+        'body' => { 'en' => 'جمعہ کو دفتر بند ہے۔', 'ur' => 'جمعہ کو دفتر بند ہے۔' }
+      )
+      expect(AuditEvent.where(action_code: 'app_announcement_sent').sole.metadata['title']).to eq('دفتر بند')
+    end
+
+    it 'gives each candidate their own language when both are written' do
+      send_message(developer, { body_en: 'Office closed', body_ur: 'دفتر بند ہے' })
+
+      expect(CandidateNotification.first.variables).to eq(
+        'title' => { 'en' => nil, 'ur' => nil }, 'body' => { 'en' => 'Office closed', 'ur' => 'دفتر بند ہے' }
+      )
+    end
+
+    it 'refuses a title without a message in its language', :aggregate_failures do
+      [content.merge(title_ur: 'دفتر بند'), { title_en: 'Office', body_ur: 'دفتر بند ہے' }, { title_ur: 'دفتر' }, {}]
+        .each do |wording|
+          send_message(developer, wording.merge(country_code: 'qatar'))
+          expect(response).to have_http_status(:unprocessable_content)
+        end
+      expect(AppAnnouncement.count).to eq(0)
+    end
+
     it 'needs no title' do
       send_message(developer, { body_en: 'Our office is closed on Friday.' })
 
@@ -208,6 +246,16 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
 
       expect(data).to eq('recipient_count' => 2)
       expect(CandidateNotification.count).to eq(0)
+    end
+
+    it 'counts everyone when nothing is narrowed, but still needs the audience', :aggregate_failures do
+      create(:candidate_assignment)
+
+      count({})
+      expect(data).to eq('recipient_count' => 2)
+
+      post '/api/v1/admin/app_announcement_audiences', params: {}.to_json, headers: headers(developer)
+      expect(response).to have_http_status(:bad_request)
     end
 
     it 'refuses an unknown country' do

@@ -235,6 +235,9 @@ en:
         token_label: "Invitation token"
     sms_contacts:
       errors:
+        number_missing: "Enter the mobile number."
+        number_invalid: "Enter a Pakistani mobile number, for example 0300 1234567."
+        number_taken: "This number is already in your contacts."
         group_not_found: "That group no longer exists. Choose another one."
         group_required: "Choose a group for these contacts, or type a name for a new one."
         file_missing: "Choose a file to upload."
@@ -268,7 +271,7 @@ en:
         boarding_pass_uploaded_at: "Boarding pass uploaded"
         mobilized_on: "Mobilized on"
         status: "Status"
-        cnic: "CNIC (masked)"
+        cnic: "CNIC"
         payment_type: "Payment type"
         amount: "Amount"
         currency: "Currency"
@@ -286,7 +289,7 @@ en:
         documents_rejected: "Rejected"
         documents_pending: "Waiting for review"
         documents_required: "Required"
-        mobile_number: "Mobile number (masked)"
+        mobile_number: "Mobile number"
         call_state: "Call"
         last_called_at: "Last called at"
         last_call_status: "Last call status"
@@ -295,6 +298,10 @@ en:
         last_sms_created_at: "Last SMS queued at"
         last_sms_status: "Last SMS status"
         last_sms_sent_at: "Last SMS sent at"
+        last_sign_in: "Last sign-in"
+        last_used_app: "Last used app"
+        sign_ins: "Sign-ins"
+        otps_sent: "OTPs sent"
       values:
         ticket:
           attached: "Attached"

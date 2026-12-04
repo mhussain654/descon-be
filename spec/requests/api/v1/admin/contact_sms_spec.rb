@@ -154,6 +154,124 @@ RSpec.describe 'API V1 Admin Contact SMS', type: :request do
     end
   end
 
+  describe 'adding, changing and removing one contact' do
+    def add(attributes, user = developer)
+      post '/api/v1/admin/sms_contacts', params: { sms_contact: attributes }.to_json, headers: json_headers(user)
+    end
+
+    def change(contact, attributes)
+      patch "/api/v1/admin/sms_contacts/#{contact.public_id}", params: { sms_contact: attributes }.to_json,
+                                                               headers: json_headers(developer)
+    end
+
+    def remove(contact, user = developer)
+      delete "/api/v1/admin/sms_contacts/#{contact.public_id}", headers: headers(user)
+    end
+
+    def text_the_first_of_two
+      upload(developer, csv_file("mobile,name\n03001112222,Ali\n03003334444,Bilal\n"), group_name: 'Olayan')
+      post '/api/v1/admin/sms_contact_batches',
+           params: { sms_batch: { message_code: 'registered', locale: 'en', limit: 1 } }.to_json,
+           headers: json_headers(developer, 'Idempotency-Key' => SecureRandom.uuid)
+      SmsContactDelivery.sole
+    end
+
+    def data = response.parsed_body['data']
+
+    def error = response.parsed_body.dig('errors', 0, 'message')
+
+    let(:group) { SmsContactGroup.create!(name: 'Welders', created_by: developer) }
+
+    it 'adds a contact from just a mobile number, in the same +92 form an upload saves', :aggregate_failures do
+      add({ mobile_number: '0300 1234567' })
+
+      expect(response).to have_http_status(:created)
+      expect(data).to include('mobile_number' => '+923001234567', 'full_name' => nil, 'cnic' => nil, 'groups' => [])
+      expect(AuditEvent.where(action_code: 'sms_contact_created').sole.metadata.to_s).not_to include('3001234567')
+    end
+
+    it 'saves the optional values and groups, showing the CNIC and passport in full' do
+      add({ mobile_number: '3001234567', full_name: '  Ali   Khan ', cnic: '35202-1234567-1',
+            passport_number: 'ab1234567', campaign_name: 'Olayan', group_ids: [group.public_id] })
+
+      expect(data).to include('full_name' => 'Ali Khan', 'cnic' => '35202-1234567-1',
+                              'passport_number' => 'AB1234567', 'campaign_name' => 'Olayan',
+                              'groups' => [{ 'id' => group.public_id, 'name' => 'Welders' }])
+    end
+
+    it 'refuses a missing, foreign or already saved number', :aggregate_failures do
+      add({ mobile_number: '03001234567' })
+
+      { '' => 'Enter the mobile number.', '+44 7700 900123' => /Pakistani mobile number/,
+        'abc' => /Pakistani mobile number/, '+92 300 1234567' => /already in your contacts/ }.each do |number, message|
+        add({ mobile_number: number, full_name: 'Someone' })
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(error).to match(message)
+      end
+      add({ mobile_number: '03007654321', group_ids: [SecureRandom.uuid] })
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(SmsContact.count).to eq(1)
+    end
+
+    it 'changes what is sent, clears what is blank, keeps the rest and moves groups', :aggregate_failures do
+      add({ mobile_number: '03001234567', full_name: 'Ali', cnic: '35202-1234567-1', group_ids: [group.public_id] })
+      other = SmsContactGroup.create!(name: 'Drivers', created_by: developer)
+
+      change(SmsContact.sole, { mobile_number: '03007654321', full_name: '', group_ids: [other.public_id] })
+
+      expect(response).to have_http_status(:ok)
+      expect(data).to include('mobile_number' => '+923007654321', 'full_name' => nil, 'cnic' => '35202-1234567-1')
+      expect(data['groups'].pluck('name')).to eq(['Drivers'])
+      expect(AuditEvent.where(action_code: 'sms_contact_updated').sole.metadata['changed_fields'])
+        .to eq(%w[full_name groups mobile_number])
+    end
+
+    it 'takes a contact out of every group, refuses a blank number and audits only real changes',
+       :aggregate_failures do
+      add({ mobile_number: '03001234567', group_ids: [group.public_id] })
+      contact = SmsContact.sole
+
+      2.times { change(contact, { group_ids: [] }) }
+      expect(data['groups']).to eq([])
+      change(contact, { mobile_number: ' ' })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(AuditEvent.where(action_code: 'sms_contact_updated').count).to eq(1)
+    end
+
+    it 'removes a contact, keeping its SMS in the batch and not sending one that waits', :aggregate_failures do
+      remove(text_the_first_of_two.sms_contact)
+
+      expect(response).to have_http_status(:no_content)
+      expect(SmsContact.count).to eq(1)
+      expect(SmsContactDelivery.sole).to have_attributes(sms_contact_id: nil, status: 'skipped',
+                                                         error_code: 'contact_removed')
+      expect(BulkSmsBatch.sole.status_counts).to include('skipped' => 1, 'pending' => 0)
+      expect(AuditEvent.where(action_code: 'sms_contact_removed').count).to eq(1)
+    end
+
+    it 'still offers a message to everyone else after a texted contact is removed', :aggregate_failures do
+      delivery = text_the_first_of_two
+      delivery.update!(status: 'sent')
+
+      remove(delivery.sms_contact)
+
+      expect(contacts_page(message_code: 'registered')['meta']['summary'])
+        .to include('matching' => 1, 'sent' => 0, 'remaining' => 1)
+      expect(delivery.reload.status).to eq('sent')
+    end
+
+    it 'is refused to staff without send_contact_sms', :aggregate_failures do
+      add({ mobile_number: '03001234567' }, admin)
+      expect(response).to have_http_status(:forbidden)
+
+      remove(SmsContact.create!(mobile_number: '+923001234567', created_by: developer), admin)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(SmsContact.count).to eq(1)
+    end
+  end
+
   describe 'choosing who to text' do
     before do
       upload(developer, csv_file("mobile,name,campaign\n03001112222,Ali Khan,Olayan\n03003334444,,Olayan\n"),

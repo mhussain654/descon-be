@@ -9,6 +9,8 @@ class CandidateSession < ApplicationRecord
   has_one :candidate_push_device, dependent: :delete
 
   scope :active, -> { where(revoked_at: nil) }
+  # Signed in right now: not signed out, and still holding a refresh token that has not expired.
+  scope :signed_in, -> { active.where(id: CandidateRefreshToken.active.select(:candidate_session_id)) }
 
   before_validation :assign_identifiers, on: :create
 

@@ -62,7 +62,7 @@ RSpec.describe 'API V1 Admin Communications', type: :request do
           'candidate_id' => assignment.candidate.public_id
         },
         'initiated_by' => { 'id' => actor.public_id, 'role' => 'developer', 'name' => actor.name },
-        'recipient_masked' => '+92300*****12',
+        'recipient' => '+92300*****12',
         'provider_reference' => nil,
         'error_code' => nil,
         'sent_at' => communication.sent_at.utc.iso8601,
@@ -70,6 +70,16 @@ RSpec.describe 'API V1 Admin Communications', type: :request do
         'failed_at' => nil,
         'created_at' => communication.created_at.utc.iso8601
       )
+    end
+
+    it 'shows the candidate’s full number when it is the one the message went to' do
+      candidate = create(:candidate, mobile_number: '+923001234512')
+      create(:communication, candidate_assignment: create(:candidate_assignment, candidate:),
+                             recipient_masked: '+92300*****12')
+
+      get '/api/v1/admin/communications', headers: auth_headers(create(:user, role: 'developer'))
+
+      expect(response.parsed_body.dig('data', 0, 'recipient')).to eq('+923001234512')
     end
 
     it 'allows every staff role, including one without a communications permission' do

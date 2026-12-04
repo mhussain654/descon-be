@@ -9,6 +9,14 @@ module SmsContacts
   class RowChecker < ApplicationService
     TEXT_LIMIT = 100
 
+    # The optional values of a contact, tidied; nil where blank.
+    def self.profile(values)
+      text = ->(value) { value.to_s.squish.first(TEXT_LIMIT).presence }
+      { full_name: text.call(values['full_name']), cnic: text.call(values['cnic']),
+        passport_number: text.call(values['passport_number'])&.upcase,
+        campaign_name: text.call(values['campaign_name']) }
+    end
+
     def initialize(rows:)
       @rows = rows
     end
@@ -38,12 +46,6 @@ module SmsContacts
       [normalized, nil]
     end
 
-    def profile_values(values)
-      { full_name: text(values['full_name']), cnic: text(values['cnic']),
-        passport_number: text(values['passport_number'])&.upcase,
-        campaign_name: text(values['campaign_name']) }.compact
-    end
-
-    def text(value) = value.to_s.squish.first(TEXT_LIMIT).presence
+    def profile_values(values) = self.class.profile(values).compact
   end
 end

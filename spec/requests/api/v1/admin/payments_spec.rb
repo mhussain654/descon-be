@@ -26,7 +26,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
   end
 
   describe 'GET /api/v1/admin/payments' do
-    it 'allows a finance staff member (manage_payments) to list payments with masked candidate identity' do
+    it 'allows a finance staff member (manage_payments) to list payments with the candidate identity' do
       finance = create(:user, role: 'finance')
       payment = payment_for(full_name: 'Zainab Bibi')
 
@@ -36,8 +36,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
       row = response.parsed_body.dig('data', 0)
       expect(row['id']).to eq(payment.public_id)
       expect(row['candidate']['full_name']).to eq('Zainab Bibi')
-      expect(row['candidate']['masked_cnic']).to match(/\A\d{5}-\*{7}-\d\z/)
-      expect(row['candidate']).not_to have_key('cnic')
+      expect(row['candidate']['cnic']).to eq(payment.candidate_assignment.candidate.cnic)
       expect(row['reconciliation_state']).to eq('clean')
     end
 

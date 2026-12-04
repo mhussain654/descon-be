@@ -31,10 +31,18 @@ module Admin
         {
           candidate_assignment: serialized_candidate_assignment,
           initiated_by: serialized_initiated_by,
-          recipient_masked: @communication.recipient_masked,
+          recipient:,
           provider_reference: @communication.provider_reference,
           error_code: @communication.error_code
         }
+      end
+
+      # The log keeps the number masked, so staff are shown the candidate's own
+      # number when it is the one this went to, and what was kept otherwise.
+      def recipient
+        kept = @communication.recipient_masked
+        number = @communication.candidate_assignment&.candidate&.mobile_number
+        number.present? && PhoneNumbers::Masker.call(number) == kept ? number : kept
       end
 
       def timestamp_attributes

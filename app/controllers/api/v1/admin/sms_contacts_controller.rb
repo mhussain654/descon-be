@@ -5,16 +5,36 @@ module Api
     module Admin
       # The Contact SMS contact book (developers only): contacts in any chosen
       # groups and matching a search or campaign, with -- for a chosen message --
-      # who was already sent it (`index`, SmsContacts::AudienceQuery), and the
-      # messages contacts can be sent (`templates`).
+      # who was already sent it (`index`, SmsContacts::AudienceQuery), adding,
+      # changing and removing one contact, and the messages contacts can be sent
+      # (`templates`).
       class SmsContactsController < ProtectedStaffController
         include AdminContactSmsHandling
+
+        CONTACT_PARAMS = [:mobile_number, :full_name, :cnic, :passport_number, :campaign_name,
+                          { group_ids: [] }].freeze
 
         def index
           authorize_contact_sms
           query = audience_query
           contacts, pagination = paginated(query.call)
           render_collection(data: serialized(contacts, query), pagination:, meta: index_meta(query))
+        end
+
+        def create
+          authorize_contact_sms
+          render_success(data: serialized_one(save_contact!), status: :created)
+        end
+
+        def update
+          authorize_contact_sms
+          render_success(data: serialized_one(save_contact!(contact)))
+        end
+
+        def destroy
+          authorize_contact_sms
+          ::SmsContacts::RemoveContact.call(actor: current_user, contact:, request_id: request.request_id)
+          head :no_content
         end
 
         def templates
@@ -25,6 +45,18 @@ module Api
         end
 
         private
+
+        def contact = contact_sms_scope(::SmsContact).find_by!(public_id: params.expect(:id))
+
+        def save_contact!(existing = nil)
+          attributes = params.expect(sms_contact: CONTACT_PARAMS).to_h.symbolize_keys
+          ::SmsContacts::SaveContact.call(actor: current_user, contact: existing, attributes:,
+                                          request_id: request.request_id)
+        end
+
+        def serialized_one(record)
+          ::Admin::SmsContacts::ContactSerializer.new(record, groups: record.groups.order(:name).to_a).as_json
+        end
 
         def audience_query
           code = params[:message_code].presence

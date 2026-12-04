@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'csv'
 
 RSpec.describe 'API V1 Admin Authentication logs', type: :request do
   before { ensure_staff_authorization_reference_data! }
@@ -63,7 +64,7 @@ RSpec.describe 'API V1 Admin Authentication logs', type: :request do
       expect(Time.zone.parse(data.second['last_login_at'])).to eq(3.hours.ago)
       expect(Time.zone.parse(data.second['last_seen_at'])).to eq(3.hours.ago)
       expect(data.third).to include('otp_count' => 1, 'login_count' => 0, 'last_login_at' => nil, 'last_seen_at' => nil)
-      expect(data.first['masked_cnic']).to match(/\A\d{5}-\*{7}-\d\z/)
+      expect(data.first['cnic']).to match(/\A\d{5}-\d{7}-\d\z/)
       expect(response.parsed_body.dig('meta', 'pagination')).to include('total_count' => 3)
     end
 
@@ -81,7 +82,7 @@ RSpec.describe 'API V1 Admin Authentication logs', type: :request do
 
     it 'filters by whether the candidate has ever signed in, and sorts by a chosen column' do
       signed_in = create(:candidate, full_name: 'B Signed In')
-      create(:candidate_session, candidate: signed_in)
+      create(:candidate_refresh_token, candidate_session: create(:candidate_session, candidate: signed_in))
       create(:candidate, full_name: 'A Never')
 
       get candidates_path, params: { filter: { activity: 'never_signed_in' } }, headers: headers
@@ -93,6 +94,58 @@ RSpec.describe 'API V1 Admin Authentication logs', type: :request do
 
       get candidates_path, params: { sort: 'full_name' }, headers: headers
       expect(data.pluck('full_name')).to eq(['A Never', 'B Signed In'])
+    end
+
+    def signed_in_candidate(name, token: {}, session: {}, **attributes)
+      create(:candidate, full_name: name, **attributes).tap do |candidate|
+        candidate_session = create(:candidate_session, candidate:, **session)
+        create(:candidate_refresh_token, candidate_session:, **token)
+      end
+    end
+
+    it 'separates who is signed in now from who has since signed out' do
+      signed_in_candidate('Signed In Now')
+      signed_in_candidate('Signed Out', session: { revoked_at: 1.hour.ago })
+      signed_in_candidate('Session Expired', token: { expires_at: 1.minute.ago })
+      signed_in_candidate('Deactivated', active: false)
+      create(:candidate, full_name: 'Never Signed')
+      again = signed_in_candidate('Back Again', session: { revoked_at: 1.day.ago })
+      create(:candidate_refresh_token, candidate_session: create(:candidate_session, candidate: again))
+
+      get candidates_path, params: { filter: { activity: 'signed_in' } }, headers: headers
+      expect(data.pluck('full_name')).to contain_exactly('Signed In Now', 'Back Again')
+
+      get candidates_path, params: { filter: { activity: 'signed_out' } }, headers: headers
+      expect(data.pluck('full_name')).to contain_exactly('Signed Out', 'Session Expired', 'Deactivated')
+      expect(response.parsed_body.dig('meta', 'pagination', 'total_count')).to eq(3)
+    end
+
+    it 'filters by the day the app was last used, in Pakistan time' do
+      # 18:30 UTC on 30 November is 23:30 in Pakistan; 19:30 UTC is already 1 December there.
+      { 'Thirtieth' => '2026-11-30T18:30:00Z', 'First' => '2026-11-30T19:30:00Z',
+        'Third' => '2026-12-03T08:00:00Z' }.each do |name, time|
+        create(:candidate_session, candidate: create(:candidate, full_name: name), created_at: Time.iso8601(time))
+      end
+      create(:candidate, full_name: 'Never Signed')
+
+      {
+        { last_seen_from: '2026-12-01', last_seen_to: '2026-12-01' } => ['First'],
+        { last_seen_from: '2026-12-01' } => %w[Third First],
+        { last_seen_to: '2026-11-30' } => ['Thirtieth']
+      }.each do |filter, names|
+        get candidates_path, params: { filter: }, headers: headers
+
+        expect(data.pluck('full_name')).to eq(names)
+        expect(response.parsed_body.dig('meta', 'applied_filters')).to eq(filter.stringify_keys)
+      end
+    end
+
+    it 'rejects a malformed or back-to-front date range' do
+      [{ last_seen_from: 'yesterday' }, { last_seen_from: '2026-12-02', last_seen_to: '2026-12-01' }].each do |filter|
+        get candidates_path, params: { filter: }, headers: headers
+
+        expect(response).to have_http_status(:bad_request)
+      end
     end
 
     it 'paginates' do
@@ -123,6 +176,51 @@ RSpec.describe 'API V1 Admin Authentication logs', type: :request do
       get candidates_path, headers: headers
 
       expect(data.first['store_review_account']).to be(true)
+    end
+  end
+
+  describe 'GET /api/v1/admin/authentication_logs/candidates/export' do
+    let(:export_path) { "#{candidates_path}/export" }
+
+    def rows = CSV.parse(response.body.dup.force_encoding('UTF-8').delete_prefix("\uFEFF"))
+
+    it 'writes every match with the full number and CNIC, in the chosen order, and audits it' do
+      candidate = create(:candidate, full_name: 'Exported One', mobile_number: '+923001234567')
+      create(:candidate_session, candidate:, created_at: Time.iso8601('2026-12-01T05:00:00Z'))
+      create(:candidate_session, candidate:, created_at: Time.iso8601('2026-12-02T05:00:00Z'),
+                                 last_seen_at: Time.iso8601('2026-12-02T06:15:00Z'))
+      create_list(:candidate_otp_challenge, 3, :consumed, candidate:)
+      create(:candidate, full_name: 'Never Signed', mobile_number: '+923007654321')
+
+      get export_path, params: { sort: '-login_count' }, headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['Content-Disposition']).to include('candidate-sign-ins-')
+      expect(rows.first).to eq(['Name', 'Mobile number', 'CNIC', 'Last sign-in', 'Last used app', 'Sign-ins',
+                                'OTPs sent'])
+      expect(rows.second).to eq(['Exported One', '0300-1234567', candidate.cnic, '02-12-2026 10:00',
+                                 '02-12-2026 11:15', '2', '3'])
+      expect(rows.third.values_at(0, 3, 4, 5, 6)).to eq(['Never Signed', nil, nil, '0', '0'])
+      expect(AuditEvent.where(action_code: 'candidate_sign_ins_exported').last.metadata).to include('row_count' => 2)
+    end
+
+    it 'follows the page filters and sorts by OTPs sent' do
+      few = create(:candidate, full_name: 'Few Codes')
+      many = create(:candidate, full_name: 'Many Codes')
+      [few, many].each { |candidate| create(:candidate_session, candidate:) }
+      create(:candidate_otp_challenge, :consumed, candidate: few)
+      create_list(:candidate_otp_challenge, 2, :consumed, candidate: many)
+      create(:candidate, full_name: 'Never Signed')
+
+      get export_path, params: { filter: { activity: 'signed_out' }, sort: '-otp_count' }, headers: headers
+
+      expect(rows.drop(1).map(&:first)).to eq(['Many Codes', 'Few Codes'])
+    end
+
+    it 'is forbidden to every role but developer' do
+      get export_path, headers: auth_headers(create(:user, role: 'admin'))
+
+      expect(response).to have_http_status(:forbidden)
     end
   end
 

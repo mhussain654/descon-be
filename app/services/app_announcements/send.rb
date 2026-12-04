@@ -61,14 +61,17 @@ module AppAnnouncements
       ActiveJob.perform_all_later(jobs)
     end
 
-    # A message written only in English shows in English to Urdu readers too.
-    # With no title, the app shows the message alone.
+    # Written in one language, everyone gets that one, whatever language their app
+    # is in; written in both, each gets their own. With no title, the app shows the
+    # message alone.
     def wording(announcement)
       {
-        'title' => { 'en' => announcement.title_en, 'ur' => announcement.title_ur || announcement.title_en },
-        'body' => { 'en' => announcement.body_en, 'ur' => announcement.body_ur || announcement.body_en }
+        'title' => by_language(announcement.title_en, announcement.title_ur),
+        'body' => by_language(announcement.body_en, announcement.body_ur)
       }
     end
+
+    def by_language(english, urdu) = { 'en' => english || urdu, 'ur' => urdu || english }
 
     def row(announcement, variables, candidate_id, assignment_id)
       {
@@ -82,9 +85,13 @@ module AppAnnouncements
       AuditEvent.create!(
         actor: @actor, entity_type: 'AppAnnouncement', entity_id: announcement.id,
         action_code: 'app_announcement_sent', request_id: @request_id, occurred_at: Time.current,
-        metadata: { title: announcement.title_en || announcement.body_en.truncate(80), filters: announcement.filters,
+        metadata: { title: audit_title(announcement), filters: announcement.filters,
                     recipient_count: announcement.recipient_count }
       )
+    end
+
+    def audit_title(announcement)
+      announcement.title_en || announcement.title_ur || (announcement.body_en || announcement.body_ur).truncate(80)
     end
   end
 end

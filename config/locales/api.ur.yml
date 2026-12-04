@@ -234,6 +234,9 @@ ur:
         token_label: "دعوت نامہ کا ٹوکن"
     sms_contacts:
       errors:
+        number_missing: "موبائل نمبر درج کریں۔"
+        number_invalid: "پاکستانی موبائل نمبر درج کریں، مثلاً 0300 1234567۔"
+        number_taken: "یہ نمبر آپ کے رابطوں میں پہلے سے موجود ہے۔"
         group_not_found: "یہ گروپ اب موجود نہیں۔ کوئی دوسرا گروپ منتخب کریں۔"
         group_required: "ان رابطوں کے لیے گروپ منتخب کریں، یا نئے گروپ کا نام لکھیں۔"
         file_missing: "اپ لوڈ کرنے کے لیے فائل منتخب کریں۔"
@@ -267,7 +270,7 @@ ur:
         boarding_pass_uploaded_at: "بورڈنگ پاس اپ لوڈ"
         mobilized_on: "موبلائز ہونے کی تاریخ"
         status: "اسٹیٹس"
-        cnic: "شناختی کارڈ (پوشیدہ)"
+        cnic: "شناختی کارڈ نمبر"
         payment_type: "ادائیگی کی قسم"
         amount: "رقم"
         currency: "کرنسی"
@@ -285,7 +288,7 @@ ur:
         documents_rejected: "مسترد"
         documents_pending: "جائزہ باقی"
         documents_required: "مطلوبہ"
-        mobile_number: "موبائل نمبر (پوشیدہ)"
+        mobile_number: "موبائل نمبر"
         call_state: "کال"
         last_called_at: "آخری کال کا وقت"
         last_call_status: "آخری کال کا اسٹیٹس"
@@ -294,6 +297,10 @@ ur:
         last_sms_created_at: "آخری ایس ایم ایس قطار میں"
         last_sms_status: "آخری ایس ایم ایس کا اسٹیٹس"
         last_sms_sent_at: "آخری ایس ایم ایس بھیجنے کا وقت"
+        last_sign_in: "آخری سائن اِن"
+        last_used_app: "ایپ کا آخری استعمال"
+        sign_ins: "سائن اِن کی تعداد"
+        otps_sent: "بھیجے گئے او ٹی پی"
       values:
         ticket:
           attached: "منسلک"
