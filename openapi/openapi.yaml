@@ -10942,7 +10942,10 @@ paths:
         notifications, not only this page. While staff have app notifications switched off,
         meta.enabled is false, the list is empty and the app hides its bell. A staff-written
         message has message_code `announcement` and target `none`; its title is optional, so
-        title.en and title.ur may be null.
+        title.en and title.ur may be null. meta.push_prompt is the pop-up the app shows before
+        Android's own notification question: `show` (false: the app asks Android straight away)
+        and `title` and `body` in English and Urdu. Developers set it in
+        the admin (`/api/v1/admin/push_permission_prompt`).
       security:
         - candidateBearerAuth: []
       parameters:
@@ -10964,7 +10967,7 @@ paths:
                 notifications:
                   value:
                     data: [{ id: 3f0b6a52-6a51-4c53-9d55-0c3a6c1f2b10, message_code: fee_pending, target: payment, title: { en: Fee payment due, ur: 'فیس کی ادائیگی باقی ہے' }, body: { en: Please pay your fee. Open Payment to see how., ur: 'براہ کرم اپنی فیس ادا کریں۔' }, read: false, created_at: '2026-12-03T09:00:00Z' }]
-                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363, enabled: true, unread_count: 1, pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 } }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363, enabled: true, unread_count: 1, push_prompt: { show: true, title: { en: Get updates on your phone, ur: 'اپنے فون پر اطلاع پائیں' }, body: { en: Allow notifications to hear about your documents and visa., ur: 'اطلاعات کی اجازت دیں۔' } }, pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 } }
                     errors: []
         '400': { description: Invalid page number or size }
         '401': { description: Missing or expired candidate access token }
@@ -14874,6 +14877,80 @@ paths:
           description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
         '422':
           description: in_app_enabled is not true or false
+  /api/v1/admin/push_permission_prompt:
+    get:
+      summary: The app's "allow notifications" pop-up
+      description: >-
+        Whether the pop-up is shown and what it says. The default wording until first saved.
+        Requires the developer-only `manage_reference_data`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The pop-up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data:
+                      show: true
+                      title: { en: Get updates on your phone, ur: 'اپنے فون پر اطلاع پائیں' }
+                      body: { en: Allow notifications and we will tell you what happens next., ur: 'اطلاعات کی اجازت دیں۔' }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_reference_data (developer-only), or is inactive
+    patch:
+      summary: Show, hide or reword the app's "allow notifications" pop-up
+      description: >-
+        Only the fields sent are changed. Wording is trimmed; none may be blank. The app picks the
+        change up with its next notification list, with no deploy or app release. Audited.
+        Requires `manage_reference_data`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [push_permission_prompt]
+              properties:
+                push_permission_prompt:
+                  type: object
+                  minProperties: 1
+                  properties:
+                    show: { type: boolean }
+                    title_en: { type: string, minLength: 1, maxLength: 80 }
+                    title_ur: { type: string, minLength: 1, maxLength: 80 }
+                    body_en: { type: string, minLength: 1, maxLength: 300 }
+                    body_ur: { type: string, minLength: 1, maxLength: 300 }
+      responses:
+        '200':
+          description: Saved; the same shape as GET
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_reference_data (developer-only), or is inactive
+        '422':
+          description: show is not true or false, or a title or message is blank or too long
+        '400':
+          description: push_permission_prompt is missing or empty
   /api/v1/admin/app_announcements:
     get:
       summary: Messages sent to the app, newest first

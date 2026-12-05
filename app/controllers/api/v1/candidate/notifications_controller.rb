@@ -5,7 +5,8 @@ module Api
     module Candidate
       # The candidate's in-app notifications, newest first, with their unread count.
       # While staff have notifications switched off (`enabled: false`) the list is
-      # empty and the app hides its bell.
+      # empty and the app hides its bell. `meta.push_prompt` is the app's "allow
+      # notifications" pop-up (PushPermissionPromptSetting).
       class NotificationsController < ProtectedController
         DEFAULT_PAGE_SIZE = 20
         MAX_PAGE_SIZE = 50
@@ -31,8 +32,12 @@ module Api
           render_collection(
             data: records.map { |record| ::Candidates::NotificationSerializer.new(record).as_json },
             pagination: pagination(scope.count, page, size),
-            meta: { enabled:, unread_count: scope.unread.count }
+            meta: list_meta(enabled, scope)
           )
+        end
+
+        def list_meta(enabled, scope)
+          { enabled:, unread_count: scope.unread.count, push_prompt: ::PushPermissionPromptSetting.effective.prompt }
         end
 
         def listed(enabled) = enabled ? current_candidate.candidate_notifications : ::CandidateNotification.none
