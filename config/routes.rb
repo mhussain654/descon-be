@@ -169,6 +169,7 @@ Rails.application.routes.draw do
           get :export, on: :collection, to: 'bulk_sms_exports#show'
         end
         resource :app_notification_setting, only: %i[show update]
+        resource :push_permission_prompt, only: %i[show update]
         resources :app_announcements, only: %i[index create]
         resources :app_announcement_audiences, only: :create
         resources :sms_contact_groups, only: %i[index create update destroy] do

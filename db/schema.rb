@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1235,6 +1235,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_150000) do
     t.check_constraint "code::text ~ '^[a-z0-9_]+$'::text", name: "projects_code_format"
   end
 
+  create_table "push_permission_prompt_settings", force: :cascade do |t|
+    t.boolean "singleton_guard", default: true, null: false
+    t.boolean "show_prompt", default: true, null: false
+    t.string "title_en", null: false
+    t.string "title_ur", null: false
+    t.text "body_en", null: false
+    t.text "body_ur", null: false
+    t.bigint "updated_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["singleton_guard"], name: "index_push_permission_prompt_settings_on_singleton_guard", unique: true
+    t.index ["updated_by_id"], name: "index_push_permission_prompt_settings_on_updated_by_id"
+  end
+
   create_table "qvc_appointment_settings", force: :cascade do |t|
     t.boolean "singleton_guard", default: true, null: false
     t.string "center_name"
@@ -1659,6 +1673,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_150000) do
   add_foreign_key "payment_reconciliation_runs", "users", column: "initiated_by_id"
   add_foreign_key "payments", "candidate_assignments"
   add_foreign_key "payments", "users", column: "recorded_by_id"
+  add_foreign_key "push_permission_prompt_settings", "users", column: "updated_by_id"
   add_foreign_key "qvc_appointment_settings", "users", column: "updated_by_id"
   add_foreign_key "refresh_tokens", "refresh_tokens", column: "replaced_by_id"
   add_foreign_key "refresh_tokens", "sessions"

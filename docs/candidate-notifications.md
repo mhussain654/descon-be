@@ -109,6 +109,24 @@ Firebase Cloud Messaging.
 - The build needs `mobile/google-services.json` (linked in `app.json`), so push
   works only in a build made after it was added, not in Expo Go.
 
+### The "allow notifications" pop-up
+
+Before Android asks for permission, the app shows its own pop-up. Developers edit it in the admin
+under **Advanced settings → App pop-up**: whether it is shown, and its title and message in English
+and Urdu. A saved change needs neither a deploy nor an app release. The app reads it with its
+notification list (`meta.push_prompt`).
+
+- Shown: the pop-up, then Android's question when the candidate taps Allow.
+- Hidden: no pop-up; the app asks Android's question straight away. Push delivery, the bell and
+  messages are unaffected.
+- It appears only while app notifications are switched on, and a candidate who has answered is
+  not asked again, even if the wording or the switch changes later.
+- The button labels (Allow, Not now) are part of the app. App builds from before this change show
+  their own built-in wording and ignore the setting.
+- `GET`/`PATCH /api/v1/admin/push_permission_prompt` need `manage_reference_data` (developer-only).
+  Both languages are required (title up to 80 characters, message up to 300). Changes are audited.
+- Until it is first saved, the default wording in `PushPermissionPromptSetting` is served.
+
 ### Server setup
 
 - `SNS_ANDROID_PLATFORM_APPLICATION_ARN`: the SNS platform application for Firebase.

@@ -54,6 +54,26 @@ RSpec.describe 'Candidate notifications', type: :request do
       expect(response.parsed_body.dig('meta', 'enabled')).to be(true)
     end
 
+    it 'carries the wording and switch of the app’s “allow notifications” pop-up' do
+      get '/api/v1/candidate/notifications', headers: candidate_auth_headers(candidate)
+
+      prompt = response.parsed_body.dig('meta', 'push_prompt')
+      expect(prompt).to include('show' => true)
+      expect(prompt['title']).to include('en' => 'Get updates on your phone', 'ur' => 'اپنے فون پر اطلاع پائیں')
+      expect(prompt['body']['en']).to start_with('Allow notifications')
+      expect(prompt['body']['ur']).to be_present
+    end
+
+    it 'sends the pop-up as developers last saved it' do
+      PushPermissionPromptSetting.current.update!(show_prompt: false, title_en: 'Hear from us')
+
+      get '/api/v1/candidate/notifications', headers: candidate_auth_headers(candidate)
+
+      prompt = response.parsed_body.dig('meta', 'push_prompt')
+      expect(prompt).to include('show' => false)
+      expect(prompt.dig('title', 'en')).to eq('Hear from us')
+    end
+
     it 'pages the list' do
       3.times { |n| notify(assignment, "page-#{n}") }
 
