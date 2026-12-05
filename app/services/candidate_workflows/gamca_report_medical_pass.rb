@@ -8,6 +8,8 @@ module CandidateWorkflows
   # FeeStageOpener then opens the fee stage as for any fit candidate (the fee
   # SMS and call go out as usual). The medical moves are silent
   # (MedicalStageBypass): no appointment SMS or call for a medical never booked.
+  # The one thing said about it is the app notification `gamca_report_accepted`,
+  # when a developer has switched it on.
   #
   # Does nothing unless the candidate is at that point, in a process with those
   # stages, and their current report is approved. Returns true when it moved them.
@@ -29,10 +31,16 @@ module CandidateWorkflows
 
       MedicalStageBypass.call(candidate: @candidate, actor: recorder, outcome_code: 'fit', result_date:,
                               reason_code: REASON_CODE, request_id: @request_id)
+      notify_candidate
       true
     end
 
     private
+
+    def notify_candidate
+      CandidateNotifications::Record.call(assignment:, message_code: 'gamca_report_accepted',
+                                          dedupe_key: "gamca_report_accepted:#{assignment.id}")
+    end
 
     def assignment
       @assignment ||= @candidate.current_assignment

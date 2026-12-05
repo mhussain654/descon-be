@@ -3,7 +3,7 @@ ur:
   candidate_notification_settings:
     groups:
       documents: "دستاویزات اور پروفائل"
-      medical: "میڈیکل"
+      medical: "میڈیکل (سعودی عرب میں GAMCA / وافد)"
       fee: "فیس"
       qvc: "QVC"
       visa: "ای نمبر اور ویزا"
@@ -23,6 +23,7 @@ ur:
       medical_fit: "میڈیکل نتیجہ: فٹ"
       medical_unfit: "میڈیکل نتیجہ: ان فٹ"
       medical_not_required: "میڈیکل غیر ضروری قرار دے کر چھوڑ دیا جائے"
+      gamca_report_accepted: "سعودی عرب: اپ لوڈ کی گئی GAMCA / وافد رپورٹ منظور ہو، اس لیے میڈیکل بک نہ ہو"
       fee_pending: "فیس واجب الادا ہو"
       voucher_expired: "ادا نہ کیے گئے ادائیگی کوڈ کی میعاد ختم ہو"
       payment_failed: "کوئی ادائیگی ناکام ہو"

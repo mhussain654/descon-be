@@ -3,7 +3,7 @@ en:
   candidate_notification_settings:
     groups:
       documents: "Documents and profile"
-      medical: "Medical"
+      medical: "Medical (GAMCA / Wafid in Saudi Arabia)"
       fee: "Fee"
       qvc: "QVC"
       visa: "E-number and visa"
@@ -23,6 +23,7 @@ en:
       medical_fit: "Medical result: fit"
       medical_unfit: "Medical result: unfit"
       medical_not_required: "Medical is skipped as not required"
+      gamca_report_accepted: "Saudi Arabia: uploaded GAMCA / Wafid report is approved, so no medical is booked"
       fee_pending: "Fee becomes due"
       voucher_expired: "An unpaid payment code expires"
       payment_failed: "A payment fails"

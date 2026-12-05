@@ -72,6 +72,44 @@ RSpec.describe CandidateWorkflows::GamcaReportMedicalPass do
     expect(Payments::IssueFeeVoucherJob).to have_been_enqueued
   end
 
+  it 'tells the candidate their report was accepted, once that notification is switched on' do
+    candidate, assignment = nominated_candidate
+    add_report(assignment)
+    switch_on_notifications!('gamca_report_accepted', 'medical_appointment', 'medical_fit', 'medical_next')
+
+    run(candidate)
+
+    # The fee news as usual, and no news of a medical that was never booked.
+    expect(CandidateNotification.where(candidate_assignment: assignment).pluck(:message_code))
+      .to contain_exactly('gamca_report_accepted', 'fee_pending')
+  end
+
+  it 'says nothing about it while the notification is off, as it starts' do
+    candidate, assignment = nominated_candidate
+    add_report(assignment)
+
+    run(candidate)
+
+    expect(CandidateNotification.where(candidate_assignment: assignment, message_code: 'gamca_report_accepted'))
+      .to be_empty
+  end
+
+  it 'announces a Saudi medical that is booked at the GAMCA stages like any other country’s' do
+    candidate, = nominated_candidate
+    switch_on_notifications!('medical_appointment', 'medical_fit')
+    move = lambda do |code, evidence|
+      CandidateWorkflows::TransitionService.call(actor: reviewer, candidate: candidate.reload, to_stage_code: code,
+                                                 evidence:, request_id: "req-#{code}", validate_permissions: false)
+    end
+
+    move.call('gamca_medical_pending', { 'medical_appointment_date' => 3.days.from_now.to_date.iso8601 })
+    move.call('gamca_medical_completed',
+              { 'medical_outcome_code' => 'fit', 'medical_result_date' => Time.zone.today.iso8601 })
+
+    expect(CandidateNotification.where(candidate:).order(:id).pluck(:message_code))
+      .to eq(%w[medical_appointment medical_fit])
+  end
+
   it 'does nothing without an approved report' do
     candidate, assignment = nominated_candidate
     add_report(assignment, status_code: 'under_verification')

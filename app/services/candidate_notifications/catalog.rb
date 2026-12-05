@@ -9,7 +9,7 @@ module CandidateNotifications
       documents: %w[registered documents_submitted document_approved document_rejected verified
                     profile_photo_approved profile_photo_rejected campaign_nomination],
       medical: %w[medical_next medical_appointment medical_appointment_changed medical_fit medical_unfit
-                  medical_not_required],
+                  medical_not_required gamca_report_accepted],
       fee: %w[fee_pending voucher_expired payment_failed fee_paid],
       qvc: %w[documents_shared_with_qatar_bu qvc_appointment qvc_appointment_changed qvc_approved qvc_re_medical
               qvc_rejected qvc_missed],

@@ -25,6 +25,7 @@ class CandidateNotification < ApplicationRecord
     'medical_unfit' => 'status',
     'medical_fit' => 'status',
     'medical_not_required' => 'status',
+    'gamca_report_accepted' => 'status',
     'fee_pending' => 'payment',
     'voucher_expired' => 'payment',
     'payment_failed' => 'payment',

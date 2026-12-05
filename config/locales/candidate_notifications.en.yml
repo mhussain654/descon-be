@@ -106,6 +106,9 @@ en:
     medical_not_required:
       title: "Medical not required"
       body: "You do not need a medical. Check your status for the next step."
+    gamca_report_accepted:
+      title: "Medical report accepted"
+      body: "Your GAMCA / Wafid medical report was accepted. You do not need another medical."
     voucher_expired:
       title: "Payment code expired"
       body: "Your payment code has expired. Open Payment to get a new one."

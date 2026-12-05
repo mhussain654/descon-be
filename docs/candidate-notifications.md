@@ -52,7 +52,7 @@ off. Every one opens a screen when tapped, except the profile photo ones.
 | Group | On by default | Off by default |
 | --- | --- | --- |
 | Registration and documents | document or bank detail rejected; all documents verified | registered; documents received for review; a document or bank detail approved; profile photo approved; profile photo rejected; campaign nomination |
-| Medical | appointment booked; appointment changed | medical is next (no date yet); fit; unfit; not required |
+| Medical | appointment booked; appointment changed | medical is next (no date yet); fit; unfit; not required; GAMCA / Wafid report accepted (Saudi Arabia) |
 | Fee | fee due; fee received | payment voucher expired (fee still due); payment failed |
 | Qatar Visa Center | appointment booked; appointment changed | documents shared with the Qatar business unit; passed; re-medical needed; not approved; appointment missed |
 | Visa | visa issued; visa not approved | E-number processing, requested, received; biometrics done; stamping case prepared; visa processing; case sent for stamping |
@@ -66,9 +66,12 @@ medical skip and payment failures or expiry by their own services. All go throug
 (`CandidateNotifications::Catalog` lists the events and the defaults).
 
 Silent workflow moves, workflow corrections saved without telling the candidate,
-inactive candidates, manual SMS, bulk SMS and custom SMS create none. A candidate
-whose approved GAMCA/Wafid report moves them past the medical gets no medical
-notification; they hear about the fee.
+inactive candidates, manual SMS, bulk SMS and custom SMS create none.
+
+Saudi Arabia's GAMCA / Wafid medical uses the same medical events as other countries (appointment,
+fit, unfit and so on). It has one of its own: a candidate whose uploaded GAMCA / Wafid report is
+approved passes the medical without one being booked, which only **GAMCA / Wafid report
+accepted** announces. They then hear about the fee.
 
 Earlier events are not back-filled, including after an event is switched on.
 
