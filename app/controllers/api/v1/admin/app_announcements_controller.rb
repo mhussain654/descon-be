@@ -4,7 +4,8 @@ module Api
   module V1
     module Admin
       # Messages staff send to candidates' in-app notification lists: the ones
-      # already sent (`index`, newest first) and sending a new one (`create`).
+      # already sent (`index`, newest first), one message's detail (`show`),
+      # and sending a new one (`create`).
       class AppAnnouncementsController < ProtectedStaffController
         include IdempotentRequestHandling
         include AppAnnouncementAudience
@@ -21,6 +22,13 @@ module Api
           raise InvalidQueryParameterError.new(field: 'page.size') if size > MAX_PAGE_SIZE
 
           render_announcements(page, size)
+        end
+
+        def show
+          authorize_announcements
+
+          announcement = announcement_scope.includes(:created_by, :candidate).find_by!(public_id: params.expect(:id))
+          render_success(data: serialized(announcement))
         end
 
         def create
@@ -53,7 +61,7 @@ module Api
         end
 
         def render_announcements(page, size)
-          sent = policy_scope(::AppAnnouncement, policy_scope_class: ::Admin::AppAnnouncementPolicy::Scope)
+          sent = announcement_scope
           records = sent.includes(:created_by, :candidate).order(created_at: :desc, id: :desc)
           total = sent.count
 
@@ -61,6 +69,10 @@ module Api
             data: records.offset((page - 1) * size).limit(size).map { |record| serialized(record) },
             pagination: { page:, per_page: size, total_count: total, total_pages: (total.to_f / size).ceil }
           )
+        end
+
+        def announcement_scope
+          policy_scope(::AppAnnouncement, policy_scope_class: ::Admin::AppAnnouncementPolicy::Scope)
         end
 
         def page_param(name)

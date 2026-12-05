@@ -9,6 +9,9 @@ class AppAnnouncement < ApplicationRecord
 
   belongs_to :created_by, class_name: 'User'
   belongs_to :candidate, optional: true
+  belongs_to :campaign, optional: true
+  # Each recipient's copy; the announcement stays even if one is removed.
+  has_many :candidate_notifications, dependent: :restrict_with_exception
 
   before_validation :assign_public_id, on: :create
   normalizes :title_en, :title_ur, :body_en, :body_ur, with: ->(value) { value.strip.presence }

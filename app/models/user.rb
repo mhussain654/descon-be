@@ -24,6 +24,8 @@ class User < ApplicationRecord
   # The staff member's working campaign; nil means all campaigns (see Admin::CampaignSelection).
   belongs_to :selected_campaign, class_name: 'Campaign', optional: true
 
+  has_one_attached :profile_photo
+
   has_many :sessions, dependent: :destroy
   has_many :created_candidates, class_name: 'Candidate', foreign_key: :created_by_id, inverse_of: :created_by,
                                 dependent: :restrict_with_exception

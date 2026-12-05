@@ -44,7 +44,8 @@ class Permission < ApplicationRecord
     { code: 'edit_candidate_cnic' },
     { code: 'send_bulk_sms' },
     { code: 'send_contact_sms' },
-    { code: 'manage_app_notifications' }
+    { code: 'manage_app_notifications' },
+    { code: 'manage_app_notification_settings' }
   ].freeze
 
   # The developer role's by default (seeds and migrations grant them to it
@@ -71,7 +72,7 @@ class Permission < ApplicationRecord
     manage_app_settings access_communications_menu manage_ai_call_settings correct_workflow_details
     view_job_logs record_manual_payment view_uploaded_documents manage_reference_data
     view_authentication_logs send_candidate_otp edit_candidate_cnic send_bulk_sms view_audit_events
-    send_contact_sms manage_app_notifications
+    send_contact_sms manage_app_notifications manage_app_notification_settings
   ].freeze
 
   has_many :role_permissions, dependent: :destroy

@@ -25,8 +25,10 @@ whenever notifications are on.
 
 ## Who can use the admin page
 
-The `manage_app_notifications` permission: developers only by default. A
-developer can grant it to another role on the Roles screen.
+`manage_app_notifications` controls sending messages, message history and candidate
+notification history. `manage_app_notification_settings` separately controls the
+Settings tab and changing the app notification switches. Both are developer-only by
+default; a developer can grant either permission to another role later.
 
 ## Messages written by staff
 
@@ -45,6 +47,17 @@ messages and only one title, that title is shown with both. The message appears 
 the app's list and as a push; tapping it marks it read. Sent messages cannot be
 edited or recalled, and are kept in `app_announcements` with the sender and
 audience.
+
+The admin page has **Send message** and **Message history** for staff with the message
+permission, plus **Settings** only for staff with the separate settings permission.
+The Send message tab also shows
+the latest sent message. History is limited to the staff member's selected campaign;
+each complete row and its Details action open a dedicated message page
+(`GET /api/v1/admin/app_announcements/{id}`). That page lists who received it:
+candidate name (linking to their page), mobile number, CNIC, sent time and sender. The message
+wording and recipient count are shown once above the recipient table
+(`GET /api/v1/admin/app_announcements/{id}/recipients`). Each recipient's notification
+carries `app_announcement_id`.
 
 ## Candidate page
 

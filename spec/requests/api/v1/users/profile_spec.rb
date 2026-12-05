@@ -193,4 +193,55 @@ RSpec.describe 'API V1 User Profile', type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
   end
+
+  describe 'staff profile photo' do
+    let(:user) { create(:user, role: 'hr') }
+    let(:headers) { { 'Authorization' => "Bearer #{login_as(user).fetch('access_token')}" } }
+
+    it 'adds, exposes, replaces, and removes only the signed-in user photo' do
+      other = create(:user, role: 'hr')
+
+      put '/api/v1/users/profile/photo',
+          params: { profile_photo: { photo: fixture_upload('test.jpg', 'image/jpeg') } }, headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['Cache-Control']).to eq('private, no-store')
+      expect(response.parsed_body.dig('data', 'photo_url')).to start_with('/rails/active_storage/blobs/proxy/')
+      expect(user.reload.profile_photo).to be_attached
+      expect(other.profile_photo).not_to be_attached
+      first_blob_id = user.profile_photo.blob_id
+
+      put '/api/v1/users/profile/photo',
+          params: { profile_photo: { photo: fixture_upload('test.png', 'image/png') } }, headers: headers
+      expect(user.reload.profile_photo.blob_id).not_to eq(first_blob_id)
+
+      get '/api/v1/users/profile', headers: headers
+      expect(response.parsed_body.dig('data', 'photo_url')).to be_present
+
+      delete '/api/v1/users/profile/photo', headers: headers
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig('data', 'photo_url')).to be_nil
+      expect(user.reload.profile_photo).not_to be_attached
+      expect(AuditEvent.where(actor: user).pluck(:action_code)).to include(
+        'staff_profile_photo_updated', 'staff_profile_photo_removed'
+      )
+    end
+
+    it 'rejects missing, non-image, oversized, and unauthenticated uploads' do
+      put '/api/v1/users/profile/photo', params: { profile_photo: { photo: '' } }, headers: headers
+      expect(response.parsed_body.dig('errors', 0, 'code')).to eq('missing_file')
+
+      put '/api/v1/users/profile/photo',
+          params: { profile_photo: { photo: fixture_upload('test.pdf', 'image/jpeg') } }, headers: headers
+      expect(response.parsed_body.dig('errors', 0, 'code')).to eq('unsupported_file_type')
+
+      stub_const('Users::ProfilePhotos::UpdateService::MAX_FILE_BYTES', 10)
+      put '/api/v1/users/profile/photo',
+          params: { profile_photo: { photo: fixture_upload('test.jpg', 'image/jpeg') } }, headers: headers
+      expect(response.parsed_body.dig('errors', 0, 'code')).to eq('file_too_large')
+
+      put '/api/v1/users/profile/photo', params: { profile_photo: { photo: fixture_upload('test.jpg', 'image/jpeg') } }
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
 end

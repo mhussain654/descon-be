@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -77,6 +77,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.integer "recipient_count", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "campaign_id"
+    t.index ["campaign_id"], name: "index_app_announcements_on_campaign_id"
     t.index ["candidate_id"], name: "index_app_announcements_on_candidate_id"
     t.index ["created_at"], name: "index_app_announcements_on_created_at"
     t.index ["created_by_id"], name: "index_app_announcements_on_created_by_id"
@@ -167,7 +169,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.index ["candidate_assignment_id", "status"], name: "index_bulk_call_items_on_assignment_and_status"
     t.index ["candidate_assignment_id"], name: "index_bulk_call_batch_items_on_candidate_assignment_id"
     t.index ["candidate_id"], name: "index_bulk_call_batch_items_on_candidate_id"
-    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying::text, 'placed'::character varying::text, 'skipped'::character varying::text, 'failed'::character varying::text])", name: "bulk_call_batch_items_status"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'placed'::character varying, 'skipped'::character varying, 'failed'::character varying]::text[])", name: "bulk_call_batch_items_status"
   end
 
   create_table "bulk_call_batches", force: :cascade do |t|
@@ -226,7 +228,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.index ["kind"], name: "index_campaigns_one_test_campaign", unique: true, where: "((kind)::text = 'test'::text)"
     t.index ["public_id"], name: "index_campaigns_on_public_id", unique: true
     t.check_constraint "kind::text = 'test'::text OR country_id IS NOT NULL", name: "campaigns_regular_has_country"
-    t.check_constraint "kind::text = ANY (ARRAY['regular'::character varying::text, 'test'::character varying::text])", name: "campaigns_kind"
+    t.check_constraint "kind::text = ANY (ARRAY['regular'::character varying, 'test'::character varying]::text[])", name: "campaigns_kind"
   end
 
   create_table "candidate_ai_call_events", force: :cascade do |t|
@@ -394,7 +396,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.index ["public_id"], name: "index_candidate_bank_details_on_public_id", unique: true
     t.index ["reviewed_by_id"], name: "index_candidate_bank_details_on_reviewed_by_id"
     t.check_constraint "proof_byte_size > 0", name: "candidate_bank_details_proof_byte_size_positive"
-    t.check_constraint "status_code::text = ANY (ARRAY['submitted'::character varying::text, 'verified'::character varying::text, 'rejected'::character varying::text])", name: "candidate_bank_details_status_code"
+    t.check_constraint "status_code::text = ANY (ARRAY['submitted'::character varying, 'verified'::character varying, 'rejected'::character varying]::text[])", name: "candidate_bank_details_status_code"
   end
 
   create_table "candidate_consents", force: :cascade do |t|
@@ -484,8 +486,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.index ["public_id"], name: "index_candidate_documents_on_public_id", unique: true
     t.index ["uploaded_by_id"], name: "index_candidate_documents_on_uploaded_by_id"
     t.index ["verified_by_id"], name: "index_candidate_documents_on_verified_by_id"
-    t.check_constraint "(status_code::text = ANY (ARRAY['uploaded'::character varying::text, 'under_verification'::character varying::text])) AND verified_by_id IS NULL AND verified_at IS NULL AND rejection_reason IS NULL AND NOT rejected_automatically OR status_code::text = 'verified'::text AND verified_by_id IS NOT NULL AND verified_at IS NOT NULL AND rejection_reason IS NULL AND NOT rejected_automatically OR status_code::text = 'rejected'::text AND verified_at IS NOT NULL AND rejection_reason IS NOT NULL AND (verified_by_id IS NOT NULL OR rejected_automatically)", name: "candidate_documents_status_consistency"
-    t.check_constraint "next_of_kin_relation IS NULL OR (next_of_kin_relation::text = ANY (ARRAY['father'::character varying::text, 'mother'::character varying::text, 'brother'::character varying::text, 'wife'::character varying::text, 'son'::character varying::text, 'unmarried_sister'::character varying::text, 'unmarried_daughter'::character varying::text]))", name: "candidate_documents_next_of_kin_relation_known"
+    t.check_constraint "(status_code::text = ANY (ARRAY['uploaded'::character varying, 'under_verification'::character varying]::text[])) AND verified_by_id IS NULL AND verified_at IS NULL AND rejection_reason IS NULL AND NOT rejected_automatically OR status_code::text = 'verified'::text AND verified_by_id IS NOT NULL AND verified_at IS NOT NULL AND rejection_reason IS NULL AND NOT rejected_automatically OR status_code::text = 'rejected'::text AND verified_at IS NOT NULL AND rejection_reason IS NOT NULL AND (verified_by_id IS NOT NULL OR rejected_automatically)", name: "candidate_documents_status_consistency"
+    t.check_constraint "next_of_kin_relation IS NULL OR (next_of_kin_relation::text = ANY (ARRAY['father'::character varying, 'mother'::character varying, 'brother'::character varying, 'wife'::character varying, 'son'::character varying, 'unmarried_sister'::character varying, 'unmarried_daughter'::character varying]::text[]))", name: "candidate_documents_next_of_kin_relation_known"
     t.check_constraint "status_code::text = ANY (ARRAY['uploaded'::character varying::text, 'under_verification'::character varying::text, 'verified'::character varying::text, 'rejected'::character varying::text])", name: "candidate_documents_status_code"
   end
 
@@ -521,7 +523,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.index ["mobilized_stage_history_id"], name: "index_candidate_flight_details_on_mobilized_stage_history_id", unique: true
     t.index ["public_id"], name: "index_candidate_flight_details_on_public_id", unique: true
     t.index ["recorded_by_id"], name: "index_candidate_flight_details_on_recorded_by_id"
-    t.check_constraint "boarding_pass_check IS NULL OR (boarding_pass_check::text = ANY (ARRAY['pending'::character varying::text, 'matched'::character varying::text, 'needs_review'::character varying::text, 'not_boarding_pass'::character varying::text, 'unavailable'::character varying::text]))", name: "candidate_flight_details_boarding_pass_check_values"
+    t.check_constraint "boarding_pass_check IS NULL OR (boarding_pass_check::text = ANY (ARRAY['pending'::character varying, 'matched'::character varying, 'needs_review'::character varying, 'not_boarding_pass'::character varying, 'unavailable'::character varying]::text[]))", name: "candidate_flight_details_boarding_pass_check_values"
     t.check_constraint "boarding_pass_rejected_at IS NULL AND boarding_pass_rejected_by_id IS NULL AND boarding_pass_rejection_reason IS NULL OR boarding_pass_rejected_at IS NOT NULL AND boarding_pass_rejected_by_id IS NOT NULL AND boarding_pass_rejection_reason IS NOT NULL", name: "candidate_flight_details_boarding_pass_rejection_consistent"
     t.check_constraint "mobilized_on IS NULL AND mobilized_stage_history_id IS NULL AND mobilized_recorded_by_id IS NULL OR mobilized_on IS NOT NULL AND mobilized_stage_history_id IS NOT NULL AND mobilized_recorded_by_id IS NOT NULL", name: "candidate_flight_details_mobilization_fields_consistent"
     t.check_constraint "mobilized_on IS NULL OR mobilized_on >= flight_departure_at::date", name: "candidate_flight_details_mobilized_on_sequence"
@@ -563,7 +565,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.index ["status", "created_at"], name: "index_candidate_import_batches_on_status_and_created_at"
     t.index ["template_version", "created_at"], name: "idx_on_template_version_created_at_2c61e1bc9f"
     t.index ["token_digest"], name: "index_candidate_import_batches_on_token_digest", unique: true
-    t.check_constraint "status::text = ANY (ARRAY['awaiting_confirmation'::character varying::text, 'queued'::character varying::text, 'processing'::character varying::text, 'completed'::character varying::text, 'partial'::character varying::text, 'failed'::character varying::text, 'invalidated'::character varying::text])", name: "candidate_import_batches_status"
+    t.check_constraint "status::text = ANY (ARRAY['awaiting_confirmation'::character varying, 'queued'::character varying, 'processing'::character varying, 'completed'::character varying, 'partial'::character varying, 'failed'::character varying, 'invalidated'::character varying]::text[])", name: "candidate_import_batches_status"
   end
 
   create_table "candidate_import_row_results", force: :cascade do |t|
@@ -627,6 +629,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.datetime "updated_at", null: false
     t.datetime "pushed_at"
     t.boolean "listed", default: true, null: false
+    t.bigint "app_announcement_id"
+    t.index ["app_announcement_id"], name: "index_candidate_notifications_on_app_announcement_id", where: "(app_announcement_id IS NOT NULL)"
     t.index ["candidate_assignment_id"], name: "index_candidate_notifications_on_candidate_assignment_id"
     t.index ["candidate_id", "created_at"], name: "index_candidate_notifications_on_candidate_id_and_created_at"
     t.index ["candidate_id"], name: "index_candidate_notifications_unread", where: "(read_at IS NULL)"
@@ -773,8 +777,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.index ["public_id"], name: "index_candidate_sms_deliveries_on_public_id", unique: true
     t.index ["sent_by_id"], name: "index_candidate_sms_deliveries_on_sent_by_id"
     t.index ["status"], name: "index_candidate_sms_deliveries_on_status"
-    t.check_constraint "locale::text = ANY (ARRAY['en'::character varying::text, 'ur'::character varying::text])", name: "candidate_sms_deliveries_locale_values"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'sent'::character varying::text, 'failed'::character varying::text, 'skipped'::character varying::text])", name: "candidate_sms_deliveries_status_values"
+    t.check_constraint "locale::text = ANY (ARRAY['en'::character varying, 'ur'::character varying]::text[])", name: "candidate_sms_deliveries_locale_values"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'sent'::character varying, 'failed'::character varying, 'skipped'::character varying]::text[])", name: "candidate_sms_deliveries_status_values"
   end
 
   create_table "candidate_stage_histories", force: :cascade do |t|
@@ -898,7 +902,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.check_constraint "mobile_number::text ~ '^\\+?\\d{10,15}$'::text", name: "candidates_mobile_number_format"
     t.check_constraint "next_of_kin_mobile_number IS NULL OR next_of_kin_mobile_number::text ~ '^\\+?\\d{10,15}$'::text", name: "candidates_next_of_kin_mobile_number_format"
     t.check_constraint "preferred_locale::text = ANY (ARRAY['en'::character varying::text, 'ur'::character varying::text])", name: "candidates_preferred_locale"
-    t.check_constraint "profile_photo_status IS NULL OR (profile_photo_status::text = ANY (ARRAY['pending'::character varying::text, 'approved'::character varying::text, 'rejected'::character varying::text]))", name: "candidates_profile_photo_status"
+    t.check_constraint "profile_photo_status IS NULL OR (profile_photo_status::text = ANY (ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying]::text[]))", name: "candidates_profile_photo_status"
     t.check_constraint "sms_sender::text = ANY (ARRAY['masking'::character varying, 'short_code'::character varying]::text[])", name: "candidates_sms_sender_check"
     t.check_constraint "source_code::text = ANY (ARRAY['admin_ui'::character varying::text, 'csv_import'::character varying::text])", name: "candidates_source_code"
     t.check_constraint "status_code::text ~ '^[a-z0-9_]+$'::text", name: "candidates_status_code_format"
@@ -975,7 +979,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.string "identity_check"
     t.index ["candidate_document_id"], name: "index_document_extractions_on_active_attempt", unique: true, where: "((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('succeeded'::character varying)::text]))"
     t.index ["candidate_document_id"], name: "index_document_extractions_on_candidate_document_id"
-    t.check_constraint "identity_check IS NULL OR (identity_check::text = ANY (ARRAY['identity_document'::character varying::text, 'other_text'::character varying::text, 'no_text'::character varying::text]))", name: "document_extractions_identity_check"
+    t.check_constraint "identity_check IS NULL OR (identity_check::text = ANY (ARRAY['identity_document'::character varying, 'other_text'::character varying, 'no_text'::character varying]::text[]))", name: "document_extractions_identity_check"
     t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'succeeded'::character varying::text, 'failed'::character varying::text])", name: "document_extractions_status"
   end
 
@@ -1520,7 +1524,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.string "invitation_token_digest"
     t.bigint "invited_by_id"
     t.datetime "locked_at"
-    t.string "name", limit: 100
     t.string "public_id", null: false
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
@@ -1530,6 +1533,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
     t.string "unlock_token"
     t.datetime "updated_at", null: false
     t.bigint "selected_campaign_id"
+    t.string "name", limit: 100
     t.index "lower((email)::text)", name: "index_users_on_lower_email", unique: true
     t.index ["invitation_token_digest"], name: "index_users_on_invitation_token_digest", unique: true
     t.index ["invited_by_id"], name: "index_users_on_invited_by_id"
@@ -1576,6 +1580,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "ai_call_operational_settings", "users", column: "updated_by_id"
+  add_foreign_key "app_announcements", "campaigns", on_delete: :nullify
   add_foreign_key "app_announcements", "candidates"
   add_foreign_key "app_announcements", "users", column: "created_by_id"
   add_foreign_key "app_feature_settings", "users", column: "updated_by_id"
@@ -1634,6 +1639,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
   add_foreign_key "candidate_medical_results", "candidate_stage_histories"
   add_foreign_key "candidate_medical_results", "users", column: "recorded_by_id"
   add_foreign_key "candidate_notification_settings", "users", column: "updated_by_id"
+  add_foreign_key "candidate_notifications", "app_announcements", on_delete: :nullify
   add_foreign_key "candidate_notifications", "candidate_assignments"
   add_foreign_key "candidate_notifications", "candidates"
   add_foreign_key "candidate_otp_challenges", "candidates"

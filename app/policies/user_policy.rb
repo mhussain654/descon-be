@@ -19,6 +19,8 @@ class UserPolicy < ApplicationPolicy
 
   # A staff member's own profile settings (the working campaign).
   def update_profile? = show?
+  def update_photo? = show?
+  def destroy_photo? = show?
 
   class Scope < ApplicationPolicy::Scope
     def resolve

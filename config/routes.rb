@@ -171,7 +171,9 @@ Rails.application.routes.draw do
         resource :app_notification_setting, only: %i[show update]
         resource :push_permission_prompt, only: %i[show update]
         resources :candidate_notification_settings, only: %i[index update], param: :message_code
-        resources :app_announcements, only: %i[index create]
+        resources :app_announcements, only: %i[index show create] do
+          resources :recipients, only: :index, controller: :app_announcement_recipients
+        end
         resources :app_announcement_audiences, only: :create
         resources :sms_contact_groups, only: %i[index create update destroy] do
           resources :members, only: :destroy, controller: :sms_contact_group_members
@@ -206,7 +208,9 @@ Rails.application.routes.draw do
 
       # Before `resources :users`, so PATCH /users/profile isn't read as /users/:id.
       namespace :users do
-        resource :profile, only: %i[show update]
+        resource :profile, only: %i[show update] do
+          resource :photo, only: %i[update destroy], controller: :profile_photos
+        end
       end
 
       resources :users, only: %i[index create update]

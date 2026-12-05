@@ -58,6 +58,8 @@ class CandidateNotification < ApplicationRecord
 
   belongs_to :candidate
   belongs_to :candidate_assignment
+  # Only on a staff message.
+  belongs_to :app_announcement, optional: true
 
   before_validation :assign_public_id, on: :create
 

@@ -77,6 +77,99 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
       expect(response).to have_http_status(:forbidden)
       expect(AppFeatureSetting.current.in_app_notifications_enabled).to be(false)
     end
+
+    it 'separates reading for message composition from changing notification settings' do
+      admin.staff_role.permissions << Permission.find_by!(code: 'manage_app_notifications')
+
+      get '/api/v1/admin/app_notification_setting', headers: headers(admin)
+      expect(response).to have_http_status(:ok)
+
+      switch(true, admin)
+      expect(response).to have_http_status(:forbidden)
+
+      admin.staff_role.permissions << Permission.find_by!(code: 'manage_app_notification_settings')
+      switch(true, admin)
+      expect(response).to have_http_status(:ok)
+      expect(AppFeatureSetting.current.in_app_notifications_enabled).to be(true)
+    end
+  end
+
+  describe 'who received a message' do
+    before { switch_on! }
+
+    def recipients(announcement_id, user = developer, query = '')
+      get "/api/v1/admin/app_announcements/#{announcement_id}/recipients#{query}", headers: headers(user)
+    end
+
+    def sent_to_two
+      candidate.update!(full_name: 'Zahid Ali')
+      create(:candidate_assignment, candidate: create(:candidate, full_name: 'Ahmed Khan'))
+      send_message(developer, { title_en: 'Office closed', body_en: 'Closed Friday', body_ur: 'جمعہ کو بند' })
+      data['id']
+    end
+
+    it 'lists each candidate by name with their number, the message and when', :aggregate_failures do
+      id = sent_to_two
+
+      recipients(id)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['Cache-Control']).to eq('private, no-store')
+      expect(data.map { |row| row.dig('candidate', 'full_name') }).to eq(['Ahmed Khan', 'Zahid Ali'])
+      expect(data.last).to include(
+        'candidate' => { 'id' => candidate.public_id, 'full_name' => 'Zahid Ali',
+                         'mobile_number' => candidate.mobile_number, 'cnic' => candidate.cnic },
+        'title' => { 'en' => 'Office closed', 'ur' => 'Office closed' },
+        'body' => { 'en' => 'Closed Friday', 'ur' => 'جمعہ کو بند' },
+        'sent_at' => CandidateNotification.first.created_at.utc.iso8601
+      )
+    end
+
+    it 'lists only that message’s candidates, a page at a time', :aggregate_failures do
+      id = sent_to_two
+      send_message(developer, content.merge(candidate_ids: [candidate.public_id]))
+
+      recipients(id, developer, '?page[number]=2&page[size]=1')
+
+      expect(data.map { |row| row.dig('candidate', 'full_name') }).to eq(['Zahid Ali'])
+      expect(response.parsed_body.dig('meta', 'pagination'))
+        .to include('page' => 2, 'total_count' => 2, 'total_pages' => 2)
+    end
+
+    it 'refuses a page that is too large', :aggregate_failures do
+      id = sent_to_two
+
+      recipients(id, developer, '?page[size]=51')
+      expect(response).to have_http_status(:bad_request)
+      recipients(id, developer, '?page[number]=0')
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it 'knows no other message' do
+      recipients(SecureRandom.uuid)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'is refused to other staff, admin included' do
+      recipients(sent_to_two, admin)
+
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it 'does not expose another campaign message or its recipients' do
+      campaign = create(:campaign, country: assignment.country)
+      other_campaign = create(:campaign, country: assignment.country)
+      assignment.update!(campaign:)
+      developer.update!(selected_campaign: campaign)
+      send_message
+      announcement_id = data['id']
+
+      developer.update!(selected_campaign: other_campaign)
+      recipients(announcement_id)
+
+      expect(response).to have_http_status(:not_found)
+    end
   end
 
   describe 'sending a message' do
@@ -118,6 +211,19 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
 
       expect(CandidateNotification.pluck(:candidate_id)).to contain_exactly(candidate.id, other.candidate_id)
       expect(data['audience']).to include('candidate' => nil, 'chosen_candidates' => true)
+    end
+
+    it 'does not allow a hand-picked candidate to cross the selected campaign' do
+      campaign = create(:campaign, country: assignment.country)
+      other_campaign = create(:campaign, country: assignment.country)
+      assignment.update!(campaign:)
+      outside = create(:candidate_assignment, country: assignment.country, campaign: other_campaign)
+      developer.update!(selected_campaign: campaign)
+
+      send_message(developer, content.merge(candidate_ids: [outside.candidate.public_id]))
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(CandidateNotification.count).to eq(0)
     end
 
     it 'treats an empty choice as nobody, never as everyone' do
@@ -306,6 +412,33 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
       expect(data.first['created_by']).to be_present
     end
 
+    it 'lists only messages sent in the selected campaign' do
+      switch_on!
+      first_campaign = create(:campaign, country: assignment.country)
+      second_campaign = create(:campaign, country: assignment.country)
+      assignment.update!(campaign: first_campaign)
+      second_assignment = create(:candidate_assignment, country: assignment.country, campaign: second_campaign)
+
+      developer.update!(selected_campaign: first_campaign)
+      send_message(developer, content.merge(title_en: 'First campaign'))
+      first_announcement = AppAnnouncement.order(:id).last
+
+      developer.update!(selected_campaign: second_campaign)
+      send_message(developer, content.merge(title_en: 'Second campaign'))
+      list
+
+      expect(data.pluck('title_en')).to eq(['Second campaign'])
+      expect(AppAnnouncement.order(:id).last.campaign).to eq(second_campaign)
+
+      developer.update!(selected_campaign: first_campaign)
+      list
+
+      expect(data.pluck('title_en')).to eq(['First campaign'])
+      expect(first_announcement.campaign).to eq(first_campaign)
+      expect(CandidateNotification.pluck(:candidate_id))
+        .to contain_exactly(candidate.id, second_assignment.candidate_id)
+    end
+
     it 'refuses an invalid page' do
       %w[0 abc 51].each do |size|
         list({ page: { size: } })
@@ -318,6 +451,29 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
       list({}, admin)
 
       expect(response).to have_http_status(:forbidden)
+    end
+  end
+
+  describe 'GET /api/v1/admin/app_announcements/:id' do
+    before do
+      switch_on!
+      send_message
+    end
+
+    it 'returns one selected-campaign message for the detail page' do
+      get "/api/v1/admin/app_announcements/#{data['id']}", headers: headers(developer)
+
+      expect(response).to have_http_status(:ok)
+      expect(data).to include('title_en' => 'Office closed', 'recipient_count' => 1)
+    end
+
+    it 'does not expose a message outside the selected campaign' do
+      message_id = data['id']
+      developer.update!(selected_campaign: create(:campaign, country: assignment.country))
+
+      get "/api/v1/admin/app_announcements/#{message_id}", headers: headers(developer)
+
+      expect(response).to have_http_status(:not_found)
     end
   end
 

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# Reads who an app message is for, the same way for the count and the send. A
-# group is limited to the staff member's selected campaign; candidates picked by
-# hand are not (a message can be sent from a candidate's own page).
+# Reads who an app message is for, the same way for the count and the send.
+# Every audience is limited to the staff member's selected campaign so a chosen
+# candidate cannot cross the campaign boundary.
 module AppAnnouncementAudience
   extend ActiveSupport::Concern
 
@@ -15,7 +15,7 @@ module AppAnnouncementAudience
     chosen = values.to_h.symbolize_keys.slice(*AUDIENCE_KEYS)
     ensure_not_too_many!(chosen[:candidate_ids])
     scope = policy_scope(::Candidate, policy_scope_class: ::Admin::CandidatePolicy::Scope)
-    scope = campaign_selection.apply(scope) if chosen[:candidate_ids].nil?
+    scope = campaign_selection.apply(scope)
 
     ::Admin::AppAnnouncements::AudienceQuery.new(scope:, **chosen)
   end

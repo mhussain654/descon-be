@@ -413,6 +413,9 @@ components:
           type: array
           items:
             type: string
+        photo_url:
+          type: [string, 'null']
+          description: Short-lived private proxy path for the staff member's profile photo.
         selected_campaign:
           nullable: true
           description: >-
@@ -422,7 +425,7 @@ components:
             follow it.
           allOf:
             - $ref: '#/components/schemas/Campaign'
-      required: [id, name, email, role, permissions]
+      required: [id, name, email, role, permissions, photo_url]
     Campaign:
       type: object
       description: >-
@@ -14816,8 +14819,9 @@ paths:
       summary: The candidate app's notification switches
       description: >-
         `in_app_enabled`: notifications are on at all. `bell_enabled` and `tab_enabled`: whether the
-        app shows the bell in its page headers and a tab in the bottom bar while they are on. Requires the
-        developer-only `manage_app_notifications`.
+        app shows the bell in its page headers and a tab in the bottom bar while they are on. Reading is
+        available with `manage_app_notifications` (for the compose screen) or
+        `manage_app_notification_settings`. Only developers receive the settings permission by default.
       security:
         - bearerAuth: []
       parameters:
@@ -14839,7 +14843,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+          description: Authenticated staff user lacks both app-notification permissions, or is inactive
     patch:
       summary: Switch notifications, the bell or the tab on or off
       description: >-
@@ -14847,7 +14851,7 @@ paths:
         app and refuses new messages; progress notifications are still recorded and appear when it
         is switched on. `bell_enabled` (default true) and `tab_enabled` (default false) choose where
         the app shows them and are independent; the app picks them up with its next notification
-        list. Audited. Requires `manage_app_notifications`.
+        list. Audited. Requires `manage_app_notification_settings`, granted only to developers by default.
       security:
         - bearerAuth: []
       parameters:
@@ -14884,7 +14888,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_app_notification_settings, or is inactive
         '422':
           description: A switch is not true or false
         '400':
@@ -15052,7 +15056,10 @@ paths:
   /api/v1/admin/app_announcements:
     get:
       summary: Messages sent to the app, newest first
-      description: Requires the developer-only `manage_app_notifications`.
+      description: >-
+        Requires the developer-only `manage_app_notifications`. Returns only
+        messages sent in the staff member's selected campaign. With All campaigns
+        selected, returns regular cross-campaign history and excludes Test campaign history.
       security:
         - bearerAuth: []
       parameters:
@@ -15088,8 +15095,8 @@ paths:
     post:
       summary: Send a message to the app's notification lists
       description: >-
-        Adds the message to the in-app list of every active candidate the audience matches (a group
-        is limited to the staff member's selected campaign; hand-picked candidates are not). Write the
+        Adds the message to the in-app list of every active candidate the audience matches. Every
+        audience, including hand-picked candidates, is limited to the staff member's selected campaign. Write the
         message in English, Urdu or both (`body_en`, `body_ur`: at least one). Written in one language,
         every recipient gets it whatever language their app is in; written in both, each gets their own.
         Titles are optional, and a title needs the message in the same language; with both messages and
@@ -15145,10 +15152,92 @@ paths:
           description: The Idempotency-Key was used for a different request
         '422':
           description: Missing or too long wording, nobody matches, more than 100 candidates chosen, or notifications are switched off
+  /api/v1/admin/app_announcements/{id}:
+    get:
+      summary: One sent app message
+      description: >-
+        Returns one message from the staff member's selected-campaign history for the dedicated
+        message-detail page. Requires `manage_app_notifications`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: Sent message details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: { id: 0b8f7a2c-1f2d-4c57-9a43-5f0c1d3a7e21, title_en: Office closed, title_ur: null, body_en: Our office is closed on Friday., body_ur: null, audience: { country_code: null, workflow_stage_code: null, candidate: null, chosen_candidates: false }, recipient_count: 120, created_by: { id: 2c9a1e4b-7d35-4a8e-b1f6-93c5d0a2e774, name: Developer }, created_at: '2026-12-03T09:00:00Z' }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+        '404':
+          description: No such message in the selected campaign
+  /api/v1/admin/app_announcements/{app_announcement_id}/recipients:
+    get:
+      summary: Candidates one sent message reached, by name
+      description: >-
+        Each candidate with their mobile number and CNIC, the wording saved for them in both
+        languages and when it was sent. The announcement and recipient assignments must belong
+        to the staff member's selected campaign. Requires `manage_app_notifications`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: app_announcement_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: page[number]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page[size]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The requested page of recipients, with meta.pagination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: [{ id: 5e0b2c94-8a1f-4d36-b7c2-1f9a4e6d8b03, candidate: { id: 7a3d9f10-2b6c-4e58-9d14-c8f0a5b2e761, full_name: Ahmed Khan, mobile_number: '+923001234567', cnic: 35202-1234567-1 }, title: { en: Office closed, ur: Office closed }, body: { en: Our office is closed on Friday., ur: Our office is closed on Friday. }, sent_at: '2026-12-03T09:00:00Z' }]
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Invalid page number or size
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+        '404':
+          description: No such message
   /api/v1/admin/app_announcement_audiences:
     post:
       summary: Count who a message would reach
-      description: Sends nothing. An empty `audience` object means everyone. Requires `manage_app_notifications`.
+      description: >-
+        Sends nothing. An empty `audience` object means everyone in the selected
+        campaign. Hand-picked candidates are also restricted to that campaign.
+        Requires `manage_app_notifications`.
       security:
         - bearerAuth: []
       parameters:
@@ -17082,6 +17171,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/users/profile/photo:
+    put:
+      summary: Add or replace the authenticated staff member's profile photo
+      description: Accepts JPEG, PNG, or WebP up to the configured size and returns a short-lived private photo path.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [profile_photo]
+              properties:
+                profile_photo:
+                  type: object
+                  required: [photo]
+                  properties:
+                    photo:
+                      type: string
+                      format: binary
+      responses:
+        '200':
+          description: Photo added or replaced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Inactive account
+        '422':
+          description: Missing, empty, oversized, or unsupported photo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      summary: Remove the authenticated staff member's profile photo
+      description: Idempotently removes only the signed-in staff member's own photo.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: Photo removed; `photo_url` is null
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Inactive account
   /api/v1/users:
     get:
       summary: List staff users

@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 module Admin
-  # The admin Notifications page: the app's notification switch and the messages
-  # staff send to the app -- all the developer-only `manage_app_notifications`
-  # permission, since one click reaches every candidate.
+  # Staff-written app messages. The switches have a separate settings policy so
+  # message access can be granted without allowing configuration changes.
   class AppAnnouncementPolicy < ApplicationPolicy
     def index? = allowed?
     def create? = allowed?
@@ -18,7 +17,7 @@ module Admin
       def resolve
         return scope.none unless permission_granted?('manage_app_notifications')
 
-        scope.all
+        Admin::CampaignSelection.new(user).apply_to_campaign_records(scope)
       end
     end
   end

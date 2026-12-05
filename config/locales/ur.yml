@@ -39,6 +39,7 @@ ur:
       send_bulk_sms: "گروہی ایس ایم ایس بھیجیں"
       send_contact_sms: "اپ لوڈ کیے گئے رابطوں کو ایس ایم ایس بھیجیں"
       manage_app_notifications: "ایپ کی اطلاعات کا انتظام"
+      manage_app_notification_settings: "ایپ نوٹیفکیشن سیٹنگز کا انتظام"
       record_manual_payment: "امیدوار کی فیس ادا شدہ درج کرنا"
       view_admin_dashboard: "ایڈمن ڈیش بورڈ دیکھنا"
       view_mps_dashboard: "آپریشنز ڈیش بورڈ دیکھنا"

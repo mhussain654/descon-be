@@ -17,21 +17,21 @@ module Api
         }.freeze
 
         def show
-          authorize_notifications
+          authorize_setting(:show?)
 
           render_success(data: serialized(::AppFeatureSetting.current))
         end
 
         def update
-          authorize_notifications
+          authorize_setting(:update?)
 
           render_success(data: serialized(update_setting!))
         end
 
         private
 
-        def authorize_notifications
-          authorize(::AppAnnouncement, policy_class: ::Admin::AppAnnouncementPolicy)
+        def authorize_setting(action)
+          authorize(::AppFeatureSetting, action, policy_class: ::Admin::AppNotificationSettingPolicy)
         end
 
         def update_setting!

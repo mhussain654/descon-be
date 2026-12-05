@@ -40,7 +40,8 @@ module AppAnnouncements
     def create_announcement!
       AppAnnouncement.create!(
         **@content.to_h.symbolize_keys.slice(:title_en, :title_ur, :body_en, :body_ur),
-        created_by: @actor, filters: @audience.filters, recipient_count: @audience.recipients.size,
+        created_by: @actor, campaign: @actor.selected_campaign,
+        filters: @audience.filters, recipient_count: @audience.recipients.size,
         candidate_id: (@audience.recipients.first.first if @audience.single_candidate?)
       )
     end
@@ -76,6 +77,7 @@ module AppAnnouncements
     def row(announcement, variables, candidate_id, assignment_id)
       {
         public_id: SecureRandom.uuid, candidate_id:, candidate_assignment_id: assignment_id,
+        app_announcement_id: announcement.id,
         message_code: CandidateNotification::ANNOUNCEMENT_CODE,
         dedupe_key: "announcement:#{announcement.public_id}:#{candidate_id}", variables:
       }
