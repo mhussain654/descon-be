@@ -4,8 +4,8 @@ module Api
   module V1
     module Admin
       # The candidate app's notification switches: whether notifications are on at
-      # all, and where the app shows them (the bell on Home, a tab in the bottom
-      # bar). They live on the App Settings row but have their own permission, so
+      # all, and where the app shows them (the bell in the page headers, a tab in
+      # the bottom bar). They live on the App Settings row but have their own permission, so
       # staff can be given notifications without the payment and call switches.
       # Only what is sent is changed. Audited.
       class AppNotificationSettingsController < ProtectedStaffController

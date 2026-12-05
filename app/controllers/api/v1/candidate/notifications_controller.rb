@@ -5,8 +5,8 @@ module Api
     module Candidate
       # The candidate's in-app notifications, newest first, with their unread count.
       # While staff have notifications switched off (`enabled: false`) the list is
-      # empty. `show_bell` and `show_tab` are where the app shows them: the bell on
-      # Home and the tab in the bottom bar, both false while switched off.
+      # empty. `show_bell` and `show_tab` are where the app shows them: the bell in
+      # its page headers and the tab in the bottom bar, both false while switched off.
       # `meta.push_prompt` is the app's "allow notifications" pop-up
       # (PushPermissionPromptSetting).
       class NotificationsController < ProtectedController

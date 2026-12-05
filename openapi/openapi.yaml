@@ -10941,7 +10941,7 @@ paths:
         Title and body are given in English and Urdu. meta.unread_count counts all unread
         notifications, not only this page. While staff have app notifications switched off,
         meta.enabled is false and the list is empty. meta.show_bell and meta.show_tab are where the
-        app shows notifications (the bell on Home, a tab in the bottom bar); both are false while
+        app shows notifications (the bell in its page headers, a tab in the bottom bar); both are false while
         switched off. A staff-written
         message has message_code `announcement` and target `none`; its title is optional, so
         title.en and title.ur may be null. meta.push_prompt is the pop-up the app shows before
@@ -14816,7 +14816,7 @@ paths:
       summary: The candidate app's notification switches
       description: >-
         `in_app_enabled`: notifications are on at all. `bell_enabled` and `tab_enabled`: whether the
-        app shows the bell on Home and a tab in the bottom bar while they are on. Requires the
+        app shows the bell in its page headers and a tab in the bottom bar while they are on. Requires the
         developer-only `manage_app_notifications`.
       security:
         - bearerAuth: []
