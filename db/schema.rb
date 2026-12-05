@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -99,6 +99,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
     t.integer "voucher_due_days", default: 15, null: false
     t.integer "voucher_grace_days", default: 2, null: false
     t.boolean "in_app_notifications_enabled", default: false, null: false
+    t.boolean "notification_bell_enabled", default: true, null: false
+    t.boolean "notification_tab_enabled", default: false, null: false
     t.index ["singleton_guard"], name: "index_app_feature_settings_on_singleton_guard", unique: true
     t.index ["updated_by_id"], name: "index_app_feature_settings_on_updated_by_id"
     t.check_constraint "voucher_due_days >= 1 AND voucher_due_days <= 60", name: "app_feature_settings_voucher_due_days_range"

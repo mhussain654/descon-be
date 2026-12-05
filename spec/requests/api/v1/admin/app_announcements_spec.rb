@@ -37,13 +37,31 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
 
     it 'starts off and is turned on by a developer, audited once per change' do
       get '/api/v1/admin/app_notification_setting', headers: headers(developer)
-      expect(data).to eq('in_app_enabled' => false)
+      expect(data).to eq('in_app_enabled' => false, 'bell_enabled' => true, 'tab_enabled' => false)
 
       expect { 2.times { switch(true) } }
         .to change { AuditEvent.where(action_code: 'app_notification_setting_updated').count }.by(1)
 
-      expect(data).to eq('in_app_enabled' => true)
+      expect(data).to include('in_app_enabled' => true)
       expect(AppFeatureSetting.current.updated_by).to eq(developer)
+    end
+
+    it 'sets where the app shows them, each on its own' do
+      change = lambda do |switches|
+        patch '/api/v1/admin/app_notification_setting',
+              params: { app_notification_setting: switches }.to_json, headers: headers(developer)
+      end
+
+      change.call({ tab_enabled: true })
+      expect(data).to eq('in_app_enabled' => false, 'bell_enabled' => true, 'tab_enabled' => true)
+
+      change.call({ bell_enabled: false })
+      expect(data).to eq('in_app_enabled' => false, 'bell_enabled' => false, 'tab_enabled' => true)
+      expect(AuditEvent.where(action_code: 'app_notification_setting_updated').order(:id).last.metadata['changes'])
+        .to eq('notification_bell_enabled' => [true, false])
+
+      change.call({ tab_enabled: 'yes' })
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it 'refuses anything but true or false' do

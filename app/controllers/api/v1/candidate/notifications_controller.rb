@@ -5,8 +5,10 @@ module Api
     module Candidate
       # The candidate's in-app notifications, newest first, with their unread count.
       # While staff have notifications switched off (`enabled: false`) the list is
-      # empty and the app hides its bell. `meta.push_prompt` is the app's "allow
-      # notifications" pop-up (PushPermissionPromptSetting).
+      # empty. `show_bell` and `show_tab` are where the app shows them: the bell on
+      # Home and the tab in the bottom bar, both false while switched off.
+      # `meta.push_prompt` is the app's "allow notifications" pop-up
+      # (PushPermissionPromptSetting).
       class NotificationsController < ProtectedController
         DEFAULT_PAGE_SIZE = 20
         MAX_PAGE_SIZE = 50
@@ -25,19 +27,24 @@ module Api
         private
 
         def render_notifications(page, size)
-          enabled = ::AppFeatureSetting.current.in_app_notifications_enabled
-          scope = listed(enabled)
+          setting = ::AppFeatureSetting.current
+          scope = listed(setting.in_app_notifications_enabled)
           records = scope.newest_first.offset((page - 1) * size).limit(size)
 
           render_collection(
             data: serialized(records),
             pagination: pagination(scope.count, page, size),
-            meta: list_meta(enabled, scope)
+            meta: list_meta(setting, scope)
           )
         end
 
-        def list_meta(enabled, scope)
-          { enabled:, unread_count: scope.unread.count, push_prompt: ::PushPermissionPromptSetting.effective.prompt }
+        def list_meta(setting, scope)
+          enabled = setting.in_app_notifications_enabled
+          {
+            enabled:, show_bell: enabled && setting.notification_bell_enabled,
+            show_tab: enabled && setting.notification_tab_enabled,
+            unread_count: scope.unread.count, push_prompt: ::PushPermissionPromptSetting.effective.prompt
+          }
         end
 
         def listed(enabled) = enabled ? current_candidate.candidate_notifications.listed : ::CandidateNotification.none

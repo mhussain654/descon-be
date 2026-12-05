@@ -3,10 +3,19 @@
 module Api
   module V1
     module Admin
-      # Turns the candidate app's notification bell on or off. The switch lives
-      # on the App Settings row but has its own permission, so staff can be
-      # given notifications without the payment and call switches. Audited.
+      # The candidate app's notification switches: whether notifications are on at
+      # all, and where the app shows them (the bell on Home, a tab in the bottom
+      # bar). They live on the App Settings row but have their own permission, so
+      # staff can be given notifications without the payment and call switches.
+      # Only what is sent is changed. Audited.
       class AppNotificationSettingsController < ProtectedStaffController
+        # API name => column.
+        SWITCHES = {
+          in_app_enabled: :in_app_notifications_enabled,
+          bell_enabled: :notification_bell_enabled,
+          tab_enabled: :notification_tab_enabled
+        }.freeze
+
         def show
           authorize_notifications
 
@@ -26,23 +35,28 @@ module Api
         end
 
         def update_setting!
+          attributes = requested_attributes
           ::AppFeatureSetting.transaction do
             record = ::AppFeatureSetting.lock.find(::AppFeatureSetting.current.id)
-            record.update!(in_app_notifications_enabled: requested_state, updated_by: current_user)
+            record.update!(attributes.merge(updated_by: current_user))
             record_audit!(record)
             record
           end
         end
 
-        def requested_state
-          value = params.expect(app_notification_setting: [:in_app_enabled])[:in_app_enabled]
+        def requested_attributes
+          sent = params.expect(app_notification_setting: SWITCHES.keys)
+          sent.to_h.symbolize_keys.to_h { |name, value| [SWITCHES.fetch(name), boolean(name, value)] }
+        end
+
+        def boolean(name, value)
           return value if [true, false].include?(value)
 
-          raise ValidationError.new(field: 'app_notification_setting.in_app_enabled')
+          raise ValidationError.new(field: "app_notification_setting.#{name}")
         end
 
         def record_audit!(record)
-          changes = record.saved_changes.slice('in_app_notifications_enabled')
+          changes = record.saved_changes.slice(*SWITCHES.values.map(&:to_s))
           return if changes.empty?
 
           ::AuditEvent.create!(
@@ -52,7 +66,7 @@ module Api
           )
         end
 
-        def serialized(record) = { in_app_enabled: record.in_app_notifications_enabled }
+        def serialized(record) = SWITCHES.transform_values { |column| record.public_send(column) }
       end
     end
   end

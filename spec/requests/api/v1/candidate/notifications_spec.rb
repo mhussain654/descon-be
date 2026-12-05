@@ -32,7 +32,19 @@ RSpec.describe 'Candidate notifications', type: :request do
       get '/api/v1/candidate/notifications', headers: candidate_auth_headers(candidate)
 
       expect(response.parsed_body['data']).to eq([])
-      expect(response.parsed_body['meta']).to include('enabled' => false, 'unread_count' => 0)
+      expect(response.parsed_body['meta'])
+        .to include('enabled' => false, 'show_bell' => false, 'show_tab' => false, 'unread_count' => 0)
+    end
+
+    it 'says where to show them: the bell, the tab, both or neither' do
+      headers = candidate_auth_headers(candidate)
+      [[true, false], [false, true], [true, true], [false, false]].each do |bell, tab|
+        AppFeatureSetting.current.update!(notification_bell_enabled: bell, notification_tab_enabled: tab)
+
+        get('/api/v1/candidate/notifications', headers:)
+
+        expect(response.parsed_body['meta']).to include('enabled' => true, 'show_bell' => bell, 'show_tab' => tab)
+      end
     end
 
     it 'lists only the candidate’s own, newest first, worded in both languages' do

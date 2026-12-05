@@ -10940,7 +10940,9 @@ paths:
       description: >-
         Title and body are given in English and Urdu. meta.unread_count counts all unread
         notifications, not only this page. While staff have app notifications switched off,
-        meta.enabled is false, the list is empty and the app hides its bell. A staff-written
+        meta.enabled is false and the list is empty. meta.show_bell and meta.show_tab are where the
+        app shows notifications (the bell on Home, a tab in the bottom bar); both are false while
+        switched off. A staff-written
         message has message_code `announcement` and target `none`; its title is optional, so
         title.en and title.ur may be null. meta.push_prompt is the pop-up the app shows before
         Android's own notification question: `show` (false: the app asks Android straight away)
@@ -10968,7 +10970,7 @@ paths:
                 notifications:
                   value:
                     data: [{ id: 3f0b6a52-6a51-4c53-9d55-0c3a6c1f2b10, message_code: fee_pending, target: payment, title: { en: Fee payment due, ur: 'فیس کی ادائیگی باقی ہے' }, body: { en: Please pay your fee. Open Payment to see how., ur: 'براہ کرم اپنی فیس ادا کریں۔' }, read: false, created_at: '2026-12-03T09:00:00Z' }]
-                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363, enabled: true, unread_count: 1, push_prompt: { show: true, title: { en: Get updates on your phone, ur: 'اپنے فون پر اطلاع پائیں' }, body: { en: Allow notifications to hear about your documents and visa., ur: 'اطلاعات کی اجازت دیں۔' } }, pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 } }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363, enabled: true, show_bell: true, show_tab: false, unread_count: 1, push_prompt: { show: true, title: { en: Get updates on your phone, ur: 'اپنے فون پر اطلاع پائیں' }, body: { en: Allow notifications to hear about your documents and visa., ur: 'اطلاعات کی اجازت دیں۔' } }, pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 } }
                     errors: []
         '400': { description: Invalid page number or size }
         '401': { description: Missing or expired candidate access token }
@@ -14811,8 +14813,11 @@ paths:
           description: No such candidate
   /api/v1/admin/app_notification_setting:
     get:
-      summary: Whether the candidate app's notifications are switched on
-      description: Requires the developer-only `manage_app_notifications`.
+      summary: The candidate app's notification switches
+      description: >-
+        `in_app_enabled`: notifications are on at all. `bell_enabled` and `tab_enabled`: whether the
+        app shows the bell on Home and a tab in the bottom bar while they are on. Requires the
+        developer-only `manage_app_notifications`.
       security:
         - bearerAuth: []
       parameters:
@@ -14820,7 +14825,7 @@ paths:
         - $ref: '#/components/parameters/AcceptLanguageHeader'
       responses:
         '200':
-          description: The switch
+          description: The switches
           content:
             application/json:
               schema:
@@ -14828,7 +14833,7 @@ paths:
               examples:
                 success:
                   value:
-                    data: { in_app_enabled: false }
+                    data: { in_app_enabled: false, bell_enabled: true, tab_enabled: false }
                     meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
                     errors: []
         '401':
@@ -14836,11 +14841,13 @@ paths:
         '403':
           description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
     patch:
-      summary: Switch the candidate app's notifications on or off
+      summary: Switch notifications, the bell or the tab on or off
       description: >-
-        Off (the default) hides the bell in the app and refuses new messages; progress notifications
-        are still recorded and appear when it is switched on. Audited. Requires
-        `manage_app_notifications`.
+        Only the switches sent are changed. `in_app_enabled` off (the default) shows nothing in the
+        app and refuses new messages; progress notifications are still recorded and appear when it
+        is switched on. `bell_enabled` (default true) and `tab_enabled` (default false) choose where
+        the app shows them and are independent; the app picks them up with its next notification
+        list. Audited. Requires `manage_app_notifications`.
       security:
         - bearerAuth: []
       parameters:
@@ -14856,9 +14863,11 @@ paths:
               properties:
                 app_notification_setting:
                   type: object
-                  required: [in_app_enabled]
+                  minProperties: 1
                   properties:
                     in_app_enabled: { type: boolean }
+                    bell_enabled: { type: boolean }
+                    tab_enabled: { type: boolean }
       responses:
         '200':
           description: Saved
@@ -14869,7 +14878,7 @@ paths:
               examples:
                 success:
                   value:
-                    data: { in_app_enabled: true }
+                    data: { in_app_enabled: true, bell_enabled: true, tab_enabled: true }
                     meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
                     errors: []
         '401':
@@ -14877,7 +14886,9 @@ paths:
         '403':
           description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
         '422':
-          description: in_app_enabled is not true or false
+          description: A switch is not true or false
+        '400':
+          description: app_notification_setting is missing or empty
   /api/v1/admin/push_permission_prompt:
     get:
       summary: The app's "allow notifications" pop-up

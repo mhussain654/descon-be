@@ -18,6 +18,7 @@ class AppFeatureSetting < ApplicationRecord
 
   validates :singleton_guard, inclusion: { in: [true] }
   validates(*SWITCHES.map { |switch| :"#{switch}_enabled" }, inclusion: { in: [true, false] })
+  validates :notification_bell_enabled, :notification_tab_enabled, inclusion: { in: [true, false] }
   validates :voucher_due_days, numericality: { only_integer: true, in: VOUCHER_DUE_DAYS }
   validates :voucher_grace_days, numericality: { only_integer: true, in: VOUCHER_GRACE_DAYS }
 
