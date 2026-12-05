@@ -1,6 +1,6 @@
 # Candidate in-app notifications
 
-A candidate sees their notifications in the mobile app (the header bell or the Alerts tab), and can get a push
+A candidate sees their notifications in the mobile app (the header bell or the Notifications tab), and can get a push
 notification on their phone. Developers choose which events do which (see below).
 
 ## The switch
@@ -15,7 +15,7 @@ While on, the same card chooses where the app shows them, each on its own:
 | Switch | Where | Starts |
 | --- | --- | --- |
 | Bell at the top of each tab page | the bell in the header of Home, Documents, My Journey and Profile, with the unread count | on |
-| Tab in the bottom bar | an **Alerts** tab between My Journey and Profile, with the unread count | off |
+| Tab in the bottom bar | a **Notifications** tab between My Journey and Profile, with the unread count | off |
 
 With both off, pushes still arrive and tapping one opens its screen, but the app has no
 way to browse the list. The app reads these with its notification list (`meta.show_bell`,
