@@ -37,6 +37,7 @@ RSpec.describe CandidateWorkflows::TransitionSideEffectRecorder do
   end
 
   it 'adds an in-app notification for the stages announced without an SMS' do
+    switch_on_notifications!('mobilized')
     create(:candidate_flight_detail, candidate_assignment: assignment, flight_departure_at: 2.days.ago)
 
     %w[verified fee_pending fee_paid mobilized].each { |code| enter(code) }

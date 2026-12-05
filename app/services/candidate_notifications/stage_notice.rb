@@ -2,15 +2,17 @@
 
 module CandidateNotifications
   # The progress news that has no SMS of its own (CandidateSms::StageMessage
-  # covers the rest, and its events are listed too). Called by
-  # CandidateWorkflows::TransitionSideEffectRecorder for a move the candidate is
-  # told about, and by the services that record a result without a stage change.
-  # Stages that are only staff work are left out on purpose.
+  # covers the rest, and its events are recorded too). Called by
+  # CandidateWorkflows::TransitionSideEffectRecorder for a move that is not
+  # silent, and by the services that record a result without a stage change.
+  # Which of these reach the candidate is CandidateNotificationSetting's choice.
   class StageNotice < ApplicationService
     # Entering one of these is announced under the stage's own code. The fee stage
     # shares its message with the fee SMS, which goes out later or not at all.
     ANNOUNCED_STAGES = %w[
-      verified fee_pending fee_paid e_number_received visa_processing visa_stamping_case_sent mobilized
+      verified campaign_nomination fee_pending fee_paid documents_shared_with_qatar_bu e_number_processing
+      e_number_requested e_number_received biometric_completed visa_stamping_case_prepared visa_processing
+      visa_stamping_case_sent mobilized
     ].freeze
 
     def initialize(history_entry:, context:, evidence:)
@@ -28,12 +30,12 @@ module CandidateNotifications
       Record.call(assignment:, message_code:, dedupe_key: "#{message_code}:#{@history_entry.id}")
     end
 
-    # Also used for a result recorded without a stage change. A no-show has none.
+    # Also used for a result recorded without a stage change, including a no-show.
     def self.qvc_outcome(attempt)
-      return if attempt&.outcome_code.blank?
+      message_code = attempt&.no_show? ? 'qvc_missed' : attempt&.outcome_code.presence&.then { |code| "qvc_#{code}" }
+      return unless message_code
 
-      Record.call(assignment: attempt.candidate_assignment, message_code: "qvc_#{attempt.outcome_code}",
-                  dedupe_key: "qvc_outcome:#{attempt.id}")
+      Record.call(assignment: attempt.candidate_assignment, message_code:, dedupe_key: "qvc_outcome:#{attempt.id}")
     end
 
     # A candidate held as unfit who later passes (re-medical or appeal).

@@ -18,6 +18,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
     CandidateDocument.delete_all
     CandidateSmsDelivery.delete_all
     CandidateNotification.delete_all
+    CandidateNotificationSetting.delete_all
     CandidateBankDetail.delete_all
     CandidateAssignment.delete_all
     CandidateConsent.delete_all
@@ -37,6 +38,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
     CandidateDocument.delete_all
     CandidateSmsDelivery.delete_all
     CandidateNotification.delete_all
+    CandidateNotificationSetting.delete_all
     CandidateBankDetail.delete_all
     CandidateAssignment.delete_all
     CandidateConsent.delete_all
@@ -128,6 +130,16 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
     # Approving the last item moves the candidate on to Verified.
     expect(document.candidate_assignment.reload.current_workflow_stage.code).to eq('verified')
     expect(document.candidate_assignment.candidate.reload.status_code).to eq('verified')
+  end
+
+  it 'tells the candidate which document was approved, once that notification is switched on' do
+    switch_on_notifications!('document_approved')
+    document = reviewable_document
+
+    described_class.call(actor: create(:user, role: 'admin'), decision: 'verified', document:, request_id: 'notify-1')
+
+    expect(CandidateNotification.find_by!(message_code: 'document_approved').variables)
+      .to eq('document' => { 'en' => document.document_type.name_en, 'ur' => document.document_type.name_ur })
   end
 
   it 'lets staff approve a document the system rejected as not an ID, and audits the override' do

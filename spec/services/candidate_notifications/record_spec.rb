@@ -35,10 +35,51 @@ RSpec.describe CandidateNotifications::Record do
     expect(CandidateNotification.count).to eq(0)
   end
 
-  it 'records nothing for "documents received", which is not news' do
+  it 'records nothing for a notification that is off until a developer switches it on' do
     record(message_code: 'documents_submitted')
 
     expect(CandidateNotification.count).to eq(0)
+
+    switch_on_notifications!('documents_submitted')
+    record(message_code: 'documents_submitted')
+
+    expect(CandidateNotification.sole.listed).to be(true)
+  end
+
+  describe 'as a developer set it' do
+    before { allow(PushNotifications::Configuration).to receive(:enabled?).and_return(true) }
+
+    def set(in_app:, push:)
+      CandidateNotificationSetting.row_for('qvc_appointment').update!(in_app_enabled: in_app, push_enabled: push)
+    end
+
+    it 'lists and pushes when both are on' do
+      set(in_app: true, push: true)
+
+      expect { record }.to have_enqueued_job(PushNotifications::DeliveryJob)
+      expect(CandidateNotification.sole.listed).to be(true)
+    end
+
+    it 'only lists when push is off' do
+      set(in_app: true, push: false)
+
+      expect { record }.not_to have_enqueued_job(PushNotifications::DeliveryJob)
+      expect(CandidateNotification.listed.count).to eq(1)
+    end
+
+    it 'pushes without listing when the list is off' do
+      set(in_app: false, push: true)
+
+      expect { record }.to have_enqueued_job(PushNotifications::DeliveryJob)
+      expect(CandidateNotification.sole.listed).to be(false)
+    end
+
+    it 'does nothing when both are off' do
+      set(in_app: false, push: false)
+
+      expect { record }.not_to have_enqueued_job(PushNotifications::DeliveryJob)
+      expect(CandidateNotification.count).to eq(0)
+    end
   end
 
   it 'records nothing for an inactive candidate' do

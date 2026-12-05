@@ -27,6 +27,7 @@ module CandidateWorkflows
         raise InvalidWorkflowTransitionError.new(field: 'medical_skip') unless MedicalStageBypass.available?(assignment)
 
         bypass!
+        notify_candidate(assignment)
       end
       StateSnapshotService.call(candidate: @candidate)
     end
@@ -53,6 +54,11 @@ module CandidateWorkflows
       raise NoCurrentAssignmentError if assignment.blank?
 
       CandidateAssignment.lock.find(assignment.id)
+    end
+
+    def notify_candidate(assignment)
+      CandidateNotifications::Record.call(assignment:, message_code: 'medical_not_required',
+                                          dedupe_key: "medical_not_required:#{assignment.id}")
     end
 
     def bypass!

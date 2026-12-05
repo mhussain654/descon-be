@@ -9,7 +9,7 @@ module Api
           authorize current_candidate, :read?, policy_class: ::Candidates::NotificationPolicy
 
           params[:notification_id].present? ? mark_one : mark_all
-          render_success(data: { unread_count: current_candidate.candidate_notifications.unread.count })
+          render_success(data: { unread_count: current_candidate.candidate_notifications.listed.unread.count })
         end
 
         private

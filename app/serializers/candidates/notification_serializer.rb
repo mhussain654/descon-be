@@ -6,13 +6,15 @@ module Candidates
   class NotificationSerializer
     LOCALES = %w[en ur].freeze
 
-    def initialize(notification)
+    # `settings`: the saved notification settings by message code, loaded once for a list.
+    def initialize(notification, settings:)
       @notification = notification
+      @settings = settings
     end
 
     def as_json(*)
       content = LOCALES.index_with do |locale|
-        CandidateNotifications::Content.call(notification: @notification, locale:)
+        CandidateNotifications::Content.call(notification: @notification, locale:, settings: @settings)
       end
 
       {

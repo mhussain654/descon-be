@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -596,6 +596,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
     t.check_constraint "outcome_code::text = ANY (ARRAY['fit'::character varying, 'unfit'::character varying, 'not_required'::character varying]::text[])", name: "candidate_medical_results_outcome_code_values"
   end
 
+  create_table "candidate_notification_settings", force: :cascade do |t|
+    t.string "message_code", null: false
+    t.boolean "in_app_enabled", null: false
+    t.boolean "push_enabled", null: false
+    t.string "title_en"
+    t.string "title_ur"
+    t.text "body_en"
+    t.text "body_ur"
+    t.text "plain_body_en"
+    t.text "plain_body_ur"
+    t.bigint "updated_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_code"], name: "index_candidate_notification_settings_on_message_code", unique: true
+    t.index ["updated_by_id"], name: "index_candidate_notification_settings_on_updated_by_id"
+  end
+
   create_table "candidate_notifications", force: :cascade do |t|
     t.string "public_id", null: false
     t.bigint "candidate_id", null: false
@@ -607,6 +624,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "pushed_at"
+    t.boolean "listed", default: true, null: false
     t.index ["candidate_assignment_id"], name: "index_candidate_notifications_on_candidate_assignment_id"
     t.index ["candidate_id", "created_at"], name: "index_candidate_notifications_on_candidate_id_and_created_at"
     t.index ["candidate_id"], name: "index_candidate_notifications_unread", where: "(read_at IS NULL)"
@@ -1613,6 +1631,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
   add_foreign_key "candidate_medical_results", "candidate_assignments"
   add_foreign_key "candidate_medical_results", "candidate_stage_histories"
   add_foreign_key "candidate_medical_results", "users", column: "recorded_by_id"
+  add_foreign_key "candidate_notification_settings", "users", column: "updated_by_id"
   add_foreign_key "candidate_notifications", "candidate_assignments"
   add_foreign_key "candidate_notifications", "candidates"
   add_foreign_key "candidate_otp_challenges", "candidates"

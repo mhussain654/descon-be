@@ -34,6 +34,12 @@ module Payments
       @payment.update!(non_success_attributes(status_code))
       mark_assignment_updated!
       record_payment_audit!(status_code.to_sym)
+      notify_failure if status_code == 'failed'
+    end
+
+    def notify_failure
+      CandidateNotifications::Record.call(assignment: @assignment, message_code: 'payment_failed',
+                                          dedupe_key: "payment_failed:#{@payment.id}")
     end
 
     # Checkout is only offered at Fee Pending, so a successful payment moves

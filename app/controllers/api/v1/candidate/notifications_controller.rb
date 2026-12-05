@@ -30,7 +30,7 @@ module Api
           records = scope.newest_first.offset((page - 1) * size).limit(size)
 
           render_collection(
-            data: records.map { |record| ::Candidates::NotificationSerializer.new(record).as_json },
+            data: serialized(records),
             pagination: pagination(scope.count, page, size),
             meta: list_meta(enabled, scope)
           )
@@ -40,7 +40,12 @@ module Api
           { enabled:, unread_count: scope.unread.count, push_prompt: ::PushPermissionPromptSetting.effective.prompt }
         end
 
-        def listed(enabled) = enabled ? current_candidate.candidate_notifications : ::CandidateNotification.none
+        def listed(enabled) = enabled ? current_candidate.candidate_notifications.listed : ::CandidateNotification.none
+
+        def serialized(records)
+          settings = ::CandidateNotificationSetting.all.index_by(&:message_code)
+          records.map { |record| ::Candidates::NotificationSerializer.new(record, settings:).as_json }
+        end
 
         def pagination(total, page, size)
           { page:, per_page: size, total_count: total, total_pages: (total.to_f / size).ceil }

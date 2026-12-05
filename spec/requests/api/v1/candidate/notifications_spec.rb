@@ -74,6 +74,16 @@ RSpec.describe 'Candidate notifications', type: :request do
       expect(prompt.dig('title', 'en')).to eq('Hear from us')
     end
 
+    it 'leaves out a notification that was only pushed' do
+      notify(assignment, 'listed-1')
+      notify(assignment, 'push-only').update!(listed: false)
+
+      get '/api/v1/candidate/notifications', headers: candidate_auth_headers(candidate)
+
+      expect(response.parsed_body['data'].size).to eq(1)
+      expect(unread_count).to eq(1)
+    end
+
     it 'pages the list' do
       3.times { |n| notify(assignment, "page-#{n}") }
 

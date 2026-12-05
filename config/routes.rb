@@ -170,6 +170,7 @@ Rails.application.routes.draw do
         end
         resource :app_notification_setting, only: %i[show update]
         resource :push_permission_prompt, only: %i[show update]
+        resources :candidate_notification_settings, only: %i[index update], param: :message_code
         resources :app_announcements, only: %i[index create]
         resources :app_announcement_audiences, only: :create
         resources :sms_contact_groups, only: %i[index create update destroy] do

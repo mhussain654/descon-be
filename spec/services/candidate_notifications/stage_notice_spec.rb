@@ -5,6 +5,8 @@ require 'rails_helper'
 RSpec.describe CandidateNotifications::StageNotice do
   let(:assignment) { create(:candidate_assignment) }
 
+  before { switch_on_notifications! }
+
   def enter(code, action_type: 'none', evidence: {})
     stage = WorkflowStage.find_by!(code:)
     # Only the entry's id is used, and a real one must belong to the assignment's own process.
@@ -16,18 +18,24 @@ RSpec.describe CandidateNotifications::StageNotice do
 
   def codes = CandidateNotification.order(:id).pluck(:message_code)
 
-  it 'announces the stages that are news without an SMS' do
+  it 'records each stage that has news without an SMS' do
     announced = described_class::ANNOUNCED_STAGES
     announced.each { |code| enter(code) }
 
     expect(codes).to eq(announced)
   end
 
-  it 'stays quiet about stages that are only staff work' do
-    %w[
-      documents_uploaded under_verification e_number_processing e_number_requested biometric_completed
-      visa_stamping_case_prepared documents_shared_with_qatar_bu
-    ].each { |code| enter(code) }
+  it 'stays quiet about the candidate’s own steps' do
+    %w[documents_uploaded under_verification].each { |code| enter(code) }
+
+    expect(codes).to be_empty
+  end
+
+  it 'leaves staff-work stages quiet until a developer switches them on' do
+    CandidateNotificationSetting.delete_all
+
+    %w[e_number_processing e_number_requested biometric_completed visa_stamping_case_prepared
+       documents_shared_with_qatar_bu campaign_nomination].each { |code| enter(code) }
 
     expect(codes).to be_empty
   end
@@ -47,7 +55,7 @@ RSpec.describe CandidateNotifications::StageNotice do
     expect(codes).to eq(['medical_fit'])
   end
 
-  it 'announces each QVC result once, and nothing for a no-show', :aggregate_failures do
+  it 'records each QVC result once, and a missed appointment', :aggregate_failures do
     attempts = %w[approved re_medical rejected].map.with_index(1) do |outcome_code, attempt_number|
       create(:candidate_qvc_attempt, candidate_assignment: assignment, attempt_number:, outcome_code:,
                                      outcome_recorded_at: Time.current, outcome_recorded_by: create(:user))
@@ -57,7 +65,7 @@ RSpec.describe CandidateNotifications::StageNotice do
 
     (attempts + [attempts.first, no_show]).each { |attempt| described_class.qvc_outcome(attempt) }
 
-    expect(codes).to eq(%w[qvc_approved qvc_re_medical qvc_rejected])
+    expect(codes).to eq(%w[qvc_approved qvc_re_medical qvc_rejected qvc_missed])
   end
 
   it 'reads the QVC result from the latest attempt on the outcome stage' do

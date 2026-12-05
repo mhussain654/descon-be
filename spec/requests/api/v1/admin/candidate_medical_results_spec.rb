@@ -3,7 +3,10 @@
 require 'rails_helper'
 
 RSpec.describe 'API V1 Admin Candidate Medical Results', type: :request do
-  before { ensure_staff_authorization_reference_data! }
+  before do
+    ensure_staff_authorization_reference_data!
+    switch_on_notifications!('medical_unfit', 'medical_fit')
+  end
 
   def access_token_for(user)
     post '/api/v1/auth/login', params: { auth: { email: user.email, password: 'Password123!' } }

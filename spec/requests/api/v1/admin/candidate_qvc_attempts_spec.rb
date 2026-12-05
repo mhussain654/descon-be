@@ -8,6 +8,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
   before do
     ensure_staff_authorization_reference_data!
     ensure_canonical_workflow_stages!
+    switch_on_notifications!(*CandidateNotifications::Catalog::GROUPS[:qvc])
   end
 
   around do |example|
@@ -24,6 +25,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
     Payment.delete_all
     CandidateSmsDelivery.delete_all
     CandidateNotification.delete_all
+    CandidateNotificationSetting.delete_all
     CandidateBankDetail.delete_all
     CandidateAssignment.delete_all
     CandidateSession.delete_all
@@ -46,6 +48,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
     Payment.delete_all
     CandidateSmsDelivery.delete_all
     CandidateNotification.delete_all
+    CandidateNotificationSetting.delete_all
     CandidateBankDetail.delete_all
     CandidateAssignment.delete_all
     CandidateSession.delete_all
@@ -299,7 +302,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
       expect(candidate.reload.status_code).to eq(expectation.fetch(:expected_stage))
       expect(CandidateQvcAttempt.where(candidate_assignment: assignment).count).to eq(1)
       expect(CandidateNotification.where(candidate:).pluck(:message_code))
-        .to eq(outcome_code ? ["qvc_#{outcome_code}"] : [])
+        .to eq([outcome_code ? "qvc_#{outcome_code}" : 'qvc_missed'])
     end
   end
 

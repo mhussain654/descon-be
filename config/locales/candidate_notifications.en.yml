@@ -90,3 +90,43 @@ en:
     mobilized:
       title: "Mobilization complete"
       body: "Your mobilization has been confirmed."
+    document_approved:
+      title: "Document approved"
+      body: "%{document} has been approved."
+      body_without_details: "A document has been approved."
+    profile_photo_approved:
+      title: "Photo approved"
+      body: "Your profile photo has been approved."
+    profile_photo_rejected:
+      title: "Upload your photo again"
+      body: "Your profile photo was not accepted. Please upload a clear photo of your face."
+    campaign_nomination:
+      title: "Nominated for a project"
+      body: "You have been nominated. Check your status for the next step."
+    medical_not_required:
+      title: "Medical not required"
+      body: "You do not need a medical. Check your status for the next step."
+    voucher_expired:
+      title: "Payment code expired"
+      body: "Your payment code has expired. Open Payment to get a new one."
+    payment_failed:
+      title: "Payment not completed"
+      body: "Your payment did not go through. Open Payment to try again."
+    documents_shared_with_qatar_bu:
+      title: "Documents sent to Qatar"
+      body: "Your documents have been shared with the Qatar office."
+    qvc_missed:
+      title: "QVC appointment missed"
+      body: "You were marked absent at your QVC appointment. Please contact Descon."
+    e_number_processing:
+      title: "E-number in process"
+      body: "Your E-number is being processed."
+    e_number_requested:
+      title: "E-number requested"
+      body: "Your E-number has been requested."
+    biometric_completed:
+      title: "Biometrics completed"
+      body: "Your biometrics have been recorded."
+    visa_stamping_case_prepared:
+      title: "Visa file ready"
+      body: "Your visa stamping file has been prepared."
