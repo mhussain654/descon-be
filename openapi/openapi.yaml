@@ -10945,7 +10945,8 @@ paths:
         title.en and title.ur may be null. meta.push_prompt is the pop-up the app shows before
         Android's own notification question: `show` (false: the app asks Android straight away)
         and `title` and `body` in English and Urdu. Developers set it in
-        the admin (`/api/v1/admin/push_permission_prompt`).
+        the admin (`/api/v1/admin/push_permission_prompt`). A notification developers have set to
+        push only is not listed or counted (`/api/v1/admin/candidate_notification_settings`).
       security:
         - candidateBearerAuth: []
       parameters:
@@ -14951,6 +14952,92 @@ paths:
           description: show is not true or false, or a title or message is blank or too long
         '400':
           description: push_permission_prompt is missing or empty
+  /api/v1/admin/candidate_notification_settings:
+    get:
+      summary: Every automatic candidate notification, with its switches and wording
+      description: >-
+        One entry per event, group by group, whether or not it has been changed. `label` and
+        `group_label` say when it is sent, in the requested language. `title`, `body` and
+        `plain_body` are the wording in force. `placeholders` are the values `body` may name as
+        `%{name}`; `plain_body` (used when a value is unknown) is null when there are none.
+        Requires the developer-only `manage_reference_data`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The notifications (one shown)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: [{ message_code: qvc_appointment, label: QVC appointment booked, group: qvc, group_label: Qatar Visa Center, in_app_enabled: true, push_enabled: true, placeholders: [date], reworded: false, title: { en: QVC appointment, ur: 'QVC اپائنٹمنٹ' }, body: { en: 'Your QVC appointment is on %{date}.', ur: 'آپ کی QVC اپائنٹمنٹ %{date} کو ہے۔' }, plain_body: { en: Your QVC appointment has been booked., ur: 'آپ کی QVC اپائنٹمنٹ بک ہو گئی ہے۔' } }]
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_reference_data (developer-only), or is inactive
+  /api/v1/admin/candidate_notification_settings/{message_code}:
+    patch:
+      summary: Switch one automatic notification on or off, or reword it
+      description: >-
+        Only the fields sent are changed. `in_app_enabled` lists it in the app, `push_enabled`
+        pushes it to the phone; they are independent and apply to events from now on. A blank
+        text, or one equal to the built-in wording, goes back to the built-in wording. Only the
+        body texts may name values, and only those in `placeholders`. New wording also changes
+        how earlier notifications of this event read. Audited. Requires `manage_reference_data`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: message_code
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [candidate_notification_setting]
+              properties:
+                candidate_notification_setting:
+                  type: object
+                  minProperties: 1
+                  properties:
+                    in_app_enabled: { type: boolean }
+                    push_enabled: { type: boolean }
+                    title_en: { type: string, maxLength: 80 }
+                    title_ur: { type: string, maxLength: 80 }
+                    body_en: { type: string, maxLength: 300 }
+                    body_ur: { type: string, maxLength: 300 }
+                    plain_body_en: { type: string, maxLength: 300 }
+                    plain_body_ur: { type: string, maxLength: 300 }
+      responses:
+        '200':
+          description: Saved; one entry in the same shape as GET
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: candidate_notification_setting is missing or empty
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_reference_data (developer-only), or is inactive
+        '404':
+          description: No such automatic notification
+        '422':
+          description: A switch is not true or false, a text is too long, or it names a value this notification does not have
   /api/v1/admin/app_announcements:
     get:
       summary: Messages sent to the app, newest first

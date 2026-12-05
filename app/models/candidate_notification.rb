@@ -8,29 +8,39 @@ class CandidateNotification < ApplicationRecord
   # A message staff wrote (AppAnnouncements::Send): its wording is in `variables`.
   ANNOUNCEMENT_CODE = 'announcement'
 
-  # Events with an SMS that are not news for the candidate, so nothing is listed
-  # or pushed. Their wording and target stay, for notifications already created.
-  NOT_ANNOUNCED_CODES = %w[documents_submitted].freeze
-
   # The app screen each notification opens; 'none' just marks it read.
   TARGETS = {
     'registered' => 'documents',
     'documents_submitted' => 'documents',
+    'document_approved' => 'documents',
     'document_rejected' => 'documents',
     'verified' => 'status',
+    # The app has no profile screen to open from a notification.
+    'profile_photo_approved' => 'none',
+    'profile_photo_rejected' => 'none',
+    'campaign_nomination' => 'status',
     'medical_next' => 'status',
     'medical_appointment' => 'status',
     'medical_appointment_changed' => 'status',
     'medical_unfit' => 'status',
     'medical_fit' => 'status',
+    'medical_not_required' => 'status',
     'fee_pending' => 'payment',
+    'voucher_expired' => 'payment',
+    'payment_failed' => 'payment',
     'fee_paid' => 'status',
+    'documents_shared_with_qatar_bu' => 'status',
     'qvc_appointment' => 'status',
     'qvc_appointment_changed' => 'status',
     'qvc_approved' => 'status',
     'qvc_re_medical' => 'status',
     'qvc_rejected' => 'status',
+    'qvc_missed' => 'status',
+    'e_number_processing' => 'status',
+    'e_number_requested' => 'status',
     'e_number_received' => 'status',
+    'biometric_completed' => 'status',
+    'visa_stamping_case_prepared' => 'status',
     'visa_processing' => 'status',
     'visa_stamping_case_sent' => 'status',
     'visa_issued' => 'status',
@@ -53,6 +63,8 @@ class CandidateNotification < ApplicationRecord
   validates :public_id, :dedupe_key, presence: true, uniqueness: true
   validates :message_code, inclusion: { in: MESSAGE_CODES }
 
+  # In the candidate's list; the others were only pushed to the phone.
+  scope :listed, -> { where(listed: true) }
   scope :unread, -> { where(read_at: nil) }
   scope :newest_first, -> { order(created_at: :desc, id: :desc) }
 

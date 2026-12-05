@@ -27,7 +27,7 @@ module Admin
           bank_detail = lock_reviewable_bank_detail!
           apply_decision!(bank_detail)
           create_audit_event!(bank_detail)
-          schedule_rejection_sms!(bank_detail) if rejected?
+          rejected? ? schedule_rejection_sms!(bank_detail) : notify_approval(bank_detail)
           advance_workflow!
           bank_detail
         end
@@ -70,6 +70,13 @@ module Admin
           request_id: @request_id, occurred_at: bank_detail.reviewed_at,
           metadata: { actor_public_id: @actor.public_id, candidate_public_id: @candidate.public_id,
                       bank_detail_public_id: bank_detail.public_id }
+        )
+      end
+
+      def notify_approval(bank_detail)
+        CandidateNotifications::Record.call(
+          assignment: bank_detail.candidate_assignment, message_code: 'document_approved',
+          dedupe_key: "bank_detail_approved:#{bank_detail.id}", variables: { document: document_names }
         )
       end
 

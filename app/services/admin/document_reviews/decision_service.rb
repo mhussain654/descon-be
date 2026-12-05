@@ -28,7 +28,7 @@ module Admin
           document = lock_reviewable_document!
           apply_decision!(document)
           create_audit_event!(document)
-          schedule_rejection_sms!(document) if rejected?
+          rejected? ? schedule_rejection_sms!(document) : notify_approval(document)
           advance_workflow!(document)
 
           DecisionResult.new(
@@ -65,6 +65,15 @@ module Admin
           assignment:, message_code: 'document_rejected', dedupe_key: "document_rejected:#{document.id}",
           variables: { document: document.document_type.public_send(locale == 'ur' ? :name_ur : :name_en) },
           translations: { document: { 'en' => document.document_type.name_en, 'ur' => document.document_type.name_ur } }
+        )
+      end
+
+      def notify_approval(document)
+        type = document.document_type
+        CandidateNotifications::Record.call(
+          assignment: document.candidate_assignment, message_code: 'document_approved',
+          dedupe_key: "document_approved:#{document.id}",
+          variables: { document: { 'en' => type.name_en, 'ur' => type.name_ur } }
         )
       end
 

@@ -1,21 +1,22 @@
 # frozen_string_literal: true
 
 module CandidateNotifications
-  # A notification's title and body in one language. A message with a value
-  # missing (e.g. no protection date) uses its `body_without_details` wording.
-  # A staff-written message is shown exactly as written.
+  # A notification's title and body in one language, in the wording developers
+  # saved (CandidateNotificationSetting) or else the built-in one. A message with
+  # a value missing (e.g. no protection date) uses its wording without details.
+  # A staff-written message is shown exactly as written. Pass `settings` (rows by
+  # message code) when wording many at once.
   class Content < ApplicationService
-    SCOPE = 'candidate_notifications'
-
-    def initialize(notification:, locale:)
+    def initialize(notification:, locale:, settings: nil)
       @notification = notification
       @locale = locale.to_s
+      @settings = settings
     end
 
     def call
       return written_content if @notification.message_code == CandidateNotification::ANNOUNCEMENT_CODE
 
-      { title: translate('title'), body: }
+      { title: setting.wording('title', @locale), body: }
     end
 
     private
@@ -24,13 +25,22 @@ module CandidateNotifications
       { title: @notification.variables.dig('title', @locale), body: @notification.variables.dig('body', @locale) }
     end
 
-    # Checked here: I18n leaves "%{date}" in the text when given no values at all.
-    def body
-      template = translate('body')
-      needed = template.scan(/%\{(\w+)\}/).flatten.map(&:to_sym)
-      return translate('body_without_details') unless needed.all? { |name| values.key?(name) }
+    def setting
+      @setting ||= if @settings
+                     @settings[@notification.message_code] ||
+                       CandidateNotificationSetting.with_defaults(@notification.message_code)
+                   else
+                     CandidateNotificationSetting.for(@notification.message_code)
+                   end
+    end
 
-      needed.empty? ? template : translate('body', **values)
+    # Filled in here rather than by I18n: the wording may come from the database.
+    def body
+      template = setting.wording('body', @locale)
+      needed = template.scan(CandidateNotificationSetting::PLACEHOLDER).flatten.map(&:to_sym)
+      return setting.wording('plain_body', @locale) unless needed.all? { |name| values.key?(name) }
+
+      template.gsub(CandidateNotificationSetting::PLACEHOLDER) { values[Regexp.last_match(1).to_sym] }
     end
 
     # Blank values are left out, so their wording counts as missing.
@@ -39,10 +49,6 @@ module CandidateNotifications
         text = value.is_a?(Hash) ? value[@locale] : value
         [name.to_sym, text] if text.present?
       end.to_h
-    end
-
-    def translate(key, **values)
-      I18n.t("#{SCOPE}.#{@notification.message_code}.#{key}", locale: @locale, raise: true, **values)
     end
   end
 end

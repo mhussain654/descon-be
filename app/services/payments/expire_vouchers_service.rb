@@ -26,7 +26,17 @@ module Payments
           assignment: payment.candidate_assignment, request_id: SecureRandom.uuid,
           metadata: { provider_status_code: 'EXPIRED' }
         )
+        notify_candidate(payment)
       end
+    end
+
+    # Only while the fee is still owed.
+    def notify_candidate(payment)
+      assignment = payment.candidate_assignment
+      return unless assignment.current_workflow_stage.code == 'fee_pending'
+
+      CandidateNotifications::Record.call(assignment:, message_code: 'voucher_expired',
+                                          dedupe_key: "voucher_expired:#{payment.id}")
     end
   end
 end

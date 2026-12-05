@@ -23,11 +23,11 @@ module Api
         private
 
         def render_notifications(page, size)
-          scope = candidate.candidate_notifications
+          scope = candidate.candidate_notifications.listed
           total = scope.count
 
           render_collection(
-            data: scope.newest_first.offset((page - 1) * size).limit(size).map { |record| serialized(record) },
+            data: serialized(scope.newest_first.offset((page - 1) * size).limit(size)),
             pagination: { page:, per_page: size, total_count: total, total_pages: (total.to_f / size).ceil },
             meta: { enabled: ::AppFeatureSetting.current.in_app_notifications_enabled }
           )
@@ -38,8 +38,12 @@ module Api
             .find_by!(public_id: params.expect(:candidate_id))
         end
 
-        def serialized(record)
-          ::Candidates::NotificationSerializer.new(record).as_json.merge(read_at: record.read_at&.utc&.iso8601)
+        def serialized(records)
+          settings = ::CandidateNotificationSetting.all.index_by(&:message_code)
+          records.map do |record|
+            ::Candidates::NotificationSerializer.new(record, settings:).as_json
+                                                .merge(read_at: record.read_at&.utc&.iso8601)
+          end
         end
 
         def page_param(name)

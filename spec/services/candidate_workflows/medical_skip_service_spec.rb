@@ -56,6 +56,15 @@ RSpec.describe CandidateWorkflows::MedicalSkipService do
       .to include('outcome_code' => 'not_required')
   end
 
+  it 'tells the candidate no medical is needed, once that notification is switched on' do
+    switch_on_notifications!('medical_not_required')
+    candidate, = candidate_at('verified')
+
+    skip(candidate)
+
+    expect(CandidateNotification.where(message_code: 'medical_not_required').count).to eq(1)
+  end
+
   it 'also skips from the medical appointment stage once the medical was booked' do
     candidate, assignment = candidate_at('gamca_medical_pending')
 

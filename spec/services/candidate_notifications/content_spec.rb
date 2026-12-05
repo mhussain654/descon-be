@@ -42,6 +42,19 @@ RSpec.describe CandidateNotifications::Content do
       .to eq('Your QVC appointment is on 04-11-2026.')
   end
 
+  it 'uses the wording a developer saved, filling in its values' do
+    # rubocop:disable Style/FormatStringToken -- a typed %{...} placeholder
+    CandidateNotificationSetting.row_for('qvc_appointment')
+                                .update!(title_en: 'Your QVC day', body_en: 'Come on %{date}.',
+                                         plain_body_en: 'Your day is booked.')
+    # rubocop:enable Style/FormatStringToken
+
+    expect(content('qvc_appointment', { 'date' => '04-11-2026' }))
+      .to eq(title: 'Your QVC day', body: 'Come on 04-11-2026.')
+    expect(content('qvc_appointment')[:body]).to eq('Your day is booked.')
+    expect(content('qvc_appointment', {}, locale: 'ur')[:body]).to eq('آپ کی QVC اپائنٹمنٹ بک ہو گئی ہے۔')
+  end
+
   it 'opens the screen for the message unless the notification names one' do
     expect(CandidateNotification.new(message_code: 'fee_pending').target).to eq('payment')
     expect(CandidateNotification.new(message_code: 'document_rejected', variables: { 'target' => 'status' }).target)

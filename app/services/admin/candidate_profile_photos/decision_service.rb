@@ -26,6 +26,7 @@ module Admin
           @candidate.profile_photo.purge_later if rejected?
           @candidate.record_profile_photo_review!(@decision, reviewer: @actor)
           create_audit_event!
+          notify_candidate
         end
 
         @candidate
@@ -34,6 +35,16 @@ module Admin
       private
 
       def rejected? = @decision == 'rejected'
+
+      def notify_candidate
+        assignment = @candidate.current_assignment
+        return unless assignment
+
+        CandidateNotifications::Record.call(
+          assignment:, message_code: "profile_photo_#{@decision}",
+          dedupe_key: "profile_photo:#{@candidate.id}:#{@candidate.profile_photo_reviewed_at.to_f}"
+        )
+      end
 
       def create_audit_event!
         AuditEvent.create!(
