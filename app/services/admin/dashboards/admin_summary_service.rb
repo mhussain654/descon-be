@@ -12,6 +12,8 @@ module Admin
     # assembles requires_attention from sections computed elsewhere in this
     # same call rather than recomputing them.
     class AdminSummaryService < ApplicationService
+      DOCUMENT_REVIEW_STATUSES = %w[pending_review verified rejected expired_pcc near_expiry_pcc].freeze
+
       def initialize(params: ActionController::Parameters.new, campaign_selection: nil)
         super()
         @params = params
@@ -57,7 +59,7 @@ module Admin
         DocumentReviewQueueQuery.new(
           scope: CandidateDocumentSubmission.where(candidate_assignment_id: assignment_ids),
           params: ActionController::Parameters.new
-        ).summary
+        ).summary.slice(*DOCUMENT_REVIEW_STATUSES)
       end
 
       def requires_attention(sections:, pending_actions:)
