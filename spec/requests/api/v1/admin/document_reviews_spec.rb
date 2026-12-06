@@ -179,6 +179,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
       summary = response.parsed_body.dig('meta', 'summary')
       expect(summary).to eq(
         'pending_review' => 2,
+        'partially_reviewed' => 0,
         'verified' => 0,
         'rejected' => 1,
         'expired_pcc' => 1,

@@ -244,6 +244,8 @@ components:
       properties:
         pending_review:
           type: integer
+        partially_reviewed:
+          type: integer
         verified:
           type: integer
         rejected:
@@ -252,7 +254,7 @@ components:
           type: integer
         near_expiry_pcc:
           type: integer
-      required: [pending_review, verified, rejected, expired_pcc, near_expiry_pcc]
+      required: [pending_review, partially_reviewed, verified, rejected, expired_pcc, near_expiry_pcc]
     AdminSummaryCount:
       type: object
       description: One zero-filled category/count pair, used by every `[{code, count}]`-shaped list summary.
@@ -11579,6 +11581,7 @@ paths:
                         total_pages: 1
                       summary:
                         pending_review: 1
+                        partially_reviewed: 1
                         verified: 0
                         rejected: 0
                         expired_pcc: 0
@@ -11620,6 +11623,7 @@ paths:
                         total_pages: 1
                       summary:
                         pending_review: 1
+                        partially_reviewed: 1
                         verified: 0
                         rejected: 0
                         expired_pcc: 0

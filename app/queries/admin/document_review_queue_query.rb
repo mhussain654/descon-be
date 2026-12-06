@@ -7,7 +7,7 @@ module Admin
       { submission_items: :candidate_document }
     ].freeze
 
-    SUMMARY_STATUSES = %w[pending_review verified rejected expired_pcc near_expiry_pcc].freeze
+    SUMMARY_STATUSES = %w[pending_review partially_reviewed verified rejected expired_pcc near_expiry_pcc].freeze
 
     attr_reader :pagination
 
