@@ -179,12 +179,18 @@ components:
   schemas:
     AdminOnboardingFee:
       type: object
-      required: [default_amount, override_amount, effective_amount, currency_code, version, assignment_id, locked, updated_at]
+      required: [default_amount, override_amount, effective_amount, kuickpay_voucher_fee, currency_code, version, assignment_id, locked, updated_at]
       properties:
         default_amount: { type: string, example: '26800.00' }
         override_amount:
           anyOf: [{ type: string, example: '25000.00' }, { type: 'null' }]
         effective_amount: { type: string, example: '25000.00' }
+        kuickpay_voucher_fee:
+          type: string
+          example: '60.00'
+          description: >-
+            KuickPay's fixed charge per voucher payment. A new voucher's amount is the fee plus this charge;
+            the fee amounts here never include it.
         currency_code: { type: string, example: PKR }
         version: { type: integer, minimum: 0 }
         assignment_id:
@@ -204,6 +210,14 @@ components:
               anyOf:
                 - { type: string, pattern: '^\d{1,8}(\.\d{1,2})?$', example: '26800.00' }
                 - { type: 'null' }
+            kuickpay_voucher_fee:
+              description: >-
+                Only on PATCH /api/v1/admin/onboarding_fee_setting, optional: KuickPay's charge per voucher, from 0
+                up to (not including) the fee, with at most two decimal places. Applies to vouchers created after
+                the change; open vouchers keep theirs.
+              type: string
+              pattern: '^\d{1,5}(\.\d{1,2})?$'
+              example: '60'
             expected_version: { type: integer, minimum: 0 }
             reason: { type: string, minLength: 1, maxLength: 500 }
     EnvelopeMeta:
@@ -217,6 +231,8 @@ components:
         pagination:
           $ref: '#/components/schemas/PaginationMeta'
         paid_total:
+          $ref: '#/components/schemas/AdminPaymentPaidTotal'
+        pending_total:
           $ref: '#/components/schemas/AdminPaymentPaidTotal'
         summary:
           description: >-
@@ -292,10 +308,11 @@ components:
     AdminPaymentPaidTotal:
       type: object
       description: >-
-        Present only on the admin payments index. The paid fees under every active filter
-        (including `filter[status]`): how many candidates paid, how many payments, and the
-        amount per currency. With `filter[paid_from]` and `filter[paid_to]` set to today it
-        shows who paid today.
+        Present only on the admin payments index, as `paid_total` (paid payments) and
+        `pending_total` (payments still checkout_pending). Under every active filter
+        (including `filter[status]`): how many candidates, how many payments, and the
+        amounts per currency. With `filter[paid_from]` and `filter[paid_to]` set to today,
+        `paid_total` shows who paid today.
       required: [candidate_count, payment_count, amounts]
       properties:
         candidate_count: { type: integer, minimum: 0 }
@@ -304,10 +321,12 @@ components:
           type: array
           items:
             type: object
-            required: [currency_code, amount]
+            required: [currency_code, amount, kuickpay_fee_amount, total_amount]
             properties:
               currency_code: { type: string, example: PKR }
-              amount: { type: string, example: '53600.00' }
+              amount: { type: string, example: '60000.00', description: The fees the company keeps, without KuickPay's voucher charges. }
+              kuickpay_fee_amount: { type: string, example: '120.00', description: KuickPay's voucher charges, kept by KuickPay. }
+              total_amount: { type: string, example: '60120.00', description: What candidates pay (amount plus kuickpay_fee_amount). }
     AdminPaymentStatusSummary:
       type: array
       description: >-
@@ -1482,7 +1501,16 @@ components:
           enum: [checkout_pending, paid, failed, cancelled]
         amount:
           type: string
-          example: '1500.00'
+          example: '30060.0'
+          description: What the candidate pays. For a voucher this includes KuickPay's charge.
+        fee_amount:
+          type: string
+          example: '30000.0'
+          description: The fee the company keeps (amount minus kuickpay_fee_amount).
+        kuickpay_fee_amount:
+          type: string
+          example: '60.0'
+          description: KuickPay's charge added to this voucher; 0.0 for other payments.
         currency_code:
           type: string
           example: PKR
@@ -5717,6 +5745,10 @@ paths:
         response; reusing it with different upload content, including a different PCC
         `issued_on` value, returns `409`. Clients must never send `expires_on`; the
         backend derives PCC expiry exactly six calendar months after `issued_on`.
+        A `gamca_medical_report` uploaded while the candidate is at "GAMCA/Wafid Medical
+        Pending" goes straight to staff review as a submission of its own, so the returned
+        item's `status` is `pending_review` and no separate submission call is needed.
+        Approving it does not change the candidate's stage.
       security:
         - candidateBearerAuth: []
       parameters:
@@ -11858,7 +11890,9 @@ paths:
         (never flagged), `open` (at least one unresolved finding), or `resolved` (every
         finding on this payment has been resolved). `meta.summary` returns a zero-filled
         count per payment status, scoped by every active filter except `filter[status]`.
-        `meta.paid_total` totals the paid fees under every active filter.
+        `meta.paid_total` totals the paid fees under every active filter, and
+        `meta.pending_total` the payments still checkout_pending; each splits the fees the
+        company keeps from KuickPay's voucher charges.
         Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
       security:
         - bearerAuth: []
@@ -11970,6 +12004,12 @@ paths:
                         amounts:
                           - currency_code: PKR
                             amount: '1500.00'
+                            kuickpay_fee_amount: '60.00'
+                            total_amount: '1560.00'
+                      pending_total:
+                        candidate_count: 0
+                        payment_count: 0
+                        amounts: []
                     errors: []
         '400':
           description: Unsupported filter or sort parameter

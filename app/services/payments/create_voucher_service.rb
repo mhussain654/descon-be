@@ -55,11 +55,14 @@ module Payments
       raise PaymentNotEligibleError.new(details: { blocking_reasons: eligibility.blocking_reasons })
     end
 
+    # The candidate pays the fee plus KuickPay's charge; the charge is kept on the payment so
+    # finance totals can leave it out (Payment#fee_amount).
     def create_payment!(assignment:)
+      kuickpay_fee_amount = Payments::FeeResolver.kuickpay_voucher_fee
       assignment.payments.create!(
         payment_type_code: 'onboarding_fee', status_code: 'checkout_pending',
-        amount: Payments::FeeResolver.amount(assignment), currency_code: @configuration.currency_code,
-        provider_code: provider.provider_code,
+        amount: Payments::FeeResolver.amount(assignment) + kuickpay_fee_amount, kuickpay_fee_amount:,
+        currency_code: @configuration.currency_code, provider_code: provider.provider_code,
         provider_order_id: "PAY-#{assignment.order_reference}-#{SecureRandom.hex(6).upcase}"
       )
     end

@@ -19,18 +19,27 @@ module Admin
       private
 
       def attributes
-        identity_attributes.merge(timestamp_attributes)
+        identity_attributes.merge(amount_attributes, timestamp_attributes)
       end
 
       def identity_attributes
         {
           id: @payment.public_id, candidate: serialized_candidate,
           payment_type_code: @payment.payment_type_code, status: @payment.status_code,
-          amount: @payment.amount.to_s('F'), currency_code: @payment.currency_code, provider: @payment.provider_code,
+          provider: @payment.provider_code,
           external_reference: @payment.external_reference, voucher_number: @payment.voucher_number,
           kuickpay_reference_number: @payment.kuickpay_reference_number,
           kuickpay_company_reference_number: @payment.kuickpay_company_reference_number,
           reconciliation_state: reconciliation_state
+        }
+      end
+
+      # `amount` is what the candidate pays; for a voucher it includes KuickPay's charge
+      # (`kuickpay_fee_amount`), and `fee_amount` is the fee without it.
+      def amount_attributes
+        {
+          amount: @payment.amount.to_s('F'), fee_amount: @payment.fee_amount.to_s('F'),
+          kuickpay_fee_amount: @payment.kuickpay_fee_amount.to_s('F'), currency_code: @payment.currency_code
         }
       end
 

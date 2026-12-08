@@ -18,6 +18,7 @@ en:
     errors:
       stale_fee: "The fee changed while you were editing. Reload and try again."
       fee_locked: "The fee cannot be changed during an active checkout or after payment."
+      kuickpay_voucher_fee_invalid: "KuickPay's charge must be 0 or more, and less than the fee."
       fee_amount_invalid: "Enter an amount greater than zero, below 100,000,000, with up to two decimal places."
       fee_reason_required: "Enter a reason for the fee change (up to 500 characters)."
       bad_request: "The request could not be processed."
@@ -273,7 +274,9 @@ en:
         status: "Status"
         cnic: "CNIC"
         payment_type: "Payment type"
-        amount: "Amount"
+        fee_amount: "Fee"
+        kuickpay_fee: "KuickPay fee"
+        amount: "Candidate pays"
         currency: "Currency"
         payment_status: "Payment status"
         provider: "Provider"

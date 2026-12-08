@@ -6,6 +6,8 @@ class OnboardingFeeSetting < ApplicationRecord
 
   validates :singleton_guard, inclusion: { in: [true] }
   validates :amount, numericality: { greater_than: 0, less_than: 100_000_000 }
+  # KuickPay's fixed charge per voucher payment, added on top of the fee when a voucher is created.
+  validates :kuickpay_voucher_fee, numericality: { greater_than_or_equal_to: 0, less_than: 100_000 }
 
   def self.current
     record = find_by(singleton_guard: true)

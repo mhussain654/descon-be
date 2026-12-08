@@ -131,15 +131,21 @@ module Candidates
 
       def persist_upload_and_advance_workflow(entries:, blobs:)
         ActiveRecord::Base.transaction do
-          uploaded_document = UploadPersistence.call(
-            candidate: @candidate,
-            requirement:,
-            files: entries.zip(blobs).map { |entry, blob| entry.slice(:side_code, :details).merge(blob:) },
-            context: persistence_context
-          )
+          uploaded_document = UploadPersistence.call(candidate: @candidate, requirement:,
+                                                     files: stored_files(entries, blobs), context: persistence_context)
           advance_workflow!
+          submit_medical_report!(uploaded_document)
           uploaded_document
         end
+      end
+
+      def stored_files(entries, blobs)
+        entries.zip(blobs).map { |entry, blob| entry.slice(:side_code, :details).merge(blob:) }
+      end
+
+      # A GAMCA report uploaded at the medical stage goes straight to review (MedicalReportSubmission).
+      def submit_medical_report!(document)
+        DocumentSubmissions::MedicalReportSubmission.call(candidate: @candidate, document:, request_id: @request_id)
       end
 
       def persistence_context

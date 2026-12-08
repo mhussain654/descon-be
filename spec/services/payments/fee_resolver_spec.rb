@@ -38,6 +38,18 @@ RSpec.describe Payments::FeeResolver do
     expect(described_class.amount(assignment)).to eq(BigDecimal('26800'))
   end
 
+  it "leaves KuickPay's voucher charge out of the fee, and adds it to what the candidate pays by voucher" do
+    OnboardingFeeSetting.current.update!(amount: '30000', kuickpay_voucher_fee: '60')
+    expect(described_class.voucher_amount(assignment)).to eq(BigDecimal('30060'))
+
+    create(:payment, candidate_assignment: assignment, amount: '90060', kuickpay_fee_amount: '60',
+                     status_code: 'checkout_pending', checkout_expires_at: 10.minutes.from_now)
+    OnboardingFeeSetting.current.update!(kuickpay_voucher_fee: '75')
+
+    expect(described_class.amount(assignment)).to eq(BigDecimal('90000'))
+    expect(described_class.voucher_amount(assignment)).to eq(BigDecimal('90060'))
+  end
+
   it 'does not carry an override to a later assignment' do
     assignment.update!(onboarding_fee_amount: '23000')
     later = create(:candidate_assignment, candidate: assignment.candidate)

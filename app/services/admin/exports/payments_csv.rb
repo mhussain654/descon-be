@@ -4,8 +4,8 @@ module Admin
   module Exports
     # The finance payments list as CSV, from the same row data the page shows.
     class PaymentsCsv < ListCsv
-      COLUMNS = %i[name file_number cnic payment_type amount currency payment_status provider external_reference
-                   voucher_number kuickpay_reference reconciliation paid_at created_at].freeze
+      COLUMNS = %i[name file_number cnic payment_type fee_amount kuickpay_fee amount currency payment_status provider
+                   external_reference voucher_number kuickpay_reference reconciliation paid_at created_at].freeze
 
       private
 
@@ -22,7 +22,8 @@ module Admin
       end
 
       def payment_cells(row)
-        [label(:payment_type, row[:payment_type_code]), row[:amount], row[:currency_code],
+        [label(:payment_type, row[:payment_type_code]), *row.values_at(:fee_amount, :kuickpay_fee_amount, :amount),
+         row[:currency_code],
          label(:payment_status, row[:status]), label(:provider, row[:provider])]
       end
 

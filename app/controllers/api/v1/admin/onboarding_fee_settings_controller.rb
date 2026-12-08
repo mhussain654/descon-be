@@ -22,7 +22,7 @@ module Api
         def setting = ::OnboardingFeeSetting.current
 
         def fee_params
-          params.expect(fee: %i[amount expected_version reason]).to_h.symbolize_keys
+          params.expect(fee: %i[amount kuickpay_voucher_fee expected_version reason]).to_h.symbolize_keys
         end
 
         def serialized(record)

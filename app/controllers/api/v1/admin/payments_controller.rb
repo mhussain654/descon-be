@@ -18,7 +18,7 @@ module Api
           render_collection(
             data: payments.map { |payment| ::Admin::Payments::PaymentSummarySerializer.new(payment).as_json },
             pagination: query.pagination,
-            meta: { applied_filters: query.applied_filters, summary: query.summary, paid_total: query.paid_total }
+            meta: list_meta(query)
           )
         end
 
@@ -36,6 +36,12 @@ module Api
         end
 
         private
+
+        # Filters, status counts, and the paid and pending money totals under those filters.
+        def list_meta(query)
+          { applied_filters: query.applied_filters, summary: query.summary, paid_total: query.paid_total,
+            pending_total: query.pending_total }
+        end
 
         # Scopes the payment table to what the current staff member is
         # authorized to view.

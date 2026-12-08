@@ -32,6 +32,7 @@ class Payment < ApplicationRecord
   validates :payment_type_code, :status_code, presence: true, format: { with: CODE_FORMAT }
   validates :currency_code, presence: true, format: { with: CURRENCY_FORMAT }
   validates :amount, numericality: { greater_than: 0 }
+  validates :kuickpay_fee_amount, numericality: { greater_than_or_equal_to: 0 }
   validates :external_reference, uniqueness: true, allow_blank: true
   validates :provider_code, format: { with: CODE_FORMAT }, allow_blank: true
   # Not voucher_number: a candidate's KuickPay vouchers share one Kuickpay ID (see KuickpayVoucherAdapter).
@@ -39,6 +40,10 @@ class Payment < ApplicationRecord
   validates :status_code, inclusion: { in: STATUS_CODES }
 
   scope :latest_first, -> { order(created_at: :desc, id: :desc) }
+
+  # The onboarding fee the company keeps: `amount` is what the candidate pays, which for a
+  # voucher includes KuickPay's own charge (`kuickpay_fee_amount`, kept by KuickPay).
+  def fee_amount = amount - kuickpay_fee_amount
 
   # True if the payment has been completed successfully.
   def paid? = status_code == 'paid'

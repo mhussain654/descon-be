@@ -58,19 +58,34 @@ module Admin
 
       # How many candidates paid, and how much, under every active filter: with
       # `paid_from`/`paid_to` set to today it answers "who paid today".
-      def paid_total
-        paid = apply_filters(apply_search(@scope.left_joins(candidate_assignment: :candidate)))
-               .where(status_code: 'paid').reorder(nil)
+      def paid_total = status_total('paid')
+
+      # The same for open vouchers and checkouts: fees still to come in.
+      def pending_total = status_total('checkout_pending')
+
+      private
+
+      def status_total(status_code)
+        payments = apply_filters(apply_search(@scope.left_joins(candidate_assignment: :candidate)))
+                   .where(status_code:).reorder(nil)
         {
-          candidate_count: paid.distinct.count('candidate_assignments.candidate_id'),
-          payment_count: paid.count,
-          amounts: paid.group(:currency_code).sum(:amount).sort.map do |currency_code, amount|
-            { currency_code:, amount: format('%.2f', amount) }
-          end
+          candidate_count: payments.distinct.count('candidate_assignments.candidate_id'),
+          payment_count: payments.count, amounts: money_totals(payments)
         }
       end
 
-      private
+      # Per currency: `amount` is the fees the company keeps, `kuickpay_fee_amount` KuickPay's
+      # voucher charges, and `total_amount` what candidates pay (the two together).
+      def money_totals(payments)
+        payments.group(:currency_code).pluck(:currency_code, Arel.sql('SUM(payments.amount)'),
+                                             Arel.sql('SUM(payments.kuickpay_fee_amount)'))
+                .sort.map do |currency_code, total, kuickpay_fee|
+          { currency_code:, amount: money(total - kuickpay_fee), kuickpay_fee_amount: money(kuickpay_fee),
+            total_amount: money(total) }
+        end
+      end
+
+      def money(value) = format('%.2f', value)
 
       def scope_without_status
         filter_values.except('status').reduce(apply_search(preloaded_scope)) do |s, (name, value)|

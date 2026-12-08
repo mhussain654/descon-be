@@ -57,9 +57,16 @@ module Payments
 
     def payment_attributes
       {
-        amount: Payments::FeeResolver.amount(@params.assignment),
+        amount: candidate_amount,
         currency_code: @params.configuration.currency_code
       }
+    end
+
+    # With vouchers on, the candidate is shown the voucher total, KuickPay's charge included.
+    def candidate_amount
+      return Payments::FeeResolver.voucher_amount(@params.assignment) if @params.voucher_available
+
+      Payments::FeeResolver.amount(@params.assignment)
     end
 
     def latest_payment

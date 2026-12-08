@@ -13,8 +13,18 @@ module Payments
                 .latest_first.first
     end
 
+    # The onboarding fee the company keeps, without KuickPay's voucher charge.
     def self.amount(assignment)
-      committed_payment(assignment)&.amount || assignment&.onboarding_fee_amount || OnboardingFeeSetting.current.amount
+      committed_payment(assignment)&.fee_amount || assignment&.onboarding_fee_amount ||
+        OnboardingFeeSetting.current.amount
     end
+
+    # What the candidate pays by voucher: an open or paid payment's own amount, otherwise
+    # the fee plus KuickPay's current charge per voucher (Payments::CreateVoucherService).
+    def self.voucher_amount(assignment)
+      committed_payment(assignment)&.amount || (amount(assignment) + kuickpay_voucher_fee)
+    end
+
+    def self.kuickpay_voucher_fee = OnboardingFeeSetting.current.kuickpay_voucher_fee
   end
 end

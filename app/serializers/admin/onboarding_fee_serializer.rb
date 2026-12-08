@@ -18,6 +18,7 @@ module Admin
         default_amount: money(@setting.amount),
         override_amount: @assignment&.onboarding_fee_amount && money(@assignment.onboarding_fee_amount),
         effective_amount: money(effective_amount),
+        kuickpay_voucher_fee: money(@setting.kuickpay_voucher_fee),
         currency_code: ::Payments::Configuration.new.currency_code
       }
     end

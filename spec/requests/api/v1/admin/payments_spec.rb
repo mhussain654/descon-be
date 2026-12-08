@@ -116,7 +116,8 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
       finance = create(:user, role: 'finance')
       travel_to Time.utc(2026, 11, 23, 7, 0) do # 12:00 on 23 Nov in Pakistan
         early = payment_for(full_name: 'Paid After Midnight', paid_at: Time.utc(2026, 11, 22, 19, 30)) # 00:30 PKT
-        noon = payment_for(full_name: 'Paid At Noon', amount: 26_800, paid_at: Time.utc(2026, 11, 23, 7, 0))
+        noon = payment_for(full_name: 'Paid At Noon', amount: 26_860, kuickpay_fee_amount: 60,
+                           paid_at: Time.utc(2026, 11, 23, 7, 0))
         payment_for(full_name: 'Paid Yesterday', paid_at: Time.utc(2026, 11, 22, 18, 30)) # 23:30 PKT on 22 Nov
         payment_for(full_name: 'Still Pending', status_code: 'checkout_pending', paid_at: nil)
 
@@ -126,7 +127,8 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
         expect(response.parsed_body['data'].pluck('id')).to contain_exactly(early.public_id, noon.public_id)
         expect(response.parsed_body.dig('meta', 'paid_total')).to eq(
           'candidate_count' => 2, 'payment_count' => 2,
-          'amounts' => [{ 'currency_code' => 'PKR', 'amount' => '28300.00' }]
+          'amounts' => [{ 'currency_code' => 'PKR', 'amount' => '28300.00', 'kuickpay_fee_amount' => '60.00',
+                          'total_amount' => '28360.00' }]
         )
       end
     end
@@ -139,11 +141,30 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
       get '/api/v1/admin/payments', headers: auth_headers(finance)
       expect(response.parsed_body.dig('meta', 'paid_total'))
         .to eq('candidate_count' => 1, 'payment_count' => 1,
-               'amounts' => [{ 'currency_code' => 'PKR', 'amount' => '1500.00' }])
+               'amounts' => [{ 'currency_code' => 'PKR', 'amount' => '1500.00', 'kuickpay_fee_amount' => '0.00',
+                               'total_amount' => '1500.00' }])
 
       get '/api/v1/admin/payments', params: { search: 'nobody-matches' }, headers: auth_headers(finance)
       expect(response.parsed_body.dig('meta', 'paid_total'))
         .to eq('candidate_count' => 0, 'payment_count' => 0, 'amounts' => [])
+    end
+
+    it "totals the fees still pending, apart from KuickPay's voucher charges, and shows each payment's split" do
+      finance = create(:user, role: 'finance')
+      open_voucher = payment_for(status_code: 'checkout_pending', paid_at: nil, amount: 30_060, kuickpay_fee_amount: 60)
+      payment_for(full_name: 'Second Pending', status_code: 'checkout_pending', paid_at: nil, amount: 30_000)
+      payment_for(status_code: 'paid')
+
+      get '/api/v1/admin/payments', headers: auth_headers(finance)
+
+      expect(response.parsed_body.dig('meta', 'pending_total')).to eq(
+        'candidate_count' => 2, 'payment_count' => 2,
+        'amounts' => [{ 'currency_code' => 'PKR', 'amount' => '60000.00', 'kuickpay_fee_amount' => '60.00',
+                        'total_amount' => '60060.00' }]
+      )
+      row = response.parsed_body['data'].find { |item| item['id'] == open_voucher.public_id }
+      expect(row.slice('amount', 'fee_amount', 'kuickpay_fee_amount'))
+        .to eq('amount' => '30060.0', 'fee_amount' => '30000.0', 'kuickpay_fee_amount' => '60.0')
     end
 
     it 'rejects a malformed or reversed paid date range' do

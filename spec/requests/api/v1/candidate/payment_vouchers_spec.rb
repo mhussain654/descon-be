@@ -51,6 +51,25 @@ RSpec.describe 'API V1 Candidate Payment Vouchers', type: :request do
       end
     end
 
+    it "adds KuickPay's charge to the voucher and shows the candidate only the total" do
+      OnboardingFeeSetting.current.update!(kuickpay_voucher_fee: '60')
+      ready_for_payment
+      with_kuickpay_voucher_configured do
+        get '/api/v1/candidate/payment', headers: candidate_headers
+        expect(response.parsed_body.dig('data', 'amount')).to eq('1560.0')
+
+        stub_kuickpay_hybrid
+        post_voucher
+
+        expect(response.parsed_body.dig('data', 'payment', 'amount')).to eq('1560.0')
+        expect(Payment.last).to have_attributes(amount: BigDecimal('1560'), kuickpay_fee_amount: BigDecimal('60'),
+                                                fee_amount: BigDecimal('1500'))
+        OnboardingFeeSetting.current.update!(kuickpay_voucher_fee: '75')
+        get '/api/v1/candidate/payment', headers: candidate_headers
+        expect(response.parsed_body.dig('data', 'amount')).to eq('1560.0')
+      end
+    end
+
     it 'returns the same code, not a second one, when asked again' do
       ready_for_payment
       with_kuickpay_voucher_configured do

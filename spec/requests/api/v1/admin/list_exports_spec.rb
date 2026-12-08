@@ -92,7 +92,8 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
     end
 
     it 'downloads the filtered payments with the full CNIC' do
-      payment = payment_for('Zainab Bibi', status_code: 'checkout_pending', external_reference: 'EXT-1')
+      payment = payment_for('Zainab Bibi', status_code: 'checkout_pending', external_reference: 'EXT-1',
+                                           amount: 30_060, kuickpay_fee_amount: 60)
       payment_for('Filtered Out', status_code: 'failed')
 
       export('payments', create(:user, role: 'finance'), { filter: { status: 'checkout_pending' } })
@@ -101,7 +102,8 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
       record = exported_records.sole
       expect(record).to include('Name' => 'Zainab Bibi', 'Reference' => 'EXT-1',
                                 'Payment status' => 'Checkout pending', 'Payment type' => 'Onboarding fee',
-                                'Reconciliation' => 'Clean', 'Amount' => payment.amount.to_s('F'))
+                                'Reconciliation' => 'Clean', 'Fee' => '30000.0', 'KuickPay fee' => '60.0',
+                                'Candidate pays' => '30060.0')
       expect(record['CNIC']).to eq(payment.candidate_assignment.candidate.cnic)
       expect(export_audit('payments_exported').metadata).to eq('row_count' => 1, 'filter_codes' => ['status'])
     end

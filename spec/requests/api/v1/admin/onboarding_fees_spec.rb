@@ -88,6 +88,32 @@ RSpec.describe 'API V1 Admin Onboarding Fees', type: :request do
     expect(AuditEvent.find_by!(action_code: 'default_fee_updated').metadata['reason']).to eq('New standard fee')
   end
 
+  it "sets KuickPay's voucher charge with the default fee, and audits the change" do
+    patch '/api/v1/admin/onboarding_fee_setting',
+          params: { fee: { amount: '30000', kuickpay_voucher_fee: '60', expected_version: 0,
+                           reason: 'KuickPay charge' } }.to_json,
+          headers: headers
+
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body['data']).to include('default_amount' => '30000.00', 'kuickpay_voucher_fee' => '60.00')
+    changes = AuditEvent.find_by!(action_code: 'default_fee_updated').metadata['changes']
+    expect(changes['kuickpay_voucher_fee'].map(&:to_d)).to eq([0, 60])
+  end
+
+  it 'rejects a KuickPay charge that is negative, not money, or not below the fee' do
+    auth = headers
+    ['-1', '60.555', '30000'].each do |charge|
+      patch '/api/v1/admin/onboarding_fee_setting',
+            params: { fee: { amount: '30000', kuickpay_voucher_fee: charge, expected_version: 0,
+                             reason: 'KuickPay charge' } }.to_json,
+            headers: auth
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('fee.kuickpay_voucher_fee')
+    end
+
+    expect(OnboardingFeeSetting.current.kuickpay_voucher_fee).to eq(0)
+  end
+
   it 'sets an override before the candidate reaches the fee stage' do
     update_fee('25000')
 
