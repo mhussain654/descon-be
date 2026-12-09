@@ -99,7 +99,11 @@ builds and shows in the history on its own. The parts of one request share a
 `group_id`: the history lists them together under a heading of their own --
 when, who, which documents, how many candidates and files, and "1 of 2 ready"
 -- with part 1 first, shaded alike with a coloured bar down the start and
-labelled "Part 1 of 2". Once every part is ready the heading offers **Download
+labelled "Part 1 of 2" where a single ZIP shows its date. On a phone the heading
+and its parts are drawn as one card with the same coloured bar, and each ready
+part has **Download ZIP** and **Delete** side by side at equal width; on a wide
+screen the two buttons share one line, and below that they stack at equal
+width. Once every part is ready the heading offers **Download
 all 2 files**, which starts each file's download in turn through its own
 five-minute link (the browser may ask once to allow multiple downloads). The
 ZIPs cannot be merged: one ZIP holds at most 200 candidates.
