@@ -41,7 +41,7 @@ RSpec.describe 'API V1 Admin AI Call Operational Settings', type: :request do
 
     it 'forbids admin and other staff: the call limits are developer-only' do
       %w[admin hr].each do |role|
-        get '/api/v1/admin/ai_call_operational_settings', headers: auth_headers(create(:user, role:))
+        get '/api/v1/admin/ai_call_operational_settings', headers: auth_headers(create_staff_persona(role))
 
         expect(response).to have_http_status(:forbidden)
       end
@@ -89,7 +89,7 @@ RSpec.describe 'API V1 Admin AI Call Operational Settings', type: :request do
     end
 
     it 'forbids a staff member without manage_ai_call_settings' do
-      hr = create(:user, role: 'hr')
+      hr = create(:user, role: 'executive')
 
       patch '/api/v1/admin/ai_call_operational_settings',
             params: { ai_call_operational_setting: { daily_outbound_call_limit: 50 } }.to_json,

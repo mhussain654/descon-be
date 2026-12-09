@@ -23,8 +23,7 @@ RSpec.describe 'API V1 Admin Boarding Pass Rejections', type: :request do
   let(:path) { "/api/v1/admin/candidates/#{candidate.public_id}/flight_detail/boarding_pass_rejection" }
   let(:reason) { 'This is a ticket, not a boarding pass. Please upload the boarding pass from check-in.' }
 
-  def staff_headers(role: 'hr')
-    user = create(:user, role:)
+  def staff_headers(user: create(:user, role: 'executive'))
     post '/api/v1/auth/login', params: { auth: { email: user.email, password: 'Password123!' } }
     { 'Authorization' => "Bearer #{response.parsed_body.dig('data', 'access_token')}" }
   end
@@ -100,7 +99,7 @@ RSpec.describe 'API V1 Admin Boarding Pass Rejections', type: :request do
     end
 
     it 'is refused to staff who neither review documents nor manage the workflow' do
-      reject(headers: staff_headers(role: 'management'))
+      reject(headers: staff_headers(user: create(:user, :management)))
 
       expect(response).to have_http_status(:forbidden)
       expect(detail.reload).not_to be_boarding_pass_rejected

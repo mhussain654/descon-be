@@ -30,7 +30,7 @@ RSpec.describe Admin::AuditEventMetadataSanitizer do
     end
 
     it 'never renders a nested object, even under an approved-looking key' do
-      result = described_class.sanitize('metadata_code' => { 'role' => 'admin', 'staff_state' => 'active' })
+      result = described_class.sanitize('metadata_code' => { 'role' => 'super_user', 'staff_state' => 'active' })
 
       expect(result['metadata_code']).to eq('(unavailable)')
     end
@@ -57,12 +57,12 @@ RSpec.describe Admin::AuditEventMetadataSanitizer do
     end
 
     it 'shows before/after values field by field, masking identity numbers' do
-      result = described_class.sanitize('before' => { 'role' => 'hr', 'cnic' => '3520212345671' },
-                                        'after' => { 'role' => 'admin', 'cnic' => '3520212345679' },
+      result = described_class.sanitize('before' => { 'role' => 'executive', 'cnic' => '3520212345671' },
+                                        'after' => { 'role' => 'super_user', 'cnic' => '3520212345679' },
                                         'status_code' => 'role_updated')
 
-      expect(result).to eq('before' => { 'role' => 'hr', 'cnic' => '*********5671' },
-                           'after' => { 'role' => 'admin', 'cnic' => '*********5679' },
+      expect(result).to eq('before' => { 'role' => 'executive', 'cnic' => '*********5671' },
+                           'after' => { 'role' => 'super_user', 'cnic' => '*********5679' },
                            'status_code' => 'role_updated')
     end
 

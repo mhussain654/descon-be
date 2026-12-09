@@ -17,7 +17,7 @@ RSpec.describe Admin::SmsTemplatePolicy do
 
     it 'denies every other role' do
       %w[admin hr mps finance management].each do |role|
-        actor = create(:user, role:)
+        actor = create_staff_persona(role)
         expect(described_class.new(actor, SmsTemplate).index?).to be(false)
         expect(described_class.new(actor, SmsTemplate).update?).to be(false)
       end
@@ -33,7 +33,7 @@ RSpec.describe Admin::SmsTemplatePolicy do
       template = create(:sms_template)
 
       expect(described_class::Scope.new(create(:user, role: 'developer'), SmsTemplate).resolve).to include(template)
-      expect(described_class::Scope.new(create(:user, role: 'admin'), SmsTemplate).resolve).to be_empty
+      expect(described_class::Scope.new(create(:user, role: 'super_user'), SmsTemplate).resolve).to be_empty
     end
   end
 end

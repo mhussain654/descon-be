@@ -118,7 +118,7 @@ RSpec.describe 'API V1 Admin Candidate Manual Payments', type: :request do
   it 'is for developers only' do
     open_voucher
     %w[admin finance].each do |role|
-      post path, params: valid_params, headers: headers_for(create(:user, role:))
+      post path, params: valid_params, headers: headers_for(create_staff_persona(role))
       expect(response).to have_http_status(:forbidden), role
     end
     expect(Payment.where(status_code: 'paid')).to be_empty

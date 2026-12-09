@@ -30,7 +30,7 @@ RSpec.describe 'Candidate notifications raised by staff decisions and payments' 
     create(:candidate_bank_detail, candidate_assignment: assignment)
 
     Admin::CandidateBankDetails::DecisionService.call(
-      actor: create(:user, role: 'finance'), candidate:, decision: 'verified', rejection_reason: nil,
+      actor: create(:user, role: 'executive'), candidate:, decision: 'verified', rejection_reason: nil,
       request_id: 'req-bank'
     )
 

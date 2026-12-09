@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 RSpec.describe TrainingVideos::DirectUploadTicketService do
-  let(:owner) { create(:user, role: 'admin') }
+  let(:owner) { create(:user, role: 'super_user') }
   let(:valid_params) do
     { filename: 'airport.mp4', byte_size: 1.megabyte, content_type: 'video/mp4',
       checksum: Digest::MD5.base64digest('sample') }

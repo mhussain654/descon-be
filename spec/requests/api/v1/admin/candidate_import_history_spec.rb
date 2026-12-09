@@ -20,10 +20,10 @@ RSpec.describe 'API V1 Admin Candidate Import History', type: :request do
   end
 
   it 'lists only the authenticated actor batches with filters and pagination' do
-    actor = create(:user, role: 'hr', password: 'Password123!')
+    actor = create(:user, role: 'executive', password: 'Password123!')
     own_batch = create(:candidate_import_batch, actor:, status: 'failed', template_version: 'v2')
     own_batch.update!(created_at: Time.zone.parse('2026-09-01 12:00:00 UTC'))
-    create(:candidate_import_batch, actor: create(:user, role: 'hr'), status: 'failed', template_version: 'v2')
+    create(:candidate_import_batch, actor: create(:user, role: 'executive'), status: 'failed', template_version: 'v2')
 
     get '/api/v1/admin/candidate_imports', params: {
       filter: { status: 'failed', actor_id: actor.public_id, template_version: 'v2', created_from: '2026-09-01' },
@@ -35,11 +35,11 @@ RSpec.describe 'API V1 Admin Candidate Import History', type: :request do
     expect(response.parsed_body.dig('meta', 'pagination')).to include('page' => 1, 'per_page' => 1, 'total_count' => 1)
     expect(response.headers['Cache-Control']).to eq('private, no-store')
     expect(response.parsed_body.dig('data', 0, 'imported_by'))
-      .to eq('id' => actor.public_id, 'role' => 'hr', 'name' => actor.name)
+      .to eq('id' => actor.public_id, 'role' => 'executive', 'name' => actor.name)
   end
 
   it 'includes a zero-filled batch-status summary in meta' do
-    actor = create(:user, role: 'hr', password: 'Password123!')
+    actor = create(:user, role: 'executive', password: 'Password123!')
     create(:candidate_import_batch, actor:, status: 'completed')
     create(:candidate_import_batch, actor:, status: 'failed')
 
@@ -58,7 +58,7 @@ RSpec.describe 'API V1 Admin Candidate Import History', type: :request do
   end
 
   it 'returns a safe detail, localized error export, and no encrypted payload or token data' do
-    actor = create(:user, role: 'hr', password: 'Password123!')
+    actor = create(:user, role: 'executive', password: 'Password123!')
     batch = create(:candidate_import_batch, actor:)
     row_result = create(
       :candidate_import_row_result,
@@ -91,7 +91,7 @@ RSpec.describe 'API V1 Admin Candidate Import History', type: :request do
   end
 
   it 'reports how many accepted rows the import job has not processed yet, for progress' do
-    actor = create(:user, role: 'hr', password: 'Password123!')
+    actor = create(:user, role: 'executive', password: 'Password123!')
     batch = create(:candidate_import_batch, actor:, status: 'processing', accepted_rows: 3)
     create_list(:candidate_import_row_result, 2, candidate_import_batch: batch, status: 'accepted')
     create(:candidate_import_row_result, candidate_import_batch: batch, status: 'committed')
@@ -102,20 +102,20 @@ RSpec.describe 'API V1 Admin Candidate Import History', type: :request do
   end
 
   it 'prevents access to another actor batch and unauthorized staff' do
-    owner = create(:user, role: 'hr', password: 'Password123!')
-    other = create(:user, role: 'hr', password: 'Password123!')
+    owner = create(:user, role: 'executive', password: 'Password123!')
+    other = create(:user, role: 'executive', password: 'Password123!')
     batch = create(:candidate_import_batch, actor: owner)
 
     get "/api/v1/admin/candidate_imports/#{batch.public_id}", headers: headers_for(other)
     expect(response).to have_http_status(:not_found)
 
-    unauthorized = create(:user, role: 'mps', password: 'Password123!')
+    unauthorized = create_staff_without('manage_candidates', 'mps', password: 'Password123!')
     get '/api/v1/admin/candidate_imports', headers: headers_for(unauthorized)
     expect(response).to have_http_status(:forbidden)
   end
 
   it 'retries a failed batch once and safely replays the idempotent request' do
-    actor = create(:user, role: 'hr', password: 'Password123!')
+    actor = create(:user, role: 'executive', password: 'Password123!')
     batch = create(:candidate_import_batch, actor:, status: 'failed', enqueued_at: 1.hour.ago)
     headers = headers_for(actor, idempotency_key: 'candidate-import-retry-1')
 

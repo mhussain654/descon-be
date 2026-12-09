@@ -27,7 +27,7 @@ RSpec.describe CandidateWorkflows::AutomaticTransitionService do
       }
 
       if status_code == 'verified'
-        attributes[:verified_by] = create(:user, role: 'admin')
+        attributes[:verified_by] = create(:user, role: 'super_user')
         attributes[:verified_at] = Time.current
       end
 
@@ -141,7 +141,7 @@ RSpec.describe CandidateWorkflows::AutomaticTransitionService do
       first_document = assignment.candidate_documents.current_version.order(:id).first
       first_document.update!(
         status_code: 'rejected',
-        verified_by: create(:user, role: 'admin'),
+        verified_by: create(:user, role: 'super_user'),
         verified_at: Time.current,
         rejection_reason: 'Document is unreadable.'
       )
@@ -160,7 +160,7 @@ RSpec.describe CandidateWorkflows::AutomaticTransitionService do
       described_class.call(
         candidate:,
         event: :documents_reviewed,
-        actor: create(:user, role: 'admin'),
+        actor: create(:user, role: 'super_user'),
         request_id: 'auto-doc-review-2'
       )
 

@@ -18,7 +18,8 @@ RSpec.describe Api::V1::ProtectedStaffController, type: :controller do
   end
 
   it 'raises when a protected action forgets to authorize' do
-    user = create(:user, role: 'admin', email: 'controller-missing-authorize@example.com', password: 'Password123!')
+    user = create(:user, role: 'super_user', email: 'controller-missing-authorize@example.com',
+                         password: 'Password123!')
     session = create(:session, user:)
     token = Authentication::TokenIssuer.call(user:, session:)
 

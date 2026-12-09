@@ -10,11 +10,11 @@ RSpec.describe Admin::CandidateWorkflowPolicy do
   let(:candidate) { create(:candidate) }
 
   it 'allows workflow reads for workflow-view roles and writes only for workflow-manage roles' do
-    admin = create(:user, role: 'admin')
-    hr = create(:user, role: 'hr')
-    mps = create(:user, role: 'mps')
-    finance = create(:user, role: 'finance')
-    management = create(:user, role: 'management')
+    admin = create(:user, role: 'super_user')
+    hr = create(:user, role: 'executive')
+    mps = create(:user, role: 'business_unit_admin')
+    finance = create(:user, :finance)
+    management = create(:user, :management)
 
     expect(described_class.new(admin, candidate).show?).to be(true)
     expect(described_class.new(admin, candidate).history?).to be(true)
@@ -31,7 +31,7 @@ RSpec.describe Admin::CandidateWorkflowPolicy do
     expect(described_class.new(hr, candidate).show?).to be(true)
     expect(described_class.new(hr, candidate).history?).to be(true)
     expect(described_class.new(hr, candidate).index_transitions?).to be(true)
-    expect(described_class.new(hr, candidate).create_transition?).to be(false)
+    expect(described_class.new(hr, candidate).create_transition?).to be(true)
     expect(described_class.new(hr, candidate).access?).to be(true)
 
     expect(described_class.new(finance, candidate).show?).to be(true)
@@ -48,9 +48,11 @@ RSpec.describe Admin::CandidateWorkflowPolicy do
   end
 
   it 'lets document reviewers and workflow managers reject a boarding pass, and no one else' do
-    allowed = %w[admin hr mps].map { |role| described_class.new(create(:user, role:), candidate).reject_boarding_pass? }
+    allowed = %w[admin hr mps].map do |role|
+      described_class.new(create_staff_persona(role), candidate).reject_boarding_pass?
+    end
     refused = %w[finance management].map do |role|
-      described_class.new(create(:user, role:), candidate).reject_boarding_pass?
+      described_class.new(create_staff_persona(role), candidate).reject_boarding_pass?
     end
 
     expect(allowed).to all(be(true))

@@ -23,6 +23,7 @@ RSpec.describe Candidates::DocumentSubmissions::SubmitService do
     CandidateAssignment.delete_all
     CandidateConsent.delete_all
     Candidate.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     example.run
   ensure
@@ -42,6 +43,7 @@ RSpec.describe Candidates::DocumentSubmissions::SubmitService do
     CandidateAssignment.delete_all
     CandidateConsent.delete_all
     Candidate.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 

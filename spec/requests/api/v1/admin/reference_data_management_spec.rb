@@ -59,7 +59,7 @@ RSpec.describe 'API V1 Admin Reference Data management', type: :request do
   end
 
   it 'keeps the full list from staff who only use the lookups' do
-    hr = create(:user, role: 'hr')
+    hr = create(:user, role: 'executive')
     get '/api/v1/admin/crafts', params: { include_retired: 'true' },
                                 headers: { 'Authorization' => "Bearer #{access_token_for(hr)}" }
 

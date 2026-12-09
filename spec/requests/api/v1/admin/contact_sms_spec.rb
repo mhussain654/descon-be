@@ -11,7 +11,8 @@ RSpec.describe 'API V1 Admin Contact SMS', type: :request do
   end
 
   let(:developer) { create(:user, role: 'developer') }
-  let(:admin) { create(:user, role: 'admin') }
+  # Staff without the bulk communications module: an Executive, by default.
+  let(:admin) { create(:user, role: 'executive') }
 
   def headers(user, extra = {})
     post '/api/v1/auth/login', params: { auth: { email: user.email, password: 'Password123!' } }
@@ -115,7 +116,7 @@ RSpec.describe 'API V1 Admin Contact SMS', type: :request do
       expect(response.parsed_body.dig('errors', 0, 'field')).to eq('sms_contact_import.group_id')
     end
 
-    it 'is refused to staff without send_contact_sms, admin included' do
+    it 'is refused to staff without send_contact_sms, an Executive included' do
       upload(admin, csv_file("mobile\n03001112222\n"))
 
       expect(response).to have_http_status(:forbidden)

@@ -5,7 +5,7 @@ require 'rails_helper'
 # Country-specific prerequisites and evidence (BE PR 3), plus the hold-and-re-decide
 # behaviour of negative medical and visa outcomes.
 RSpec.describe CandidateWorkflows::TransitionService do
-  let(:actor) { create(:user, role: 'mps') }
+  let(:actor) { create(:user, role: 'business_unit_admin') }
 
   before { ensure_staff_authorization_reference_data! }
 

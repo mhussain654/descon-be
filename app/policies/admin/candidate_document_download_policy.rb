@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 module Admin
-  # The Download documents page and a candidate's own documents ZIP: the
-  # developer-only `download_candidate_documents` until a developer gives it
-  # to another role, since a ZIP holds many passports and CNICs.
+  # The Download documents page and a candidate's own documents ZIP: write on
+  # the bulk downloads module (`download_candidate_documents`), which an
+  # Executive lacks by default, since a ZIP holds many passports and CNICs.
+  # Deleting a ZIP takes delete on that module.
   class CandidateDocumentDownloadPolicy < ApplicationPolicy
     def index? = allowed?
     def show? = allowed?

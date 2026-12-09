@@ -31,6 +31,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
     CandidateConsent.delete_all
     Candidate.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     example.run
   ensure
@@ -54,6 +55,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
     CandidateConsent.delete_all
     Candidate.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 
@@ -90,7 +92,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
   end
 
   it 'shows the flight detail with private no-store headers, empty before recording' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_ready_to_fly
 
     get "/api/v1/admin/candidates/#{candidate.public_id}/flight_detail",
@@ -102,7 +104,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
   end
 
   it 'records flight details through the canonical transition path and replays identical retries' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = candidate_ready_to_fly
     token = access_token_for(actor)
 
@@ -137,7 +139,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
 
     post "/api/v1/admin/candidates/#{candidate.public_id}/flight_detail",
          params: { candidate_flight_detail: flight_detail_payload(flight_date: '2026-09-20T14:30') },
-         headers: { 'Authorization' => "Bearer #{access_token_for(create(:user, role: 'mps'))}",
+         headers: { 'Authorization' => "Bearer #{access_token_for(create(:user, role: 'business_unit_admin'))}",
                     'Idempotency-Key' => 'flight-local-time' }
 
     expect(response).to have_http_status(:created)
@@ -151,7 +153,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
 
     post "/api/v1/admin/candidates/#{candidate.public_id}/flight_detail",
          params: { candidate_flight_detail: flight_detail_payload.except(:sector) },
-         headers: { 'Authorization' => "Bearer #{access_token_for(create(:user, role: 'mps'))}",
+         headers: { 'Authorization' => "Bearer #{access_token_for(create(:user, role: 'business_unit_admin'))}",
                     'Idempotency-Key' => 'flight-no-route' }
 
     expect(response).to have_http_status(:created)
@@ -159,7 +161,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
   end
 
   it 'requires the ticket file and validates required fields and flight date format' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_ready_to_fly
     token = access_token_for(actor)
 
@@ -179,7 +181,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
   end
 
   it 'mobilizes the candidate through the canonical transition path with immutable audit history' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = candidate_ready_to_fly
     token = access_token_for(actor)
 
@@ -224,7 +226,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
   end
 
   it 'rejects a mobilization date before the flight date, deterministically' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_ready_to_fly
     token = access_token_for(actor)
 
@@ -246,7 +248,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
   end
 
   it 'rejects a mobilization date later than today, since mobilization is recorded after the flight' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = candidate_ready_to_fly
     token = access_token_for(actor)
 
@@ -270,7 +272,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
   end
 
   it 'requires manage_workflow permission and blocks stale mobilization state' do
-    actor = create(:user, role: 'finance')
+    actor = create_staff_without('manage_workflow')
     candidate, = candidate_ready_to_fly
 
     post "/api/v1/admin/candidates/#{candidate.public_id}/flight_detail",
@@ -279,7 +281,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
 
     expect(response).to have_http_status(:forbidden)
 
-    mps_actor = create(:user, role: 'mps')
+    mps_actor = create(:user, role: 'business_unit_admin')
     token = access_token_for(mps_actor)
     post "/api/v1/admin/candidates/#{candidate.public_id}/flight_detail",
          params: { candidate_flight_detail: flight_detail_payload },
@@ -313,7 +315,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
   end
 
   it 'provides short-lived authorized access to the ticket for both staff and the candidate themselves' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_ready_to_fly
     token = access_token_for(actor)
 
@@ -340,7 +342,7 @@ RSpec.describe 'API V1 Admin Candidate Flight Details', type: :request do
   end
 
   it 'lets the candidate view their own flight details but never the ticket URL directly' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_ready_to_fly
 
     post "/api/v1/admin/candidates/#{candidate.public_id}/flight_detail",

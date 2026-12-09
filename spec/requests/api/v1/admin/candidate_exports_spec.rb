@@ -9,7 +9,7 @@ RSpec.describe 'API V1 Admin Candidate Export', type: :request do
     ensure_canonical_workflow_stages!
   end
 
-  let(:actor) { create(:user, role: 'hr') }
+  let(:actor) { create(:user, role: 'executive') }
   let(:headers) { auth_headers(actor) }
 
   def auth_headers(user)
@@ -140,10 +140,7 @@ RSpec.describe 'API V1 Admin Candidate Export', type: :request do
   end
 
   it 'requires a candidate-view permission' do
-    role_permissions = RolePermission.joins(:role, :permission)
-                                     .where(roles: { code: 'hr' },
-                                            permissions: { code: %w[view_candidates manage_candidates] })
-    role_permissions.destroy_all
+    revoke_permission!('executive', 'view_candidates')
 
     export
 

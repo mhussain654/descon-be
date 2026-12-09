@@ -63,6 +63,7 @@ RSpec.describe 'API V1 Admin Reference Data', type: :request do
     AuthenticationEvent.where(user_id: ids).delete_all
     RefreshToken.where(session_id: sessions.select(:id)).delete_all
     sessions.delete_all
+    UserModuleLevel.where(user_id: ids).delete_all
     User.where(id: ids).delete_all
   end
 
@@ -72,15 +73,9 @@ RSpec.describe 'API V1 Admin Reference Data', type: :request do
     response.parsed_body.dig('data', 'access_token')
   end
 
-  def strip_permission!(role_code, permission_code)
-    RolePermission.joins(:role, :permission)
-                  .find_by!(roles: { code: role_code }, permissions: { code: permission_code })
-                  .destroy!
-  end
-
   describe 'GET /api/v1/admin/countries' do
     it 'lists active countries with localized names, ordered by code, excluding inactive ones' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       create(:country, code: 'zzz_ref_test', name_en: 'Zed Country')
       create(:country, code: 'aaa_ref_test', name_en: 'A Country')
       create(:country, code: 'inactive_ref_test', name_en: 'Inactive Country', active: false)
@@ -99,8 +94,7 @@ RSpec.describe 'API V1 Admin Reference Data', type: :request do
     end
 
     it 'is forbidden for a staff role with neither view_candidates nor manage_candidates' do
-      strip_permission!('finance', 'view_candidates')
-      actor = create(:user, role: 'finance')
+      actor = create_staff_without('view_candidates')
 
       get '/api/v1/admin/countries', headers: { 'Authorization' => "Bearer #{access_token_for(actor)}" }
 
@@ -110,7 +104,7 @@ RSpec.describe 'API V1 Admin Reference Data', type: :request do
 
   describe 'GET /api/v1/admin/projects' do
     it 'lists active projects with localized names' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       create(:project, code: 'proj_ref_test', name_en: 'Test Project')
 
       get '/api/v1/admin/projects', headers: { 'Authorization' => "Bearer #{access_token_for(actor)}" }
@@ -122,7 +116,7 @@ RSpec.describe 'API V1 Admin Reference Data', type: :request do
 
   describe 'GET /api/v1/admin/crafts' do
     it 'lists active crafts with localized names' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       create(:craft, code: 'craft_ref_test', name_en: 'Test Craft')
 
       get '/api/v1/admin/crafts', headers: { 'Authorization' => "Bearer #{access_token_for(actor)}" }
@@ -220,7 +214,7 @@ RSpec.describe 'API V1 Admin Reference Data', type: :request do
     end
 
     it 'does not allow a view-only staff member to mutate reference data' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
 
       headers = {
         'Authorization' => "Bearer #{access_token_for(actor)}",
@@ -234,16 +228,16 @@ RSpec.describe 'API V1 Admin Reference Data', type: :request do
       expect(Project.find_by(code: 'mps_302_project')).to be_nil
     end
 
-    it 'keeps managing reference data from HR and admins (developer-only)' do
-      %w[hr admin].each do |role|
+    it 'keeps managing reference data from staff without the reference data module' do
+      %w[hr mps].each do |role|
         post '/api/v1/admin/countries',
              params: { reference_data: { code: "#{role}_country", name_en: 'Country', name_ur: 'ملک' } },
-             headers: { 'Authorization' => "Bearer #{access_token_for(create(:user, role:))}",
+             headers: { 'Authorization' => "Bearer #{access_token_for(create_staff_persona(role))}",
                         'Idempotency-Key' => role }
 
         expect(response).to have_http_status(:forbidden)
       end
-      expect(Country.where(code: %w[hr_country admin_country])).to be_empty
+      expect(Country.where(code: %w[hr_country mps_country])).to be_empty
     end
   end
 end

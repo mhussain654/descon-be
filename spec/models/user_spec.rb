@@ -14,6 +14,10 @@ RSpec.describe User, type: :model do
   end
 
   it { is_expected.to have_many(:sessions).dependent(:destroy) }
+  it { is_expected.to have_many(:module_levels).class_name('UserModuleLevel').dependent(:destroy) }
+  it { is_expected.to have_many(:country_scopes).class_name('UserCountryScope').dependent(:destroy) }
+  it { is_expected.to have_many(:campaign_scopes).class_name('UserCampaignScope').dependent(:destroy) }
+  it { is_expected.to validate_inclusion_of(:scope_kind).in_array(Role::SCOPE_KINDS).allow_nil }
   it { is_expected.to validate_uniqueness_of(:public_id) }
 
   # Not :nullify -- both associations are ImmutableRecord (append-only), and
@@ -52,36 +56,55 @@ RSpec.describe User, type: :model do
   end
 
   it 'sees staff roles at or below its own level' do
-    expect(build(:user, role: 'developer').visible_staff_role_codes).to match_array(User::STAFF_ROLE_CODES)
-    expect(build(:user, role: 'admin').visible_staff_role_codes).to match_array(User::STAFF_ROLE_CODES - %w[developer])
-    expect(build(:user, role: 'hr').visible_staff_role_codes).to eq(%w[hr])
+    ensure_staff_authorization_reference_data!
+    Role.where.not(code: Role::SYSTEM_ROLES.map { |role| role.fetch(:code) }).find_each { |role| role.update!(active: false) }
+
+    expect(build(:user, role: 'developer').visible_staff_role_codes)
+      .to match_array(%w[developer super_user business_unit_admin executive])
+    expect(build(:user, role: 'super_user').visible_staff_role_codes)
+      .to match_array(%w[super_user business_unit_admin executive])
+    expect(build(:user, role: 'executive').visible_staff_role_codes).to eq(%w[executive])
   end
 
-  it 'answers permission checks through the assigned role' do
-    role = Role.find_or_initialize_by(code: 'admin')
-    role.system_defined = true
-    role.active = true
-    role.save! if role.new_record?
+  it 'answers permission checks through the module levels of the role' do
+    ensure_staff_authorization_reference_data!
+    user = create(:user, role: 'executive')
 
-    permission = Permission.find_or_initialize_by(code: 'manage_candidates')
-    permission.system_defined = true
-    permission.active = true
-    permission.save! if permission.new_record?
-
-    RolePermission.find_or_create_by!(role:, permission:)
-    user = create(:user, role: role.code)
-
-    expect(user.admin?).to be(true)
     expect(user.permission?('manage_candidates')).to be(true)
+    expect(user.permission?('view_payments')).to be(false)
     expect(user.permission?('unknown_permission')).to be(false)
   end
 
-  it 'recognizes scoped staff roles' do
-    user.role = 'finance'
+  it 'lets the person own level override the role default, either way' do
+    ensure_staff_authorization_reference_data!
+    user = create(:user, role: 'executive', module_levels_by_code: { payments: 'write', candidates: 'none' })
 
-    expect(user.finance?).to be(true)
-    expect(user.staff?).to be(true)
-    expect(user.management?).to be(false)
+    expect(user.permission?('manage_payments')).to be(true)
+    expect(user.permission?('record_manual_payment')).to be(false)
+    expect(user.permission?('view_candidates')).to be(false)
+  end
+
+  it 'lists the permission codes its module levels grant, sorted' do
+    ensure_staff_authorization_reference_data!
+    codes = create(:user, role: 'executive').effective_permission_codes
+
+    expect(codes).to eq(codes.sort)
+    expect(codes).to include('view_candidates', 'manage_workflow')
+    expect(codes).not_to include('view_payments', 'manage_staff_users')
+  end
+
+  it 'forgets its cached access on reload' do
+    ensure_staff_authorization_reference_data!
+    user = create(:user, role: 'executive')
+    expect(user.permission?('view_payments')).to be(false)
+
+    UserModuleLevel.create!(user:, access_module: AccessModule.find_by!(code: 'payments'), level: 'read')
+
+    expect(user.reload.permission?('view_payments')).to be(true)
+  end
+
+  it 'has no staff rank without a role' do
+    expect(described_class.new.role_level).to eq(0)
   end
 
   it 'syncs staff_state from the active flag when callers suspend a user directly' do

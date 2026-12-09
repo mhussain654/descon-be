@@ -25,7 +25,7 @@ RSpec.describe AiCalls::TriggerOutboundCallService do
 
   let(:candidate) { create(:candidate) }
   let!(:assignment) { create(:candidate_assignment, candidate:) }
-  let(:actor) { create(:user, role: 'admin') }
+  let(:actor) { create(:user, role: 'super_user') }
   let(:plan) { AiCalls::OutboundCallPlan.for_admin_scenario('missing_documents') }
 
   def service(plan: self.plan)

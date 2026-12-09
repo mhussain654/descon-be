@@ -12,7 +12,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
     ensure_canonical_workflow_stages!
   end
 
-  let(:admin) { create(:user, role: 'admin') }
+  let(:admin) { create(:user, role: 'super_user') }
   let(:developer) { create(:user, role: 'developer') }
 
   def auth_headers(user)
@@ -74,11 +74,9 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
     end
 
     it 'is refused to staff who cannot see the list' do
-      RolePermission.joins(:role, :permission)
-                    .where(roles: { code: 'finance' }, permissions: { code: %w[view_candidates manage_candidates] })
-                    .destroy_all
+      revoke_permission!('executive', 'view_candidates')
 
-      export('mobilizations', create(:user, role: 'finance'))
+      export('mobilizations', create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:forbidden)
       expect(AuditEvent.where(action_code: 'mobilizations_exported')).to be_empty
@@ -96,7 +94,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
                                            amount: 30_060, kuickpay_fee_amount: 60)
       payment_for('Filtered Out', status_code: 'failed')
 
-      export('payments', create(:user, role: 'finance'), { filter: { status: 'checkout_pending' } })
+      export('payments', create(:user, :finance), { filter: { status: 'checkout_pending' } })
 
       expect_csv_download('payments')
       record = exported_records.sole
@@ -109,7 +107,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
     end
 
     it 'is refused to staff without a payment permission' do
-      export('payments', create(:user, role: 'hr'))
+      export('payments', create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -140,7 +138,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
     end
 
     it 'is refused to staff who cannot review documents' do
-      export('document_submissions', create(:user, role: 'finance'))
+      export('document_submissions', create_staff_without('manage_candidate_documents'))
 
       expect(response).to have_http_status(:forbidden)
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('review_not_allowed')
@@ -168,7 +166,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
     end
 
     it 'is refused to staff without the bulk call permission' do
-      export('bulk_calls', create(:user, role: 'finance'), { robocall_voice_id: voice.public_id })
+      export('bulk_calls', create(:user, role: 'executive'), { robocall_voice_id: voice.public_id })
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -199,7 +197,7 @@ RSpec.describe 'API V1 Admin list CSV exports', type: :request do
     end
 
     it 'is refused to staff without send_bulk_sms' do
-      export('bulk_sms', admin, { message_code: 'registered' })
+      export('bulk_sms', create(:user, role: 'executive'), { message_code: 'registered' })
 
       expect(response).to have_http_status(:forbidden)
     end

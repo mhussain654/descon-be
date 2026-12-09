@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
-# A single granular access right (e.g. manage_candidates, view_payments) that can be granted
-# to staff roles. System-defined permissions are seeded and protected from being renamed or deleted.
+# A single granular access right (e.g. manage_candidates, view_payments) that policies check.
+# Who holds one is decided by module levels (Access::PermissionMap), not by role_permissions,
+# which nothing reads any more and goes with ticket 5. System-defined permissions are seeded and
+# protected from being renamed or deleted.
 class Permission < ApplicationRecord
   include HasLocalizedName
 
@@ -48,36 +50,6 @@ class Permission < ApplicationRecord
     { code: 'manage_app_notification_settings' },
     { code: 'download_candidate_documents' },
     { code: 'delete_candidate_document_zips' }
-  ].freeze
-
-  # The developer role's by default (seeds and migrations grant them to it
-  # alone); a developer may also give any of them to another role on the
-  # Roles screen (Admin::RolePermissions::UpdateService). They are: the App Settings feature switches, the
-  # automated call limits, and setting up calls (bulk call types, automatic
-  # calls), and correcting a candidate's recorded medical appointment, QVC
-  # appointment or flight details, and reading the background job logs
-  # (runs, failures and why), and marking a candidate's fee paid by hand when
-  # KuickPay took the money but the system never heard about it, and viewing
-  # the documents a candidate uploaded before submitting them (support checks;
-  # view only), and managing reference data (countries, projects, crafts, role
-  # permissions, document checklists, workflow stage names), and reading who
-  # signed in and when (staff logins, candidate OTPs and app use), and sending
-  # a candidate a new sign-in code from the candidate page (the code is shown
-  # to the developer once, to read out when the SMS is late), and correcting a
-  # candidate's CNIC (their login identifier), and sending one SMS to many
-  # candidates at once (the Bulk SMS page), and reading the audit log (who
-  # changed what, old and new values), and Contact SMS (uploading a spreadsheet
-  # of people who are not candidates and texting them), and the app
-  # Notifications page (the bell switch and messages sent to the app), and
-  # downloading many candidates' documents as one ZIP (Download documents), and
-  # deleting such a ZIP at once, which is permanent. The
-  # communications log and placing bulk calls are open to staff.
-  DEVELOPER_ONLY_PERMISSIONS = %w[
-    manage_app_settings access_communications_menu manage_ai_call_settings correct_workflow_details
-    view_job_logs record_manual_payment view_uploaded_documents manage_reference_data
-    view_authentication_logs send_candidate_otp edit_candidate_cnic send_bulk_sms view_audit_events
-    send_contact_sms manage_app_notifications manage_app_notification_settings download_candidate_documents
-    delete_candidate_document_zips
   ].freeze
 
   has_many :role_permissions, dependent: :destroy

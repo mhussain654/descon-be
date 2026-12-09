@@ -8,11 +8,11 @@ RSpec.describe AuditEventPolicy do
   end
 
   describe '#index?' do
-    it 'allows only staff with an active view_audit_events permission (the developer, by default)' do
-      developer = create(:user, role: 'developer')
-      denied_actors = %w[admin management hr mps finance].map { |role| create(:user, role:) }
+    it 'allows only staff with read on the audit log module (every tier above Executive, by default)' do
+      allowed_actors = %w[developer admin mps management].map { |role| create_staff_persona(role) }
+      denied_actors = %w[hr finance].map { |role| create_staff_persona(role) }
 
-      expect(described_class.new(developer, AuditEvent).index?).to be(true)
+      expect(allowed_actors).to all(satisfy { |actor| described_class.new(actor, AuditEvent).index? })
       expect(denied_actors).to all(satisfy { |actor| described_class.new(actor, AuditEvent).index? == false })
       expect(described_class.new(nil, AuditEvent).index?).to be(false)
     end
@@ -23,9 +23,9 @@ RSpec.describe AuditEventPolicy do
       expect(described_class.new(inactive_developer, AuditEvent).index?).to be(false)
     end
 
-    it 'denies a user when the view_audit_events permission record is inactive' do
+    it 'denies a user when the audit log module is switched off' do
       developer = create(:user, role: 'developer')
-      Permission.find_by!(code: 'view_audit_events').update!(active: false)
+      deactivate_module_for!('view_audit_events')
 
       expect(described_class.new(developer, AuditEvent).index?).to be(false)
     end
@@ -34,7 +34,7 @@ RSpec.describe AuditEventPolicy do
   describe '::Scope' do
     it 'resolves the full scope for a permitted actor and none for a denied one' do
       developer = create(:user, role: 'developer')
-      hr = create(:user, role: 'hr')
+      hr = create(:user, role: 'executive')
       create(:audit_event)
 
       expect(described_class::Scope.new(developer, AuditEvent.all).resolve.count).to eq(1)

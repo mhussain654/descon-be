@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 RSpec.describe CandidateWorkflows do
-  let(:actor) { create(:user, role: 'mps') }
+  let(:actor) { create(:user, role: 'business_unit_admin') }
 
   before { ensure_staff_authorization_reference_data! }
 

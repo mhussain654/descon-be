@@ -6,8 +6,8 @@ RSpec.describe Admin::TrainingVideoPolicy do
   before { ensure_staff_authorization_reference_data! }
 
   it 'grants every action only to staff with the training permission' do
-    admin = create(:user, role: 'admin')
-    hr = create(:user, role: 'hr')
+    admin = create(:user, role: 'super_user')
+    hr = create(:user, role: 'executive')
 
     %i[index? create? update? destroy?].each do |action|
       expect(described_class.new(admin, TrainingVideo).public_send(action)).to be(true)
@@ -17,8 +17,8 @@ RSpec.describe Admin::TrainingVideoPolicy do
 
   describe 'Scope' do
     it 'returns every video to authorized staff and none to others' do
-      admin = create(:user, role: 'admin')
-      hr = create(:user, role: 'hr')
+      admin = create(:user, role: 'super_user')
+      hr = create(:user, role: 'executive')
       video = create_training_video(admin)
 
       expect(described_class::Scope.new(admin, TrainingVideo).resolve).to contain_exactly(video)

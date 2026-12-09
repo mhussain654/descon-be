@@ -36,7 +36,7 @@ RSpec.describe 'API V1 App Feature Setting', type: :request do
     end
 
     it 'forbids an admin: the feature switches are developer-only' do
-      get '/api/v1/admin/app_feature_setting', headers: auth_headers(create(:user, role: 'admin'))
+      get '/api/v1/admin/app_feature_setting', headers: auth_headers(create(:user, role: 'super_user'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -93,7 +93,7 @@ RSpec.describe 'API V1 App Feature Setting', type: :request do
     it 'forbids a staff member without manage_app_settings' do
       patch '/api/v1/admin/app_feature_setting',
             params: { app_feature_setting: { card_payment_enabled: false } }.to_json,
-            headers: json_headers(create(:user, role: 'hr'))
+            headers: json_headers(create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:forbidden)
       expect(AppFeatureSetting.current.card_payment_enabled).to be(true)

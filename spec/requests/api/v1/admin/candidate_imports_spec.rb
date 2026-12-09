@@ -46,7 +46,7 @@ RSpec.describe 'API V1 Admin Candidate Imports', type: :request do
 
   describe 'POST /api/v1/admin/candidate_imports' do
     it 'allows authorized staff to import candidates' do
-      actor = create(:user, role: 'hr', email: 'hr-import@example.com', password: 'Password123!')
+      actor = create(:user, role: 'executive', email: 'hr-import@example.com', password: 'Password123!')
 
       post '/api/v1/admin/candidate_imports',
            params: {
@@ -69,8 +69,8 @@ RSpec.describe 'API V1 Admin Candidate Imports', type: :request do
     end
 
     it 'rejects unauthorized staff and inactive staff safely' do
-      %w[mps finance management].each do |role|
-        actor = create(:user, role:, email: "#{role}-import@example.com", password: 'Password123!')
+      %w[finance management].each do |role|
+        actor = create_staff_persona(role, email: "#{role}-import@example.com", password: 'Password123!')
 
         post '/api/v1/admin/candidate_imports',
              params: { candidate_import: { campaign_id: qatar_campaign.public_id, file: uploaded_csv(csv_content) } },
@@ -79,7 +79,7 @@ RSpec.describe 'API V1 Admin Candidate Imports', type: :request do
         expect(response).to have_http_status(:forbidden)
       end
 
-      inactive_actor = create(:user, role: 'hr', email: 'inactive-import@example.com', password: 'Password123!', active: false)
+      inactive_actor = create(:user, role: 'executive', email: 'inactive-import@example.com', password: 'Password123!', active: false)
 
       post '/api/v1/admin/candidate_imports',
            params: { candidate_import: { campaign_id: qatar_campaign.public_id, file: uploaded_csv(csv_content) } },
@@ -104,7 +104,7 @@ RSpec.describe 'API V1 Admin Candidate Imports', type: :request do
     end
 
     it 'replays the same successful import response without creating duplicates when the request is retried with the same idempotency key' do
-      actor = create(:user, role: 'hr', email: 'hr-idempotent@example.com', password: 'Password123!')
+      actor = create(:user, role: 'executive', email: 'hr-idempotent@example.com', password: 'Password123!')
       headers = {
         'Authorization' => "Bearer #{login_as(actor)}",
         'Idempotency-Key' => 'candidate-import-001'
@@ -146,7 +146,7 @@ RSpec.describe 'API V1 Admin Candidate Imports', type: :request do
     end
 
     it 'integrates with candidate OTP so an imported active candidate receives OTP delivery to the stored mobile and verifies into their own session' do
-      actor = create(:user, role: 'hr', email: 'hr-flow@example.com', password: 'Password123!')
+      actor = create(:user, role: 'executive', email: 'hr-flow@example.com', password: 'Password123!')
       delivered_to = nil
       allow(Sms::SendMessage).to receive(:call) do |**kwargs|
         delivered_to = kwargs.fetch(:to)
@@ -200,7 +200,7 @@ RSpec.describe 'API V1 Admin Candidate Imports', type: :request do
     end
 
     it 'preflights and commits the server-side snapshot' do
-      actor = create(:user, role: 'hr', password: 'Password123!')
+      actor = create(:user, role: 'executive', password: 'Password123!')
       headers = { 'Authorization' => "Bearer #{login_as(actor)}", 'Idempotency-Key' => 'mps-307-commit' }
       post '/api/v1/admin/candidate_imports/preflight',
            params: { candidate_import: { campaign_id: qatar_campaign.public_id, file: uploaded_csv(versioned_csv) } }, headers: headers
@@ -214,7 +214,7 @@ RSpec.describe 'API V1 Admin Candidate Imports', type: :request do
     end
 
     it 'forbids preflight and commit for staff without candidate-management permission' do
-      actor = create(:user, role: 'mps', password: 'Password123!')
+      actor = create_staff_without('manage_candidates', 'mps', password: 'Password123!')
       headers = { 'Authorization' => "Bearer #{login_as(actor)}" }
       post '/api/v1/admin/candidate_imports/preflight',
            params: { candidate_import: { campaign_id: qatar_campaign.public_id, file: uploaded_csv(versioned_csv) } }, headers: headers

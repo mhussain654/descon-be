@@ -46,7 +46,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
       candidate_assignment: assignment,
       document_type:,
       status_code: 'verified',
-      verified_by: create(:user, role: 'admin'),
+      verified_by: create(:user, role: 'super_user'),
       verified_at: Time.current
     )
   end
@@ -90,7 +90,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   def default_status_attributes_for(status_code)
     return {} unless status_code == 'verified'
 
-    { verified_by: create(:user, role: 'admin'), verified_at: Time.current }
+    { verified_by: create(:user, role: 'super_user'), verified_at: Time.current }
   end
 
   def transition!(candidate:, actor:, to_stage_code:, **)
@@ -138,7 +138,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'moves a Qatar candidate through every stage of the Qatar process, in order' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, country: process_country(:qatar),
                                                current_workflow_stage: stage_for('registered'))
@@ -201,7 +201,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'moves a KSA candidate through the KSA process, paying the fee before Tasheer and ending ready to fly' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, country: process_country(:saudi_arabia),
                                                current_workflow_stage: stage_for('registered'))
@@ -234,7 +234,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
 
   %i[uae oman].each do |country_code|
     it "moves a #{country_code.upcase} candidate through its own standard process, ending ready to fly" do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       candidate = create(:candidate)
       assignment = create(:candidate_assignment, candidate:, country: process_country(country_code),
                                                  current_workflow_stage: stage_for('registered'))
@@ -259,7 +259,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'keeps Qatar and KSA candidates on independent sequences from the same stage' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     qatar_candidate = create(:candidate)
     ksa_candidate = create(:candidate)
     qatar_assignment = create(:candidate_assignment, candidate: qatar_candidate, country: process_country(:qatar),
@@ -280,7 +280,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it "rejects transitions into a stage that belongs only to another country's process" do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     qatar_candidate = create(:candidate)
     ksa_candidate = create(:candidate)
     create(:candidate_assignment, candidate: qatar_candidate, country: process_country(:qatar),
@@ -307,7 +307,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'keeps an in-flight candidate on the process version they started with' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, country: process_country(:saudi_arabia),
                                                current_workflow_stage: stage_for('verified'))
@@ -327,7 +327,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'rejects skipped and backward transitions' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('registered'))
 
@@ -343,7 +343,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'rejects an invalid destination stage code' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('registered'))
 
@@ -357,17 +357,17 @@ RSpec.describe CandidateWorkflows::TransitionService do
     create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('registered'))
 
     expect do
-      transition!(candidate:, actor: create(:user, role: 'hr'), to_stage_code: 'documents_pending')
+      transition!(candidate:, actor: create_staff_without('manage_workflow'), to_stage_code: 'documents_pending')
     end.to raise_error(ForbiddenError)
 
     expect do
-      transition!(candidate:, actor: create(:user, role: 'mps', active: false, staff_state: 'suspended'),
-                  to_stage_code: 'documents_pending')
+      suspended = create(:user, role: 'business_unit_admin', active: false, staff_state: 'suspended')
+      transition!(candidate:, actor: suspended, to_stage_code: 'documents_pending')
     end.to raise_error(InactiveAccountError)
   end
 
   it 'rejects inactive candidates' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, active: false)
     create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('registered'))
 
@@ -377,7 +377,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'requires authoritative prerequisites and evidence dates' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('documents_pending'))
 
@@ -393,7 +393,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'detects stale current-stage expectations' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('documents_pending'))
 
@@ -408,7 +408,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'stores every supported qvc result in history only and does not auto-select a later stage' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
 
     CandidateWorkflows::StageRequirements::QVC_OUTCOME_CODES.each do |outcome_code|
       candidate = create(:candidate)
@@ -445,7 +445,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'rejects unsupported qvc outcomes, malformed dates, and unexpected evidence keys with field-addressable errors' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('qvc_appointment_booked'))
     create(
@@ -509,7 +509,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'rejects unsupported visa outcomes' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(
       :candidate_assignment,
@@ -538,7 +538,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it "treats the process's last stage as terminal" do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('mobilized'))
 
@@ -548,7 +548,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'requires an approved qvc outcome before visa progression and holds a rejected visa until re-decided' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'qvc_completed_outcome_received')
     assignment = create(
       :candidate_assignment,
@@ -627,7 +627,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
     end
 
     it 'moves a medically fit candidate straight into fee_pending and records why' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       candidate, assignment = qatar_candidate_at_medical_appointment(actor)
 
       result = record_fit_result!(candidate:, actor:)
@@ -641,7 +641,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
     end
 
     it 'leaves the candidate at the medical stage when the documents are no longer all verified' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       candidate, assignment = qatar_candidate_at_medical_appointment(actor)
       assignment.candidate_documents.current_version.first.update!(
         status_code: 'rejected', rejection_reason: 'Document is unreadable.',
@@ -655,7 +655,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
     end
 
     it 'does nothing when the fee stage is not the next stage' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       candidate, assignment = qatar_candidate_at_medical_appointment(actor)
 
       expect(assignment.reload.current_workflow_stage.code).to eq('medical_appointment')
@@ -664,7 +664,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
     end
 
     it 'still lets an admin move the candidate on by hand if the automatic step did not happen' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       candidate = create(:candidate, status_code: 'medical_fit')
       assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('medical_fit'))
       create(:candidate_medical_result, candidate_assignment: assignment)
@@ -678,7 +678,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'blocks fee_pending when a previously verified required document is rejected' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'medical_fit')
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('medical_fit'))
     create(:candidate_medical_result, candidate_assignment: assignment)
@@ -701,7 +701,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'blocks fee_pending when a new required global requirement is introduced after verification' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'medical_fit')
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('medical_fit'))
     create(:candidate_medical_result, candidate_assignment: assignment)
@@ -718,7 +718,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'blocks fee_pending for expired pcc and fee_paid without a full authoritative payment record' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'medical_fit')
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('medical_fit'))
     create(:candidate_medical_result, candidate_assignment: assignment)
@@ -781,7 +781,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'creates exactly one qatar bu sharing event with server-owned reason code and safe payload' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'fee_paid')
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('fee_paid'))
     requirement_for(assignment:, code: 'passport')
@@ -823,7 +823,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'blocks qatar bu sharing when mandatory documents are no longer verified or compliant' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'fee_paid')
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('fee_paid'))
     requirement_for(assignment:, code: 'passport')
@@ -853,7 +853,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'blocks qatar bu sharing when the mandatory pcc is expired' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'fee_paid')
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('fee_paid'))
     requirement_for(assignment:, code: 'passport')
@@ -892,7 +892,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'rolls back workflow state, history, audit, and qatar bu event creation when event persistence fails' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'fee_paid')
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('fee_paid'))
     requirement_for(assignment:, code: 'passport')
@@ -924,7 +924,7 @@ RSpec.describe CandidateWorkflows::TransitionService do
   end
 
   it 'creates immutable history and rolls back assignment changes when audit creation fails' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: stage_for('registered'))
 

@@ -63,9 +63,9 @@ module Users
     end
 
     def last_admin_rule_relevant?(user, before_state:)
-      before_state[:role] == 'admin' &&
+      before_state[:role] == Role::SUPER_USER &&
         before_state[:staff_state] == 'active' &&
-        (user.role != 'admin' || user.staff_state == 'suspended')
+        (user.role != Role::SUPER_USER || user.staff_state == 'suspended')
     end
 
     def revoke_sessions_if_needed!(user, before_state:)
@@ -83,7 +83,7 @@ module Users
 
     def audit_state(user) = { name: user.name, role: user.role, staff_state: user.staff_state }
 
-    def last_admin_field(user) = user.role == 'admin' ? 'user.staff_state' : 'user.role'
+    def last_admin_field(user) = user.role == Role::SUPER_USER ? 'user.staff_state' : 'user.role'
 
     def raise_invalid_staff_state!
       raise ValidationError.new(field: 'user.staff_state', message: I18n.t('api.errors.staff_state_invalid'))
@@ -124,10 +124,10 @@ module Users
       STATE_CHANGE_ACTION_CODES[[previous_state, current_state]]
     end
 
-    def active_admin_lock_required? = @user.role == 'admin' && @user.staff_state == 'active'
+    def active_admin_lock_required? = @user.role == Role::SUPER_USER && @user.staff_state == 'active'
 
     def lock_active_admins_for_update
-      @lock_active_admins_for_update ||= User.where(role: 'admin', staff_state: 'active').order(:id).lock.to_a
+      @lock_active_admins_for_update ||= User.where(role: Role::SUPER_USER, staff_state: 'active').order(:id).lock.to_a
     end
   end
 end

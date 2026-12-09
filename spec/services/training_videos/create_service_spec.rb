@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 RSpec.describe TrainingVideos::CreateService do
-  let(:creator) { create(:user, role: 'admin') }
+  let(:creator) { create(:user, role: 'super_user') }
   let(:attributes) { { title_en: 'Airport', title_ur: 'ہوائی اڈہ', position: 0, published: false } }
 
   before { ensure_staff_authorization_reference_data! }
@@ -31,7 +31,7 @@ RSpec.describe TrainingVideos::CreateService do
   end
 
   it "refuses another staff member's upload" do
-    expect { register(blob_for(owner_id: create(:user, role: 'admin').id)) }
+    expect { register(blob_for(owner_id: create(:user, role: 'super_user').id)) }
       .to raise_error(TrainingVideos::InvalidFileError)
   end
 

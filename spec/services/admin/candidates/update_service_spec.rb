@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe Admin::Candidates::UpdateService do
   before { ensure_staff_authorization_reference_data! }
 
-  let(:actor) { create(:user, role: 'hr') }
+  let(:actor) { create(:user, role: 'executive') }
   let(:candidate) { create(:candidate) }
   let!(:assignment) { create(:candidate_assignment, candidate:, registration_number: nil) }
 

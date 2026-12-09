@@ -44,7 +44,7 @@ RSpec.describe 'API V1 Admin Job logs', type: :request do
   describe 'access' do
     it 'is forbidden to admin, HR and MPS staff' do
       %w[admin hr mps].each do |role|
-        get path, headers: auth_headers(create(:user, role:))
+        get path, headers: auth_headers(create_staff_persona(role))
 
         expect(response).to have_http_status(:forbidden)
       end

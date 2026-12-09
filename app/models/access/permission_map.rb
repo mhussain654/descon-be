@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+module Access
+  # Each permission code the policies and services check, and the module level
+  # that grants it. Codes stay the vocabulary of the code and of the web app
+  # (the profile still lists them); who holds a code is decided by module
+  # levels, which a developer can change per role or per person.
+  #
+  # Technical switches that were the developer's alone (feature switches, call
+  # limits, staff-sent sign-in codes) live on developer_tools, which no tier
+  # holds by default.
+  module PermissionMap
+    LEVEL_BY_CODE = {
+      'manage_staff_users' => %w[staff_users write],
+      'manage_roles_permissions' => %w[staff_users manage],
+      'view_candidates' => %w[candidates read],
+      'view_candidate_assignments' => %w[candidates read],
+      'manage_candidates' => %w[candidates write],
+      'manage_candidate_assignments' => %w[candidates write],
+      'edit_candidate_cnic' => %w[identity_fields write],
+      'view_workflow' => %w[workflow_status read],
+      'manage_workflow' => %w[workflow_status write],
+      'correct_workflow_details' => %w[workflow_corrections write],
+      'view_candidate_documents' => %w[documents read],
+      'manage_candidate_documents' => %w[documents write],
+      'view_uploaded_documents' => %w[documents manage],
+      'download_candidate_documents' => %w[bulk_downloads write],
+      'delete_candidate_document_zips' => %w[bulk_downloads delete],
+      'view_payments' => %w[payments read],
+      'manage_payments' => %w[payments write],
+      'record_manual_payment' => %w[payments manage],
+      'trigger_ai_calls' => %w[calls_and_sms write],
+      'send_candidate_sms' => %w[calls_and_sms write],
+      'send_bulk_sms' => %w[bulk_communications write],
+      'send_contact_sms' => %w[bulk_communications write],
+      'manage_app_notifications' => %w[global_announcements write],
+      'view_communications' => %w[communication_history read],
+      'manage_communications' => %w[communication_history write],
+      'view_mps_dashboard' => %w[dashboard read],
+      'view_admin_dashboard' => %w[dashboard manage],
+      'view_management_dashboard' => %w[dashboard read],
+      'view_reports' => %w[reports read],
+      'view_audit_events' => %w[audit_log read],
+      'manage_ai_call_scripts' => %w[settings write],
+      'access_communications_menu' => %w[settings write],
+      'manage_training_settings' => %w[settings write],
+      'manage_support_settings' => %w[settings write],
+      'manage_app_notification_settings' => %w[settings write],
+      'manage_reference_data' => %w[reference_data write],
+      'view_job_logs' => %w[system_logs read],
+      'view_authentication_logs' => %w[system_logs read],
+      'manage_backups' => %w[system_logs read],
+      'manage_app_settings' => %w[developer_tools manage],
+      'manage_ai_call_settings' => %w[developer_tools manage],
+      'send_candidate_otp' => %w[developer_tools manage]
+    }.freeze
+
+    module_function
+
+    def codes = LEVEL_BY_CODE.keys
+
+    # [module_code, level] for the code, or nil for a code nothing grants.
+    def module_level_for(permission_code) = LEVEL_BY_CODE[permission_code.to_s]
+  end
+end

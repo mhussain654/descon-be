@@ -8,8 +8,8 @@ RSpec.describe Admin::Payments::CorrectionService do
     ensure_staff_authorization_reference_data!
   end
 
-  let(:finance) { create(:user, role: 'finance') }
-  let(:hr) { create(:user, role: 'hr') }
+  let(:finance) { create(:user, :finance) }
+  let(:hr) { create(:user, role: 'executive') }
 
   def call(payment:, actor: finance, reason: 'Investigated and confirmed.', **overrides)
     described_class.call(

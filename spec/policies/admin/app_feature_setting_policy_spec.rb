@@ -17,7 +17,7 @@ RSpec.describe Admin::AppFeatureSettingPolicy do
 
     it 'denies every non-admin role' do
       %w[admin hr mps finance management].each do |role|
-        actor = create(:user, role:)
+        actor = create_staff_persona(role)
         expect(described_class.new(actor, AppFeatureSetting).show?).to be(false)
         expect(described_class.new(actor, AppFeatureSetting).update?).to be(false)
       end

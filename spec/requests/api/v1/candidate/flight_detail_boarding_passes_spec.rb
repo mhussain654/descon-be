@@ -22,7 +22,7 @@ RSpec.describe 'API V1 Candidate Boarding Pass', type: :request do
     { 'Authorization' => "Bearer #{CandidateAuthentication::TokenIssuer.call(candidate: for_candidate, candidate_session:)}" }
   end
 
-  def staff_headers(role: 'mps')
+  def staff_headers(role: 'business_unit_admin')
     user = create(:user, role:)
     post '/api/v1/auth/login', params: { auth: { email: user.email, password: 'Password123!' } }
     { 'Authorization' => "Bearer #{response.parsed_body.dig('data', 'access_token')}" }

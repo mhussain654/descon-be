@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe Admin::CandidateBankDetails::DecisionService do
   before { ensure_canonical_workflow_stages! }
 
-  let(:actor) { create(:user, role: 'finance') }
+  let(:actor) { create(:user, role: 'executive') }
   let(:candidate) { create(:candidate, preferred_locale: 'ur') }
   let(:assignment) { create(:candidate_assignment, candidate:) }
   let!(:bank_detail) { create(:candidate_bank_detail, candidate_assignment: assignment) }

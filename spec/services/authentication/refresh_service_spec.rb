@@ -10,6 +10,7 @@ RSpec.describe Authentication::RefreshService do
     AuditEvent.delete_all
     RefreshToken.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     example.run
   ensure
@@ -17,6 +18,7 @@ RSpec.describe Authentication::RefreshService do
     AuditEvent.delete_all
     RefreshToken.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 

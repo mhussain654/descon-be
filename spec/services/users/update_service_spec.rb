@@ -10,6 +10,7 @@ RSpec.describe Users::UpdateService do
     AuditEvent.delete_all
     RefreshToken.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     ensure_staff_authorization_reference_data!
     example.run
@@ -18,6 +19,7 @@ RSpec.describe Users::UpdateService do
     AuditEvent.delete_all
     RefreshToken.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 
@@ -26,45 +28,45 @@ RSpec.describe Users::UpdateService do
   end
 
   it 'refuses to make anyone a developer' do
-    target = create(:user, role: 'hr')
+    target = create(:user, role: 'executive')
 
-    expect { call(actor: create(:user, role: 'admin'), user: target, attributes: { role: 'developer' }) }
+    expect { call(actor: create(:user, role: 'super_user'), user: target, attributes: { role: 'developer' }) }
       .to raise_error(ValidationError)
-    expect(target.reload.role).to eq('hr')
+    expect(target.reload.role).to eq('executive')
   end
 
   it 'refuses to change or suspend a developer account' do
     developer = create(:user, role: 'developer')
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
 
-    expect { call(actor:, user: developer, attributes: { role: 'hr' }) }.to raise_error(ValidationError)
+    expect { call(actor:, user: developer, attributes: { role: 'executive' }) }.to raise_error(ValidationError)
     expect { call(actor:, user: developer, attributes: { staff_state: 'suspended' }) }.to raise_error(ValidationError)
     expect(developer.reload).to have_attributes(role: 'developer', staff_state: 'active')
   end
 
   it 'revokes only the target user sessions on role change' do
-    actor = create(:user, role: 'admin')
-    target = create(:user, role: 'hr')
+    actor = create(:user, role: 'super_user')
+    target = create(:user, role: 'executive')
     target_session = create(:session, user: target)
     Authentication::RefreshTokenIssuer.call(session: target_session)
-    unrelated = create(:user, role: 'mps')
+    unrelated = create(:user, role: 'business_unit_admin')
     unrelated_session = create(:session, user: unrelated)
     Authentication::RefreshTokenIssuer.call(session: unrelated_session)
 
-    result = call(actor:, user: target, attributes: { role: 'finance' })
+    result = call(actor:, user: target, attributes: { role: 'business_unit_admin' })
 
-    expect(result.role).to eq('finance')
+    expect(result.role).to eq('business_unit_admin')
     expect(target_session.reload).to be_revoked
     expect(unrelated_session.reload).not_to be_revoked
     expect(AuditEvent.where(action_code: 'staff_user_role_changed', entity_type: 'User', entity_id: target.id)).to exist
   end
 
   it 'revokes only the target user sessions on suspension' do
-    actor = create(:user, role: 'admin')
-    target = create(:user, role: 'hr')
+    actor = create(:user, role: 'super_user')
+    target = create(:user, role: 'executive')
     target_session = create(:session, user: target)
     Authentication::RefreshTokenIssuer.call(session: target_session)
-    unrelated = create(:user, role: 'mps')
+    unrelated = create(:user, role: 'business_unit_admin')
     unrelated_session = create(:session, user: unrelated)
     Authentication::RefreshTokenIssuer.call(session: unrelated_session)
 
@@ -78,7 +80,7 @@ RSpec.describe Users::UpdateService do
   end
 
   it 'rejects self-suspension' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
 
     expect do
       call(actor:, user: actor, attributes: { staff_state: 'suspended' })
@@ -86,7 +88,7 @@ RSpec.describe Users::UpdateService do
   end
 
   it 'rejects suspending the final active admin' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
 
     expect do
       call(actor:, user: actor, attributes: { staff_state: 'suspended' })
@@ -94,16 +96,16 @@ RSpec.describe Users::UpdateService do
   end
 
   it 'rejects demoting the final active admin' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
 
     expect do
-      call(actor:, user: actor, attributes: { role: 'hr' })
+      call(actor:, user: actor, attributes: { role: 'executive' })
     end.to raise_error(ValidationError, I18n.t('api.errors.last_active_admin'))
   end
 
   it 'prevents concurrent requests from bypassing the last-admin invariant' do
-    admin_a = create(:user, role: 'admin', email: 'admin-a@example.com')
-    admin_b = create(:user, role: 'admin', email: 'admin-b@example.com')
+    admin_a = create(:user, role: 'super_user', email: 'admin-a@example.com')
+    admin_b = create(:user, role: 'super_user', email: 'admin-b@example.com')
     outcomes = Queue.new
 
     worker = lambda do |actor:, user:, attributes:|
@@ -116,7 +118,7 @@ RSpec.describe Users::UpdateService do
     end
 
     threads = [
-      Thread.new { worker.call(actor: admin_a, user: admin_b, attributes: { role: 'hr' }) },
+      Thread.new { worker.call(actor: admin_a, user: admin_b, attributes: { role: 'executive' }) },
       Thread.new { worker.call(actor: admin_b, user: admin_a, attributes: { staff_state: 'suspended' }) }
     ]
     threads.each(&:join)
@@ -125,6 +127,6 @@ RSpec.describe Users::UpdateService do
 
     expect(results.count(:success)).to eq(1)
     expect(results.count('validation_failed')).to eq(1)
-    expect(User.where(role: 'admin', staff_state: 'active').count).to eq(1)
+    expect(User.where(role: 'super_user', staff_state: 'active').count).to eq(1)
   end
 end

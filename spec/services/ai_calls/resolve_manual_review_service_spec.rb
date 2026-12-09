@@ -24,11 +24,12 @@ RSpec.describe AiCalls::ResolveManualReviewService do
     CandidateAiCallEvent.delete_all
     CandidateAiCall.delete_all
     Communication.delete_all
+    UserModuleLevel.where(user_id: created_user_ids).delete_all
     User.where(id: created_user_ids).delete_all
   end
 
   def reviewer
-    user = create(:user, role: 'admin')
+    user = create(:user, role: 'super_user')
     created_user_ids << user.id
     user
   end

@@ -27,7 +27,7 @@ module PaymentWorkflowHelpers
       candidate_assignment: assignment,
       document_type:,
       status_code: 'verified',
-      verified_by: create(:user, role: 'admin'),
+      verified_by: create(:user, role: 'super_user'),
       verified_at: Time.current
     )
   end
@@ -73,7 +73,7 @@ module PaymentWorkflowHelpers
       candidate_assignment: assignment,
       document_type: requirement.document_type,
       status_code: 'verified',
-      verified_by: create(:user, role: 'admin'),
+      verified_by: create(:user, role: 'super_user'),
       verified_at: Time.current
     )
   end

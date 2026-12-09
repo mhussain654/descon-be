@@ -8,10 +8,10 @@ RSpec.describe Admin::MpsDashboardPolicy do
   end
 
   describe '#show?' do
-    it 'allows staff with an active view_mps_dashboard permission (admin, mps)' do
-      admin = create(:user, role: 'admin')
-      mps = create(:user, role: 'mps')
-      denied_actors = %w[hr finance management].map { |role| create(:user, role:) }
+    it 'allows staff with read on the dashboard module and denies those without it' do
+      admin = create(:user, role: 'super_user')
+      mps = create(:user, role: 'business_unit_admin')
+      denied_actors = %w[hr finance management].map { |role| create_staff_without('view_mps_dashboard', role) }
 
       expect(described_class.new(admin, :mps_dashboard).show?).to be(true)
       expect(described_class.new(mps, :mps_dashboard).show?).to be(true)
@@ -20,14 +20,14 @@ RSpec.describe Admin::MpsDashboardPolicy do
     end
 
     it 'denies an inactive user' do
-      inactive_mps = create(:user, role: 'mps', active: false)
+      inactive_mps = create(:user, role: 'business_unit_admin', active: false)
 
       expect(described_class.new(inactive_mps, :mps_dashboard).show?).to be(false)
     end
 
-    it 'denies a user when the view_mps_dashboard permission record is inactive' do
-      mps = create(:user, role: 'mps')
-      Permission.find_by!(code: 'view_mps_dashboard').update!(active: false)
+    it 'denies a user when the module behind view_mps_dashboard is switched off' do
+      mps = create(:user, role: 'business_unit_admin')
+      deactivate_module_for!('view_mps_dashboard')
 
       expect(described_class.new(mps, :mps_dashboard).show?).to be(false)
     end

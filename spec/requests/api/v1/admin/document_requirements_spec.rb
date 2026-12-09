@@ -40,8 +40,8 @@ RSpec.describe 'API V1 Admin document requirements', type: :request do
       expect(data.fetch('content_types')).to eq(DocumentRequirement::CONTENT_TYPES)
     end
 
-    it 'is refused to an admin' do
-      get '/api/v1/admin/document_requirements', headers: headers_for(create(:user, role: 'admin'))
+    it 'is refused to a Business Unit Admin' do
+      get '/api/v1/admin/document_requirements', headers: headers_for(create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -79,8 +79,8 @@ RSpec.describe 'API V1 Admin document requirements', type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
-    it 'is refused to an admin' do
-      create_requirement({ document_type_code: document_type.code }, user: create(:user, role: 'admin'))
+    it 'is refused to a Business Unit Admin' do
+      create_requirement({ document_type_code: document_type.code }, user: create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:forbidden)
     end

@@ -10,7 +10,7 @@ RSpec.describe Admin::RobocallVoicePolicy do
   end
 
   let(:admin) { create(:user, role: 'developer') }
-  let(:finance) { create(:user, role: 'finance') }
+  let(:finance) { create(:user, :finance) }
 
   it 'lets a permitted staff member read and change the library' do
     policy = described_class.new(admin, RobocallVoice)
@@ -18,8 +18,8 @@ RSpec.describe Admin::RobocallVoicePolicy do
     expect([policy.index?, policy.create?, policy.update?]).to all(be(true))
   end
 
-  it 'lets an admin pick a call type but not change the library (developer-only)' do
-    policy = described_class.new(create(:user, role: 'admin'), RobocallVoice)
+  it 'lets a Business Unit Admin pick a call type but not change the library (a settings change)' do
+    policy = described_class.new(create(:user, role: 'business_unit_admin'), RobocallVoice)
 
     expect([policy.index?, policy.create?, policy.update?]).to eq([true, false, false])
   end
@@ -31,7 +31,7 @@ RSpec.describe Admin::RobocallVoicePolicy do
   end
 
   it 'lets a staff member who can only trigger calls read the library but not change it' do
-    trigger_only = create(:user, role: 'admin')
+    trigger_only = create(:user, role: 'super_user')
     allow(trigger_only).to receive(:permission?) { |code| code == 'trigger_ai_calls' }
     policy = described_class.new(trigger_only, RobocallVoice)
 

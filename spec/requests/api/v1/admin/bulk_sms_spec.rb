@@ -11,7 +11,8 @@ RSpec.describe 'API V1 Admin Bulk SMS', type: :request do
   end
 
   let(:developer) { create(:user, role: 'developer') }
-  let(:admin) { create(:user, role: 'admin') }
+  # Staff without the bulk communications module: an Executive, by default.
+  let(:admin) { create(:user, role: 'executive') }
 
   def headers(user, extra = {})
     post '/api/v1/auth/login', params: { auth: { email: user.email, password: 'Password123!' } }
@@ -34,7 +35,7 @@ RSpec.describe 'API V1 Admin Bulk SMS', type: :request do
                                                     'locales' => ['en'], 'variables' => [] }])
     end
 
-    it 'is refused to staff without send_bulk_sms, admin included' do
+    it 'is refused to staff without send_bulk_sms, an Executive included' do
       get '/api/v1/admin/bulk_sms/templates', headers: headers(admin)
 
       expect(response).to have_http_status(:forbidden)

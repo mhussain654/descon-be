@@ -83,7 +83,6 @@ Rails.application.routes.draw do
           post :restoration, on: :member
         end
         resources :campaigns, only: %i[index create]
-        resources :role_permissions, only: %i[index update], param: :role_code
         resources :document_requirements, only: %i[index create update]
         resources :workflow_stages, only: %i[index update], param: :code
         resources :mobilization_processes, only: :index

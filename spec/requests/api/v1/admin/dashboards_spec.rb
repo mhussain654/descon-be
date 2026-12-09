@@ -18,7 +18,7 @@ RSpec.describe 'API V1 Admin Dashboard', type: :request do
 
   describe 'GET /api/v1/admin/dashboard' do
     it 'allows an admin to view the dashboard summary' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       get '/api/v1/admin/dashboard', headers: auth_headers(admin)
 
@@ -39,7 +39,7 @@ RSpec.describe 'API V1 Admin Dashboard', type: :request do
     end
 
     it 'scopes the dashboard to filter[country_code]/project_code/craft_code' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
       country = create(:country)
       project = create(:project)
       craft = create(:craft)
@@ -55,7 +55,7 @@ RSpec.describe 'API V1 Admin Dashboard', type: :request do
     end
 
     it 'scopes the dashboard to one import batch by registered date and country' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
       country = create(:country)
       create(:candidate_assignment, country:, candidate: create(:candidate, created_at: Time.utc(2026, 11, 20, 6, 0)))
       create(:candidate_assignment, country:, candidate: create(:candidate, created_at: Time.utc(2026, 11, 28, 6, 0)))
@@ -74,7 +74,7 @@ RSpec.describe 'API V1 Admin Dashboard', type: :request do
     end
 
     it 'returns invalid_query_parameter for an unknown filter code' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       get '/api/v1/admin/dashboard', params: { filter: { country_code: 'not_a_real_country' } },
                                      headers: auth_headers(admin)
@@ -86,7 +86,7 @@ RSpec.describe 'API V1 Admin Dashboard', type: :request do
     end
 
     it 'returns unsupported_filter for an unrecognized filter name' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       get '/api/v1/admin/dashboard', params: { filter: { status: 'verified' } }, headers: auth_headers(admin)
 
@@ -95,7 +95,7 @@ RSpec.describe 'API V1 Admin Dashboard', type: :request do
     end
 
     it 'forbids a staff member without view_admin_dashboard (e.g. hr)' do
-      hr = create(:user, role: 'hr')
+      hr = create(:user, role: 'executive')
 
       get '/api/v1/admin/dashboard', headers: auth_headers(hr)
 

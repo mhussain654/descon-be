@@ -44,7 +44,7 @@ RSpec.describe 'API V1 Candidate Notification Settings', type: :request do
     end
 
     it 'is refused to every other role, and without a sign-in' do
-      get path, headers: auth_headers(create(:user, role: 'admin'))
+      get path, headers: auth_headers(create(:user, role: 'business_unit_admin'))
       expect(response).to have_http_status(:forbidden)
 
       get path
@@ -95,8 +95,8 @@ RSpec.describe 'API V1 Candidate Notification Settings', type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it 'is refused to an admin' do
-      save('verified', { push_enabled: false }, user: create(:user, role: 'admin'))
+    it 'is refused to a Business Unit Admin' do
+      save('verified', { push_enabled: false }, user: create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:forbidden)
       expect(CandidateNotificationSetting.count).to eq(0)

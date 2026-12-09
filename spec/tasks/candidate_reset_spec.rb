@@ -32,7 +32,7 @@ RSpec.describe 'candidate_reset rake tasks' do
   end
 
   it 'runs with the confirmation word, keeps staff and reminds to seed' do
-    staff = create(:user, role: 'admin')
+    staff = create(:user, role: 'super_user')
     create(:candidate)
 
     allow(ENV).to receive(:fetch).and_call_original

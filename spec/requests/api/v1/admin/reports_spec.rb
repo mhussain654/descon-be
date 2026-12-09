@@ -19,7 +19,7 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
 
   describe 'GET /api/v1/admin/reports' do
     it 'lists the available report types for a permitted staff member' do
-      management = create(:user, role: 'management')
+      management = create(:user, :management)
 
       get '/api/v1/admin/reports', headers: auth_headers(management)
 
@@ -29,8 +29,8 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
       )
     end
 
-    it 'forbids a staff member without view_reports (e.g. hr)' do
-      hr = create(:user, role: 'hr')
+    it 'forbids a staff member without view_reports' do
+      hr = create_staff_without('view_reports')
 
       get '/api/v1/admin/reports', headers: auth_headers(hr)
 
@@ -46,7 +46,7 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
 
   describe 'GET /api/v1/admin/reports/:report_type' do
     it 'returns the requested report data' do
-      mps = create(:user, role: 'mps')
+      mps = create(:user, role: 'business_unit_admin')
 
       get '/api/v1/admin/reports/status_summary', headers: auth_headers(mps)
 
@@ -55,7 +55,7 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
     end
 
     it 'narrows a report to one import batch by registered date and country' do
-      mps = create(:user, role: 'mps')
+      mps = create(:user, role: 'business_unit_admin')
       country = create(:country)
       create(:candidate_assignment, country:, candidate: create(:candidate, status_code: 'fee_paid',
                                                                             created_at: Time.utc(2026, 11, 20, 6, 0)))
@@ -72,7 +72,7 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
     end
 
     it 'rejects an unknown report type' do
-      mps = create(:user, role: 'mps')
+      mps = create(:user, role: 'business_unit_admin')
 
       get '/api/v1/admin/reports/bogus', headers: auth_headers(mps)
 
@@ -80,7 +80,7 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
     end
 
     it 'forbids a staff member without view_reports' do
-      hr = create(:user, role: 'hr')
+      hr = create_staff_without('view_reports')
 
       get '/api/v1/admin/reports/status_summary', headers: auth_headers(hr)
 
@@ -90,7 +90,7 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
 
   describe 'GET /api/v1/admin/reports/:report_type/export' do
     it 'exports a report as CSV' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       get '/api/v1/admin/reports/status_summary/export', params: { format: 'csv' }, headers: auth_headers(admin)
 
@@ -103,7 +103,7 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
     end
 
     it 'exports a report as XLSX' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       get '/api/v1/admin/reports/craft_summary/export', params: { format: 'xlsx' }, headers: auth_headers(admin)
 
@@ -113,7 +113,7 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
     end
 
     it 'exports a report as PDF' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       get '/api/v1/admin/reports/conversion/export', params: { format: 'pdf' }, headers: auth_headers(admin)
 
@@ -123,7 +123,7 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
     end
 
     it 'rejects an unsupported export format' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       get '/api/v1/admin/reports/status_summary/export', params: { format: 'doc' }, headers: auth_headers(admin)
 
@@ -131,7 +131,7 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
     end
 
     it 'forbids a staff member without view_reports' do
-      hr = create(:user, role: 'hr')
+      hr = create_staff_without('view_reports')
 
       get '/api/v1/admin/reports/status_summary/export', params: { format: 'csv' }, headers: auth_headers(hr)
 

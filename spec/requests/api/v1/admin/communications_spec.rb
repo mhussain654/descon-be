@@ -84,7 +84,7 @@ RSpec.describe 'API V1 Admin Communications', type: :request do
 
     it 'allows every staff role, including one without a communications permission' do
       %w[admin management finance].each do |role|
-        get '/api/v1/admin/communications', headers: auth_headers(create(:user, role:))
+        get '/api/v1/admin/communications', headers: auth_headers(create_staff_persona(role))
 
         expect(response).to have_http_status(:ok)
       end

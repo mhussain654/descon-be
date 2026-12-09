@@ -16,7 +16,7 @@ RSpec.describe 'API V1 Admin Robocall Voices', type: :request do
   end
 
   let(:admin) { create(:user, role: 'developer') }
-  let(:finance) { create(:user, role: 'finance') }
+  let(:finance) { create(:user, :finance) }
 
   describe 'GET /api/v1/admin/robocall_voices' do
     it 'lists the call types by name for a permitted staff member' do

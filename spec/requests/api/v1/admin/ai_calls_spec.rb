@@ -34,7 +34,7 @@ RSpec.describe 'API V1 Admin AI Calls', type: :request do
 
   describe 'GET /api/v1/admin/ai_calls' do
     it 'defaults to the awaiting-review queue' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
       awaiting = needs_review_call
       resolved_call
 
@@ -47,7 +47,7 @@ RSpec.describe 'API V1 Admin AI Calls', type: :request do
     end
 
     it 'lists every call when filter[awaiting_review]=false' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
       awaiting = needs_review_call
       resolved = resolved_call
 
@@ -58,7 +58,7 @@ RSpec.describe 'API V1 Admin AI Calls', type: :request do
     end
 
     it 'forbids a staff member without trigger_ai_calls' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
 
       get '/api/v1/admin/ai_calls', headers: auth_headers(finance)
 
@@ -74,7 +74,7 @@ RSpec.describe 'API V1 Admin AI Calls', type: :request do
 
   describe 'GET /api/v1/admin/ai_calls/:id' do
     it 'returns the call detail, including summary and review state' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
       call_record = resolved_call
       call_record.update!(summary: 'Candidate confirmed receipt of documents.')
 
@@ -90,7 +90,7 @@ RSpec.describe 'API V1 Admin AI Calls', type: :request do
     # staff member gets 404, not 403, so a forbidden lookup never confirms
     # whether the record exists.
     it 'returns 404 (not 403) for a staff member without trigger_ai_calls' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       call_record = needs_review_call
 
       get "/api/v1/admin/ai_calls/#{call_record.public_id}", headers: auth_headers(finance)
@@ -99,7 +99,7 @@ RSpec.describe 'API V1 Admin AI Calls', type: :request do
     end
 
     it 'returns 404 for an unknown call' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       get '/api/v1/admin/ai_calls/unknown-id', headers: auth_headers(admin)
 

@@ -32,6 +32,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
     CandidateConsent.delete_all
     Candidate.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     example.run
   ensure
@@ -55,6 +56,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
     CandidateConsent.delete_all
     Candidate.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 
@@ -91,7 +93,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
   # rubocop:enable Metrics/MethodLength
 
   it 'lists qvc attempts with private no-store headers for staff' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'qvc_completed_outcome_received')
     assignment, attempt = create_attempt(
       candidate:,
@@ -112,7 +114,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
   end
 
   it 'returns an empty qvc attempt collection when the candidate has no current assignment' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'registered')
 
     get "/api/v1/admin/candidates/#{candidate.public_id}/qvc_attempts",
@@ -125,7 +127,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
   end
 
   it 'schedules the first qvc appointment through the canonical transition path and replays identical retries' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'documents_shared_with_qatar_bu')
     assignment = create(
       :candidate_assignment,
@@ -170,7 +172,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
   end
 
   it 'saves the centre, address and time with the booking, and refuses a time that is not HH:MM' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'documents_shared_with_qatar_bu')
     assignment = create(:candidate_assignment, candidate:,
                                                current_workflow_stage: workflow_stage('documents_shared_with_qatar_bu'))
@@ -198,7 +200,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
   end
 
   it 'validates appointment dates and localizes the response' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'documents_shared_with_qatar_bu')
     create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('documents_shared_with_qatar_bu'))
 
@@ -221,7 +223,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
   end
 
   it 'rejects conflicting no_show and unsupported outcome values' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'qvc_appointment_booked')
     _, attempt = create_attempt(candidate:, actor:)
     token = access_token_for(actor)
@@ -259,7 +261,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
   end
 
   it 'records approved, re_medical, rejected, and no_show outcomes with server timestamps and no duplicate attempts' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     token = access_token_for(actor)
 
     {
@@ -308,7 +310,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
 
   it 'supports re_medical follow-up attempts without overwriting prior attempts ' \
      'and blocks stale or unauthorized updates' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'qvc_completed_outcome_received')
     assignment = create(
       :candidate_assignment,
@@ -392,7 +394,7 @@ RSpec.describe 'API V1 Admin Candidate QVC Attempts', type: :request do
   end
 
   it 'rolls back qvc attempt creation when audit persistence fails' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'qvc_completed_outcome_received')
     assignment = create(
       :candidate_assignment,

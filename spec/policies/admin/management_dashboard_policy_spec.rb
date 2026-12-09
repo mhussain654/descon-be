@@ -8,10 +8,10 @@ RSpec.describe Admin::ManagementDashboardPolicy do
   end
 
   describe '#show?' do
-    it 'allows staff with an active view_management_dashboard permission (admin, management)' do
-      admin = create(:user, role: 'admin')
-      management = create(:user, role: 'management')
-      denied_actors = %w[hr mps finance].map { |role| create(:user, role:) }
+    it 'allows staff with read on the dashboard module and denies those without it' do
+      admin = create(:user, role: 'super_user')
+      management = create(:user, :management)
+      denied_actors = %w[hr mps finance].map { |role| create_staff_without('view_management_dashboard', role) }
 
       expect(described_class.new(admin, :management_dashboard).show?).to be(true)
       expect(described_class.new(management, :management_dashboard).show?).to be(true)
@@ -20,14 +20,14 @@ RSpec.describe Admin::ManagementDashboardPolicy do
     end
 
     it 'denies an inactive user' do
-      inactive_management = create(:user, role: 'management', active: false)
+      inactive_management = create(:user, :management, active: false)
 
       expect(described_class.new(inactive_management, :management_dashboard).show?).to be(false)
     end
 
-    it 'denies a user when the view_management_dashboard permission record is inactive' do
-      management = create(:user, role: 'management')
-      Permission.find_by!(code: 'view_management_dashboard').update!(active: false)
+    it 'denies a user when the module behind view_management_dashboard is switched off' do
+      management = create(:user, :management)
+      deactivate_module_for!('view_management_dashboard')
 
       expect(described_class.new(management, :management_dashboard).show?).to be(false)
     end

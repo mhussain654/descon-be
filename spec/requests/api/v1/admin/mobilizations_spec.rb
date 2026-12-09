@@ -10,7 +10,7 @@ RSpec.describe 'API V1 Admin Mobilizations', type: :request do
 
   let(:path) { '/api/v1/admin/mobilizations' }
 
-  def staff_headers(role: 'admin')
+  def staff_headers(role: 'super_user')
     user = create(:user, role:)
     post '/api/v1/auth/login', params: { auth: { email: user.email, password: 'Password123!' } }
     { 'Authorization' => "Bearer #{response.parsed_body.dig('data', 'access_token')}" }
@@ -259,11 +259,9 @@ RSpec.describe 'API V1 Admin Mobilizations', type: :request do
     end
 
     it 'forbids staff without permission to view candidates' do
-      RolePermission.joins(:role, :permission)
-                    .where(roles: { code: 'finance' }, permissions: { code: %w[view_candidates manage_candidates] })
-                    .destroy_all
+      revoke_permission!('executive', 'view_candidates')
 
-      get path, headers: staff_headers(role: 'finance')
+      get path, headers: staff_headers(role: 'executive')
 
       expect(response).to have_http_status(:forbidden)
     end

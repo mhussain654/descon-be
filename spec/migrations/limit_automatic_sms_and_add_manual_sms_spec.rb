@@ -27,14 +27,15 @@ RSpec.describe LimitAutomaticSmsAndAddManualSms do
 
   it 'sends only the three agreed SMS automatically, keeps the OTP on, and adds the permission' do
     described_class::OLD_CODES.each { |code| create(:sms_template, message_code: code, enabled: true) }
-    ensure_staff_authorization_reference_data!
+    # The pre-tier roles it was written for, which the tier move later retired.
+    hr, finance = %w[hr finance].map { |code| Role.find_or_create_by!(code:) { |role| role.rank = 40 } }
 
     migration.up
 
     expect(enabled_codes).to eq(%w[documents_submitted otp ticket_handover visa_issued])
     expect(connection.column_exists?(:candidate_sms_deliveries, :sent_by_id)).to be(true)
-    expect(Role.find_by!(code: 'hr').permissions.pluck(:code)).to include('send_candidate_sms')
-    expect(Role.find_by!(code: 'finance').permissions.pluck(:code)).not_to include('send_candidate_sms')
+    expect(hr.permissions.pluck(:code)).to include('send_candidate_sms')
+    expect(finance.permissions.pluck(:code)).not_to include('send_candidate_sms')
   end
 
   it 'reverses cleanly' do

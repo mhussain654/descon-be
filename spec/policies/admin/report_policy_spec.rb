@@ -8,11 +8,11 @@ RSpec.describe Admin::ReportPolicy do
   end
 
   describe '#index?' do
-    it 'allows staff with an active view_reports permission (admin, mps, management)' do
-      admin = create(:user, role: 'admin')
-      mps = create(:user, role: 'mps')
-      management = create(:user, role: 'management')
-      denied_actors = %w[hr finance].map { |role| create(:user, role:) }
+    it 'allows staff with read on reports (every tier by default) and denies those without it' do
+      admin = create(:user, role: 'super_user')
+      mps = create(:user, role: 'business_unit_admin')
+      management = create(:user, :management)
+      denied_actors = [create_staff_without('view_reports'), create_staff_without('view_reports', 'finance')]
 
       expect(described_class.new(admin, :report).index?).to be(true)
       expect(described_class.new(mps, :report).index?).to be(true)
@@ -22,14 +22,14 @@ RSpec.describe Admin::ReportPolicy do
     end
 
     it 'denies an inactive user' do
-      inactive_mps = create(:user, role: 'mps', active: false)
+      inactive_mps = create(:user, role: 'business_unit_admin', active: false)
 
       expect(described_class.new(inactive_mps, :report).index?).to be(false)
     end
 
-    it 'denies a user when the view_reports permission record is inactive' do
-      management = create(:user, role: 'management')
-      Permission.find_by!(code: 'view_reports').update!(active: false)
+    it 'denies a user when the module behind view_reports is switched off' do
+      management = create(:user, :management)
+      deactivate_module_for!('view_reports')
 
       expect(described_class.new(management, :report).index?).to be(false)
     end
@@ -37,8 +37,8 @@ RSpec.describe Admin::ReportPolicy do
 
   describe '#show?' do
     it 'delegates to #index?' do
-      mps = create(:user, role: 'mps')
-      hr = create(:user, role: 'hr')
+      mps = create(:user, role: 'business_unit_admin')
+      hr = create_staff_without('view_reports')
 
       expect(described_class.new(mps, :report).show?).to be(true)
       expect(described_class.new(hr, :report).show?).to be(false)
@@ -47,8 +47,8 @@ RSpec.describe Admin::ReportPolicy do
 
   describe '#export?' do
     it 'delegates to #index?' do
-      mps = create(:user, role: 'mps')
-      hr = create(:user, role: 'hr')
+      mps = create(:user, role: 'business_unit_admin')
+      hr = create_staff_without('view_reports')
 
       expect(described_class.new(mps, :report).export?).to be(true)
       expect(described_class.new(hr, :report).export?).to be(false)
@@ -57,8 +57,8 @@ RSpec.describe Admin::ReportPolicy do
 
   describe '::Scope' do
     it 'resolves the full report-type list for a permitted actor and none for a denied one' do
-      management = create(:user, role: 'management')
-      hr = create(:user, role: 'hr')
+      management = create(:user, :management)
+      hr = create_staff_without('view_reports')
       report_types = %w[status_summary trend]
 
       expect(described_class::Scope.new(management, report_types).resolve).to eq(report_types)

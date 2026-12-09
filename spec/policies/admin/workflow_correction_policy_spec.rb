@@ -8,16 +8,17 @@ RSpec.describe Admin::WorkflowCorrectionPolicy do
   let(:candidate) { create(:candidate) }
 
   describe '#show? and #update?' do
-    it 'allows only the developer (correct_workflow_details is developer-only)' do
-      developer = create(:user, role: 'developer')
-
-      expect(described_class.new(developer, candidate).show?).to be(true)
-      expect(described_class.new(developer, candidate).update?).to be(true)
+    it 'allows the developer and Super Users, who hold the workflow corrections module' do
+      %w[developer admin].each do |role|
+        actor = create_staff_persona(role)
+        expect(described_class.new(actor, candidate).show?).to be(true)
+        expect(described_class.new(actor, candidate).update?).to be(true)
+      end
     end
 
-    it 'denies every other role, including admin' do
-      %w[admin hr mps finance management].each do |role|
-        actor = create(:user, role:)
+    it 'denies every tier without the workflow corrections module' do
+      %w[hr mps finance management].each do |role|
+        actor = create_staff_persona(role)
         expect(described_class.new(actor, candidate).show?).to be(false)
         expect(described_class.new(actor, candidate).update?).to be(false)
       end

@@ -11,7 +11,7 @@ RSpec.describe Admin::CandidateDocumentPolicy do
     document = create(:candidate_document)
 
     %w[admin hr mps].each do |role|
-      policy = described_class.new(create(:user, role:), document)
+      policy = described_class.new(create_staff_persona(role), document)
       expect(policy.access?).to be(true)
       expect(policy.verify?).to be(true)
       expect(policy.reject?).to be(true)
@@ -19,7 +19,7 @@ RSpec.describe Admin::CandidateDocumentPolicy do
     end
 
     %w[finance management].each do |role|
-      policy = described_class.new(create(:user, role:), document)
+      policy = described_class.new(create_staff_persona(role), document)
       expect(policy.access?).to be(false)
       expect(policy.verify?).to be(false)
       expect(policy.reject?).to be(false)
@@ -33,7 +33,7 @@ RSpec.describe Admin::CandidateDocumentPolicy do
     non_current_document = create(:candidate_document, status_code: 'under_verification', superseded_at: Time.current)
     create(:candidate_document_submission_item, candidate_document: non_current_document)
     unsubmitted_document = create(:candidate_document, status_code: 'under_verification')
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
 
     scoped_documents = described_class::Scope.new(actor, CandidateDocument.all).resolve
 

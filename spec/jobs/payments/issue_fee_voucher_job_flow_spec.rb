@@ -17,7 +17,7 @@ RSpec.describe Payments::IssueFeeVoucherJob do
     create(:sms_template, message_code: 'fee_pending', template_id_en: '20009')
   end
 
-  let(:staff) { create(:user, role: 'mps') }
+  let(:staff) { create(:user, role: 'business_unit_admin') }
 
   def stage(code) = WorkflowStage.find_by!(code:)
 

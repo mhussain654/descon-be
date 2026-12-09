@@ -17,7 +17,7 @@ RSpec.describe 'store_review:create_candidate rake task' do
   end
 
   it 'creates the reviewer candidate at Enrolled' do
-    admin = create(:user, role: 'admin')
+    admin = create(:user, role: 'super_user')
 
     expect { Rake::Task['store_review:create_candidate'].invoke(admin.email) }
       .to output(/Store reviewer candidate .+ is at registered\./).to_stdout
@@ -30,7 +30,7 @@ RSpec.describe 'store_review:create_candidate rake task' do
 
   it 'stops when the credentials are not set' do
     allow(StoreReview::Account).to receive(:setting).and_return('')
-    admin = create(:user, role: 'admin')
+    admin = create(:user, role: 'super_user')
 
     expect { Rake::Task['store_review:create_candidate'].invoke(admin.email) }
       .to raise_error(SystemExit).and output(/Set store_review cnic and otp_code/).to_stderr

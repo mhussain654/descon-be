@@ -30,7 +30,7 @@ RSpec.describe PaymentReconciliationFinding, type: :model do
   describe '#resolve!' do
     it 'marks the finding resolved with a resolver, timestamp and note' do
       finding = create(:payment_reconciliation_finding)
-      resolver = create(:user, role: 'finance')
+      resolver = create(:user, role: 'executive')
 
       finding.resolve!(by: resolver, note: 'Verified against the provider dashboard.')
 

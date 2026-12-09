@@ -19,7 +19,7 @@ RSpec.describe 'API V1 Admin Audit Events', type: :request do
     { 'Authorization' => "Bearer #{login_as(user)}" }
   end
 
-  def audit_event_for(actor: create(:user, role: 'admin'), action_code: 'candidate_document_verified',
+  def audit_event_for(actor: create(:user, role: 'super_user'), action_code: 'candidate_document_verified',
                       entity_type: 'CandidateDocument', occurred_at: Time.current, candidate: nil)
     assignment = create(:candidate_assignment, candidate: candidate || create(:candidate))
     create(:audit_event, actor:, candidate: assignment.candidate, candidate_assignment: assignment,
@@ -92,7 +92,7 @@ RSpec.describe 'API V1 Admin Audit Events', type: :request do
       audit_event_for
 
       %w[admin management].each do |role|
-        get '/api/v1/admin/audit_events', headers: auth_headers(create(:user, role:))
+        get '/api/v1/admin/audit_events', headers: auth_headers(create_staff_persona(role))
 
         expect(response).to have_http_status(:forbidden)
       end
@@ -111,7 +111,7 @@ RSpec.describe 'API V1 Admin Audit Events', type: :request do
     end
 
     it 'forbids a staff member without view_audit_events' do
-      hr = create(:user, role: 'hr')
+      hr = create(:user, role: 'executive')
 
       get '/api/v1/admin/audit_events', headers: auth_headers(hr)
 
@@ -127,7 +127,7 @@ RSpec.describe 'API V1 Admin Audit Events', type: :request do
 
     it 'filters by actor' do
       developer = create(:user, role: 'developer')
-      other_actor = create(:user, role: 'admin')
+      other_actor = create(:user, role: 'super_user')
       mine = audit_event_for(actor: developer)
       audit_event_for(actor: other_actor)
 

@@ -24,7 +24,7 @@ RSpec.describe 'Training videos', type: :request do
   end
 
   it 'requires the training permission and does not reveal unpublished videos to candidates' do
-    admin = create(:user, role: 'admin')
+    admin = create(:user, role: 'super_user')
     candidate = create(:candidate)
     blob = uploaded_blob(admin)
     post '/api/v1/admin/training_videos', headers: staff_headers(admin),
@@ -43,8 +43,8 @@ RSpec.describe 'Training videos', type: :request do
   end
 
   it 'lists every video, including unpublished ones, for authorized staff and refuses everyone else' do
-    admin = create(:user, role: 'admin')
-    hr = create(:user, role: 'hr')
+    admin = create(:user, role: 'super_user')
+    hr = create(:user, role: 'executive')
     blob = uploaded_blob(admin)
     post '/api/v1/admin/training_videos',
          params: { training_video: { title_en: 'Airport', title_ur: 'ہوائی اڈہ', file: blob.signed_id } },
@@ -63,8 +63,8 @@ RSpec.describe 'Training videos', type: :request do
   end
 
   it 'deletes a video with an audit trail, and refuses staff without the training permission' do
-    admin = create(:user, role: 'admin')
-    hr = create(:user, role: 'hr')
+    admin = create(:user, role: 'super_user')
+    hr = create(:user, role: 'executive')
     post '/api/v1/admin/training_videos', headers: staff_headers(admin),
                                           params: { training_video: { title_en: 'Airport', title_ur: 'ہوائی اڈہ',
                                                                       file: uploaded_blob(admin).signed_id } }
@@ -82,7 +82,7 @@ RSpec.describe 'Training videos', type: :request do
   end
 
   it 'issues a bounded direct upload ticket to authorized staff' do
-    admin = create(:user, role: 'admin')
+    admin = create(:user, role: 'super_user')
     post '/api/v1/admin/training_videos/upload',
          params: { training_video_upload: { filename: 'airport.mp4', byte_size: 170.megabytes,
                                             content_type: 'video/mp4', checksum: Digest::MD5.base64digest('sample') } },
@@ -100,8 +100,8 @@ RSpec.describe 'Training videos', type: :request do
   end
 
   it 'does not allow a different staff member to register an uploaded blob' do
-    admin = create(:user, role: 'admin')
-    other = create(:user, role: 'admin')
+    admin = create(:user, role: 'super_user')
+    other = create(:user, role: 'super_user')
     blob = uploaded_blob(admin)
     post '/api/v1/admin/training_videos',
          params: { training_video: { title_en: 'Airport', title_ur: 'ہوائی اڈہ', file: blob.signed_id } },
@@ -110,8 +110,8 @@ RSpec.describe 'Training videos', type: :request do
   end
 
   it 'rejects a spoofed video and unauthorized staff upload' do
-    admin = create(:user, role: 'admin')
-    hr = create(:user, role: 'hr')
+    admin = create(:user, role: 'super_user')
+    hr = create(:user, role: 'executive')
     fake = uploaded_blob(admin, 'not an mp4')
     bad_video = { training_video: { title_en: 'Bad', title_ur: 'خراب', file: fake.signed_id } }
     post '/api/v1/admin/training_videos', params: bad_video, headers: staff_headers(admin)

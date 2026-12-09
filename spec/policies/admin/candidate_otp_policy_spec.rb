@@ -9,7 +9,7 @@ RSpec.describe Admin::CandidateOtpPolicy do
     expect(described_class.new(create(:user, role: 'developer'), CandidateOtpChallenge).create?).to be(true)
 
     %w[admin hr mps finance management].each do |role|
-      policy = described_class.new(create(:user, role:), CandidateOtpChallenge)
+      policy = described_class.new(create_staff_persona(role), CandidateOtpChallenge)
 
       expect([policy.index?, policy.create?]).to eq([false, false]), role
     end

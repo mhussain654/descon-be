@@ -19,9 +19,9 @@ RSpec.describe 'API V1 Admin Authentication logs', type: :request do
   def data = response.parsed_body.fetch('data')
 
   describe 'access' do
-    it 'is forbidden to every role but developer' do
-      %w[admin hr mps finance management].each do |role|
-        role_headers = auth_headers(create(:user, role:))
+    it 'is forbidden to staff without the system logs module (every tier below Super User)' do
+      %w[hr mps finance management].each do |role|
+        role_headers = auth_headers(create_staff_persona(role))
 
         [candidates_path, staff_path].each do |path|
           get(path, headers: role_headers)
@@ -217,8 +217,8 @@ RSpec.describe 'API V1 Admin Authentication logs', type: :request do
       expect(rows.drop(1).map(&:first)).to eq(['Many Codes', 'Few Codes'])
     end
 
-    it 'is forbidden to every role but developer' do
-      get export_path, headers: auth_headers(create(:user, role: 'admin'))
+    it 'is forbidden to staff without the system logs module' do
+      get export_path, headers: auth_headers(create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -251,8 +251,9 @@ RSpec.describe 'API V1 Admin Authentication logs', type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it 'is forbidden to admins' do
-      get "#{candidates_path}/#{create(:candidate).public_id}", headers: auth_headers(create(:user, role: 'admin'))
+    it 'is forbidden to staff without the system logs module' do
+      get "#{candidates_path}/#{create(:candidate).public_id}",
+          headers: auth_headers(create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -260,18 +261,18 @@ RSpec.describe 'API V1 Admin Authentication logs', type: :request do
 
   describe 'GET /api/v1/admin/authentication_logs/staff' do
     it 'counts sign-ins per staff account, most recent first' do
-      hr = create(:user, role: 'hr', email: 'hr.person@example.com', failed_attempts: 2)
+      hr = create(:user, role: 'executive', email: 'hr.person@example.com', failed_attempts: 2)
       create(:session, user: hr, created_at: 3.days.ago, last_seen_at: 2.days.ago)
       create(:session, user: hr, created_at: 2.days.ago)
-      never = create(:user, role: 'mps', email: 'never@example.com')
+      never = create(:user, role: 'business_unit_admin', email: 'never@example.com')
       headers
 
       get staff_path, headers: headers
 
       expect(response).to have_http_status(:ok)
       expect(data.pluck('email')).to eq([developer.email, 'hr.person@example.com', 'never@example.com'])
-      expect(data.second).to include('id' => hr.public_id, 'role' => 'hr', 'login_count' => 2, 'failed_attempts' => 2,
-                                     'locked' => false, 'staff_state' => 'active')
+      expect(data.second).to include('id' => hr.public_id, 'role' => 'executive', 'login_count' => 2,
+                                     'failed_attempts' => 2, 'locked' => false, 'staff_state' => 'active')
       expect(data.third).to include('id' => never.public_id, 'login_count' => 0, 'last_login_at' => nil)
     end
 
@@ -292,7 +293,7 @@ RSpec.describe 'API V1 Admin Authentication logs', type: :request do
 
   describe 'GET /api/v1/admin/authentication_logs/staff/:id' do
     it "lists the account's authentication events newest first, leaving out session refreshes" do
-      hr = create(:user, role: 'hr')
+      hr = create(:user, role: 'executive')
       create(:authentication_event, user: hr, event_code: 'login_succeeded', occurred_at: 2.hours.ago)
       create(:authentication_event, user: hr, event_code: 'refresh_succeeded', occurred_at: 90.minutes.ago)
       create(:authentication_event, user: hr, event_code: 'logout_succeeded', occurred_at: 1.hour.ago)

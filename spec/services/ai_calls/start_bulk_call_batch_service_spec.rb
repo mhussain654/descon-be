@@ -6,7 +6,7 @@ RSpec.describe AiCalls::StartBulkCallBatchService do
   include ActiveJob::TestHelper
 
   let(:voice) { create(:robocall_voice, name_en: 'Visa approved') }
-  let(:actor) { create(:user, role: 'admin') }
+  let(:actor) { create(:user, role: 'super_user') }
   let(:configuration) do
     instance_double(AiCalls::Configuration, robocall?: true, outbound_enabled?: true, calling_hours_start: 0,
                                             calling_hours_end: 24, daily_outbound_call_limit: 200)

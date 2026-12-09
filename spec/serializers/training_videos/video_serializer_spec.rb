@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 RSpec.describe TrainingVideos::VideoSerializer do
-  let(:owner) { create(:user, role: 'admin') }
+  let(:owner) { create(:user, role: 'super_user') }
   let(:video) do
     blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("\0\0\0\x18ftypisom".b), filename: 'a.mp4',
                                                   content_type: 'video/mp4', identify: false)

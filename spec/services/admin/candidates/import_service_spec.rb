@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 RSpec.describe Admin::Candidates::ImportService do
-  let(:actor) { create(:user, role: 'hr') }
+  let(:actor) { create(:user, role: 'executive') }
 
   before do
     ensure_candidate_import_reference_data!

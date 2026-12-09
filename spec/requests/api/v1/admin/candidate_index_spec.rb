@@ -19,15 +19,8 @@ RSpec.describe 'API V1 Admin Candidate Index', type: :request do
     candidate
   end
 
-  def remove_permission!(role_code, permission_code)
-    role_permission = RolePermission.joins(:role, :permission).find_by!(
-      roles: { code: role_code }, permissions: { code: permission_code }
-    )
-    role_permission.destroy!
-  end
-
   it 'searches normalized identifiers and partial names with database filters' do
-    actor = create(:user, role: 'hr')
+    actor = create(:user, role: 'executive')
     candidate = indexed_candidate(
       { full_name: 'Ayesha Khan', cnic: '42101-1234567-1', passport_number: 'AB123456' },
       { registration_number: 300_001 }
@@ -42,7 +35,7 @@ RSpec.describe 'API V1 Admin Candidate Index', type: :request do
   end
 
   it 'searches by mobile number in any spelling, or part of one' do
-    actor = create(:user, role: 'hr')
+    actor = create(:user, role: 'executive')
     candidate = indexed_candidate(
       { full_name: 'Mobile Match', cnic: '42101-7654321-1', mobile_number: '+923001234567' },
       { registration_number: 300_002 }
@@ -60,7 +53,7 @@ RSpec.describe 'API V1 Admin Candidate Index', type: :request do
   end
 
   it 'does not treat a short number or a name with digits as a mobile number' do
-    actor = create(:user, role: 'hr')
+    actor = create(:user, role: 'executive')
     indexed_candidate({ full_name: 'Mobile Match', cnic: '42101-7654321-3', mobile_number: '+923001234567' },
                       { registration_number: 300_004 })
     headers = { 'Authorization' => "Bearer #{token_for(actor)}" }
@@ -72,7 +65,7 @@ RSpec.describe 'API V1 Admin Candidate Index', type: :request do
   end
 
   it 'filters by status and assignment references, with pagination metadata' do
-    actor = create(:user, role: 'hr')
+    actor = create(:user, role: 'executive')
     country = create(:country, code: 'mps305_country')
     project = create(:project, code: 'mps305_project')
     craft = create(:craft, code: 'mps305_craft')
@@ -94,7 +87,7 @@ RSpec.describe 'API V1 Admin Candidate Index', type: :request do
   end
 
   it 'filters by one file (registration) number or a range of them' do
-    headers = { 'Authorization' => "Bearer #{token_for(create(:user, role: 'hr'))}" }
+    headers = { 'Authorization' => "Bearer #{token_for(create(:user, role: 'executive'))}" }
     numbers = [710_001, 710_002, 710_003, 710_010]
     candidates = numbers.map.with_index do |number, index|
       indexed_candidate({ full_name: "File #{number}", cnic: "42101-765432#{index}-1" },
@@ -115,7 +108,7 @@ RSpec.describe 'API V1 Admin Candidate Index', type: :request do
   end
 
   it 'filters by SMS sender' do
-    headers = { 'Authorization' => "Bearer #{token_for(create(:user, role: 'hr'))}" }
+    headers = { 'Authorization' => "Bearer #{token_for(create(:user, role: 'executive'))}" }
     masking = indexed_candidate({ full_name: 'Brand Name', cnic: '42101-8765432-1' })
     short_code = indexed_candidate({ full_name: 'Short Code', cnic: '42101-8765432-2', sms_sender: 'short_code' })
     ids = lambda do |value|
@@ -133,7 +126,7 @@ RSpec.describe 'API V1 Admin Candidate Index', type: :request do
   end
 
   it 'uses only the authoritative current assignment for filters, reference search, and sorting' do
-    actor = create(:user, role: 'hr')
+    actor = create(:user, role: 'executive')
     old_country = create(:country, code: 'mps305_old_country')
     current_country = create(:country, code: 'mps305_current_country')
     candidate = indexed_candidate(
@@ -155,13 +148,12 @@ RSpec.describe 'API V1 Admin Candidate Index', type: :request do
   end
 
   it 'rejects invalid query inputs and unauthorized viewers' do
-    actor = create(:user, role: 'finance')
-    remove_permission!('finance', 'view_candidates')
+    actor = create_staff_without('view_candidates')
 
     get '/api/v1/admin/candidates', headers: { 'Authorization' => "Bearer #{token_for(actor)}" }
     expect(response).to have_http_status(:forbidden)
 
-    manager = create(:user, role: 'hr')
+    manager = create(:user, role: 'executive')
     get '/api/v1/admin/candidates', params: { sort: 'cnic' },
                                     headers: { 'Authorization' => "Bearer #{token_for(manager)}" }
     expect(response).to have_http_status(:bad_request)

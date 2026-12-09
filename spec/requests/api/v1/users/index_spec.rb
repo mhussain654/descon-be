@@ -16,21 +16,22 @@ RSpec.describe 'API V1 Users Index', type: :request do
   before do
     ensure_staff_authorization_reference_data!
 
-    create(:user, role: 'admin', email: admin_email, password: 'Password123!')
-    create(:user, role: 'hr', email: 'hr@example.com', password: 'Password123!', active: true, created_at: 2.days.ago)
+    create(:user, role: 'super_user', email: admin_email, password: 'Password123!')
+    create(:user, role: 'executive', email: 'hr@example.com', password: 'Password123!', active: true,
+                  created_at: 2.days.ago)
     create(
       :user,
-      role: 'mps',
+      role: 'business_unit_admin',
       email: 'mps@example.com',
       password: 'Password123!',
       active: true,
       created_at: Time.current
     )
-    create(:user, role: 'finance', email: 'finance-active@example.com', password: 'Password123!', active: true)
-    create(:user, role: 'management', email: 'management@example.com', password: 'Password123!', active: true)
+    create(:user, role: 'executive', email: 'finance-active@example.com', password: 'Password123!', active: true)
+    create(:user, role: 'business_unit_admin', email: 'management@example.com', password: 'Password123!', active: true)
     create(
       :user,
-      role: 'finance',
+      role: 'executive',
       email: 'finance-disabled@example.com',
       password: 'Password123!',
       active: false,
@@ -110,8 +111,8 @@ RSpec.describe 'API V1 Users Index', type: :request do
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('forbidden')
     end
 
-    it 'denies access when the required permission is inactive' do
-      Permission.find_by!(code: 'manage_staff_users').update!(active: false)
+    it 'denies access when the staff users module is switched off' do
+      deactivate_module_for!('manage_staff_users')
 
       get '/api/v1/users', headers: { 'Authorization' => "Bearer #{access_token_for(admin_email)}" }
 
@@ -177,14 +178,14 @@ RSpec.describe 'API V1 Users Index', type: :request do
 
     it 'applies only explicitly allowed filters' do
       get '/api/v1/users',
-          params: { filter: { role: 'hr,mps', active: 'true' }, sort: 'email' },
+          params: { filter: { role: 'executive,business_unit_admin', active: 'true' }, sort: 'email' },
           headers: { 'Authorization' => "Bearer #{access_token_for(admin_email)}" }
 
       expect(response).to have_http_status(:ok)
       emails = response.parsed_body.fetch('data').map { |entry| entry.fetch('email') }
 
       expect(emails).to include('hr@example.com', 'mps@example.com')
-      expect(User.where(email: emails).pluck(:role).uniq).to all(be_in(%w[hr mps]))
+      expect(User.where(email: emails).pluck(:role).uniq).to all(be_in(%w[executive business_unit_admin]))
       expect(User.where(email: emails).pluck(:active)).to all(be(true))
     end
 

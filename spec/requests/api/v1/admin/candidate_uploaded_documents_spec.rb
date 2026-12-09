@@ -20,7 +20,7 @@ RSpec.describe 'API V1 Admin Candidate Uploaded Documents', type: :request do
   end
 
   def headers_for(role)
-    user = create(:user, role:)
+    user = create_staff_persona(role)
     post '/api/v1/auth/login', params: { auth: { email: user.email, password: 'Password123!' } }
     { 'Authorization' => "Bearer #{response.parsed_body.dig('data', 'access_token')}" }
   end

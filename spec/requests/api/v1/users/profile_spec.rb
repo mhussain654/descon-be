@@ -15,21 +15,21 @@ RSpec.describe 'API V1 User Profile', type: :request do
   describe 'GET /api/v1/users/profile' do
     it 'returns the authenticated profile for every supported active staff role' do
       %w[admin hr mps finance management].each do |role|
-        user = create(:user, role:, email: "#{role}-profile@example.com", password: 'Password123!')
+        user = create_staff_persona(role, email: "#{role}-profile@example.com", password: 'Password123!')
         tokens = login_as(user)
 
         get '/api/v1/users/profile', headers: { 'Authorization' => "Bearer #{tokens.fetch('access_token')}" }
 
         expect(response).to have_http_status(:ok)
         expect(response.parsed_body.dig('data', 'email')).to eq(user.email)
-        expect(response.parsed_body.dig('data', 'role')).to eq(role)
+        expect(response.parsed_body.dig('data', 'role')).to eq(user.role)
         expect(response.parsed_body.dig('data', 'permissions')).to eq(user.effective_permission_codes)
       end
     end
 
     it 'returns active effective permission codes in deterministic order' do
-      user = create(:user, role: 'admin', email: 'permissions-profile@example.com', password: 'Password123!')
-      Permission.find_by!(code: 'manage_staff_users').update!(active: false)
+      user = create(:user, role: 'super_user', email: 'permissions-profile@example.com', password: 'Password123!')
+      deactivate_module_for!('manage_staff_users')
       tokens = login_as(user)
 
       get '/api/v1/users/profile', headers: { 'Authorization' => "Bearer #{tokens.fetch('access_token')}" }
@@ -42,9 +42,9 @@ RSpec.describe 'API V1 User Profile', type: :request do
       )
     end
 
-    it 'returns an empty permissions array when no active permissions are granted' do
-      user = create(:user, role: 'hr', email: 'no-permissions-profile@example.com', password: 'Password123!')
-      user.staff_role.role_permissions.destroy_all
+    it 'returns an empty permissions array when the role has no module levels' do
+      user = create(:user, role: 'executive', email: 'no-permissions-profile@example.com', password: 'Password123!')
+      user.staff_role.module_levels.delete_all
       tokens = login_as(user)
 
       get '/api/v1/users/profile', headers: { 'Authorization' => "Bearer #{tokens.fetch('access_token')}" }
@@ -54,7 +54,8 @@ RSpec.describe 'API V1 User Profile', type: :request do
     end
 
     it 'denies access when the role is inactive' do
-      user = create(:user, role: 'management', email: 'inactive-role-profile@example.com', password: 'Password123!')
+      user = create(:user, role: 'business_unit_admin', email: 'inactive-role-profile@example.com',
+                           password: 'Password123!')
       tokens = login_as(user)
       user.staff_role.update!(active: false)
 
@@ -79,7 +80,8 @@ RSpec.describe 'API V1 User Profile', type: :request do
     end
 
     it 'rejects an expired staff token' do
-      user = create(:user, role: 'management', email: 'management-profile@example.com', password: 'Password123!')
+      user = create(:user, role: 'business_unit_admin', email: 'management-profile@example.com',
+                           password: 'Password123!')
       tokens = login_as(user)
 
       travel_to((Authentication::TokenIssuer::ACCESS_TOKEN_TTL + 1.second).from_now) do
@@ -102,7 +104,8 @@ RSpec.describe 'API V1 User Profile', type: :request do
     end
 
     it 'rejects revoked staff sessions even with an otherwise valid access token' do
-      user = create(:user, role: 'management', email: 'revoked-management@example.com', password: 'Password123!')
+      user = create(:user, role: 'business_unit_admin', email: 'revoked-management@example.com',
+                           password: 'Password123!')
       tokens = login_as(user)
       Session.last.revoke!
 
@@ -113,7 +116,8 @@ RSpec.describe 'API V1 User Profile', type: :request do
     end
 
     it 'rejects inactive users even with a previously issued token' do
-      user = create(:user, role: 'management', email: 'inactive-management@example.com', password: 'Password123!')
+      user = create(:user, role: 'business_unit_admin', email: 'inactive-management@example.com',
+                           password: 'Password123!')
       tokens = login_as(user)
       user.update!(active: false)
 
@@ -125,7 +129,7 @@ RSpec.describe 'API V1 User Profile', type: :request do
   end
 
   describe 'PATCH /api/v1/users/profile' do
-    let(:user) { create(:user, role: 'finance') }
+    let(:user) { create(:user, role: 'executive') }
     let(:headers) { { 'Authorization' => "Bearer #{login_as(user).fetch('access_token')}" } }
 
     it 'saves the working campaign and shows it on the profile' do
@@ -195,11 +199,11 @@ RSpec.describe 'API V1 User Profile', type: :request do
   end
 
   describe 'staff profile photo' do
-    let(:user) { create(:user, role: 'hr') }
+    let(:user) { create(:user, role: 'executive') }
     let(:headers) { { 'Authorization' => "Bearer #{login_as(user).fetch('access_token')}" } }
 
     it 'adds, exposes, replaces, and removes only the signed-in user photo' do
-      other = create(:user, role: 'hr')
+      other = create(:user, role: 'executive')
 
       put '/api/v1/users/profile/photo',
           params: { profile_photo: { photo: fixture_upload('test.jpg', 'image/jpeg') } }, headers: headers

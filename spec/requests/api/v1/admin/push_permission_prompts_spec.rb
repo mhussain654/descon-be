@@ -31,8 +31,8 @@ RSpec.describe 'API V1 Push Permission Prompt', type: :request do
     end
 
     it 'is refused to every other role' do
-      %w[admin hr].each do |role|
-        get path, headers: auth_headers(create(:user, role:))
+      %w[mps hr].each do |role|
+        get path, headers: auth_headers(create_staff_persona(role))
 
         expect(response).to have_http_status(:forbidden)
       end
@@ -90,8 +90,8 @@ RSpec.describe 'API V1 Push Permission Prompt', type: :request do
       expect(PushPermissionPromptSetting.effective.show_prompt).to be(true)
     end
 
-    it 'is refused to an admin' do
-      save({ show: false }, user: create(:user, role: 'admin'))
+    it 'is refused to a Business Unit Admin' do
+      save({ show: false }, user: create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:forbidden)
       expect(PushPermissionPromptSetting.count).to eq(0)

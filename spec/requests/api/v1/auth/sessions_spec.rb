@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 RSpec.describe 'API V1 Auth Sessions', type: :request do
-  let!(:admin_user) { create(:user, role: 'admin', email: 'base-admin@example.com', password: 'Password123!') }
+  let!(:admin_user) { create(:user, role: 'super_user', email: 'base-admin@example.com', password: 'Password123!') }
 
   around do |example|
     original_cache = Rack::Attack.cache.store
@@ -13,6 +13,7 @@ RSpec.describe 'API V1 Auth Sessions', type: :request do
     RefreshToken.delete_all
     Session.delete_all
     AuditEvent.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     admin_user
     example.run
@@ -35,7 +36,7 @@ RSpec.describe 'API V1 Auth Sessions', type: :request do
   describe 'POST /api/v1/auth/login' do
     it 'logs in every supported staff role' do
       %w[admin hr mps finance management].each do |role|
-        user = create(:user, role:, email: "#{role}-staff@example.com", password: 'Password123!')
+        user = create_staff_persona(role, email: "#{role}-staff@example.com", password: 'Password123!')
 
         login(email: user.email, password: 'Password123!')
 

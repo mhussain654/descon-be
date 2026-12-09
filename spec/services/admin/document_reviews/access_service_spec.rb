@@ -8,7 +8,7 @@ RSpec.describe Admin::DocumentReviews::AccessService do
   end
 
   it 'returns a short-lived private access path and audits the access without logging storage details' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     document = create(:candidate_document, status_code: 'under_verification')
     submission = create(:candidate_document_submission, candidate_assignment: document.candidate_assignment)
     create(:candidate_document_submission_item, candidate_document_submission: submission, candidate_document: document)
@@ -30,7 +30,7 @@ RSpec.describe Admin::DocumentReviews::AccessService do
   end
 
   it 'rejects documents whose attachment is missing' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     document = create(:candidate_document, status_code: 'under_verification')
     submission = create(:candidate_document_submission, candidate_assignment: document.candidate_assignment)
     create(:candidate_document_submission_item, candidate_document_submission: submission, candidate_document: document)
@@ -42,7 +42,7 @@ RSpec.describe Admin::DocumentReviews::AccessService do
   end
 
   it 'does not write an access audit event if URL generation fails' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     document = create(:candidate_document, status_code: 'under_verification')
     submission = create(:candidate_document_submission, candidate_assignment: document.candidate_assignment)
     create(:candidate_document_submission_item, candidate_document_submission: submission, candidate_document: document)

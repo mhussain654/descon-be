@@ -10,10 +10,10 @@ RSpec.describe Admin::CandidateBankDetailPolicy do
   it 'grants masked access to view_payments roles and unmasked/proof access to manage_payments roles' do
     bank_detail = create(:candidate_bank_detail)
 
-    admin_policy = described_class.new(create(:user, role: 'admin'), bank_detail)
-    finance_policy = described_class.new(create(:user, role: 'finance'), bank_detail)
-    management_policy = described_class.new(create(:user, role: 'management'), bank_detail)
-    hr_policy = described_class.new(create(:user, role: 'hr'), bank_detail)
+    admin_policy = described_class.new(create(:user, role: 'super_user'), bank_detail)
+    finance_policy = described_class.new(create(:user, :finance), bank_detail)
+    management_policy = described_class.new(create(:user, :management), bank_detail)
+    hr_policy = described_class.new(create(:user, role: 'executive'), bank_detail)
 
     expect(admin_policy.show?).to be(true)
     expect(admin_policy.access_proof?).to be(true)
@@ -34,16 +34,16 @@ RSpec.describe Admin::CandidateBankDetailPolicy do
   it 'lets only staff who can see full bank details verify or reject them' do
     bank_detail = create(:candidate_bank_detail)
 
-    expect(described_class.new(create(:user, role: 'finance'), bank_detail).review?).to be(true)
-    expect(described_class.new(create(:user, role: 'admin'), bank_detail).review?).to be(true)
-    expect(described_class.new(create(:user, role: 'management'), bank_detail).review?).to be(false)
-    expect(described_class.new(create(:user, role: 'hr'), bank_detail).review?).to be(false)
+    expect(described_class.new(create(:user, :finance), bank_detail).review?).to be(true)
+    expect(described_class.new(create(:user, role: 'super_user'), bank_detail).review?).to be(true)
+    expect(described_class.new(create(:user, role: 'business_unit_admin'), bank_detail).review?).to be(false)
+    expect(described_class.new(create(:user, role: 'executive'), bank_detail).review?).to be(false)
   end
 
   it 'scopes only current bank-detail versions for authorized staff' do
     current_record = create(:candidate_bank_detail)
     create(:candidate_bank_detail, superseded_at: Time.current)
-    actor = create(:user, role: 'finance')
+    actor = create(:user, :finance)
 
     scoped_records = described_class::Scope.new(actor, CandidateBankDetail.all).resolve
 

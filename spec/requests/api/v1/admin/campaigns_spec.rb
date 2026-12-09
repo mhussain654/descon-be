@@ -20,7 +20,7 @@ RSpec.describe 'API V1 Admin Candidate Campaigns', type: :request do
       create(:campaign, active: false)
       create_list(:candidate_assignment, 2, campaign:)
 
-      get '/api/v1/admin/campaigns', headers: auth_headers(create(:user, role: 'finance'))
+      get '/api/v1/admin/campaigns', headers: auth_headers(create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:ok)
       rows = response.parsed_body.fetch('data')
@@ -33,7 +33,7 @@ RSpec.describe 'API V1 Admin Candidate Campaigns', type: :request do
       retired = create(:campaign, active: false)
 
       get '/api/v1/admin/campaigns', params: { include_retired: 'true' },
-                                     headers: auth_headers(create(:user, role: 'hr'))
+                                     headers: auth_headers(create(:user, role: 'executive'))
 
       expect(response.parsed_body.fetch('data').pluck('id')).to include(retired.public_id)
     end
@@ -51,7 +51,7 @@ RSpec.describe 'API V1 Admin Candidate Campaigns', type: :request do
 
       post '/api/v1/admin/campaigns',
            params: { campaign: { country_code: 'oman_campaign', start_date: '2026-11-26' } },
-           headers: auth_headers(create(:user, role: 'hr'))
+           headers: auth_headers(create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:created)
       expect(response.parsed_body.fetch('data'))
@@ -65,14 +65,14 @@ RSpec.describe 'API V1 Admin Candidate Campaigns', type: :request do
 
       post '/api/v1/admin/campaigns',
            params: { campaign: { country_code: 'uae_campaign', name: 'Electricians' } },
-           headers: auth_headers(create(:user, role: 'hr'))
+           headers: auth_headers(create(:user, role: 'executive'))
 
       expect(response.parsed_body.fetch('data')).to include('name' => 'Electricians',
                                                             'code' => "#{Date.current.iso8601}-UAE_CAMPAIGN")
     end
 
     it 'refuses an unknown country or a malformed date' do
-      headers = auth_headers(create(:user, role: 'hr'))
+      headers = auth_headers(create(:user, role: 'executive'))
       create(:country, code: 'kuwait_campaign')
 
       post '/api/v1/admin/campaigns', params: { campaign: { country_code: 'nowhere' } }, headers: headers
@@ -85,7 +85,7 @@ RSpec.describe 'API V1 Admin Candidate Campaigns', type: :request do
 
     it 'forbids staff who cannot manage candidates' do
       post '/api/v1/admin/campaigns', params: { campaign: { country_code: 'qatar' } },
-                                      headers: auth_headers(create(:user, role: 'finance'))
+                                      headers: auth_headers(create_staff_without('manage_candidates'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -98,7 +98,7 @@ RSpec.describe 'API V1 Admin Candidate Campaigns', type: :request do
     let!(:test_candidate) { create(:candidate_assignment, campaign: create(:campaign, :test)).candidate }
     let!(:other) { create(:candidate_assignment).candidate }
 
-    def user_with_campaign(role, selected_campaign) = create(:user, role:, selected_campaign:)
+    def user_with_campaign(persona, selected_campaign) = create_staff_persona(persona, selected_campaign:)
 
     it 'narrows the candidate list to the working campaign' do
       get '/api/v1/admin/candidates', headers: auth_headers(user_with_campaign('hr', campaign))

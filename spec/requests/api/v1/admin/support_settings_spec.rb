@@ -29,7 +29,7 @@ RSpec.describe 'API V1 Support Setting', type: :request do
 
   describe 'GET /api/v1/admin/support_setting' do
     it 'returns the (lazily created, still blank) singleton for an authorized admin' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       get '/api/v1/admin/support_setting', headers: auth_headers(admin)
 
@@ -39,7 +39,7 @@ RSpec.describe 'API V1 Support Setting', type: :request do
     end
 
     it 'forbids a staff member without manage_support_settings' do
-      get '/api/v1/admin/support_setting', headers: auth_headers(create(:user, role: 'hr'))
+      get '/api/v1/admin/support_setting', headers: auth_headers(create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -53,7 +53,7 @@ RSpec.describe 'API V1 Support Setting', type: :request do
 
   describe 'PATCH /api/v1/admin/support_setting' do
     it 'saves the normalized number, recording the actor and an audit event' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       patch '/api/v1/admin/support_setting',
             params: { support_setting: { phone_number: '+92 300 1234567' } }.to_json, headers: json_headers(admin)
@@ -67,7 +67,7 @@ RSpec.describe 'API V1 Support Setting', type: :request do
     end
 
     it 'does not record an audit event when nothing changes' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
       SupportSetting.current.update!(phone_number: '+923001234567')
 
       expect do
@@ -79,7 +79,7 @@ RSpec.describe 'API V1 Support Setting', type: :request do
     it 'rejects a value that is not a phone number' do
       patch '/api/v1/admin/support_setting',
             params: { support_setting: { phone_number: 'call us' } }.to_json,
-            headers: json_headers(create(:user, role: 'admin'))
+            headers: json_headers(create(:user, role: 'super_user'))
 
       expect(response).to have_http_status(:unprocessable_content)
     end
@@ -87,7 +87,7 @@ RSpec.describe 'API V1 Support Setting', type: :request do
     it 'forbids a staff member without manage_support_settings' do
       patch '/api/v1/admin/support_setting',
             params: { support_setting: { phone_number: '+923001234567' } }.to_json,
-            headers: json_headers(create(:user, role: 'mps'))
+            headers: json_headers(create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:forbidden)
     end
