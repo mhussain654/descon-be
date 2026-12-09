@@ -46,6 +46,11 @@ production:
     queue: default
     args: [ "today" ]
     schedule: "0 13,16,19,23 * * * Asia/Karachi"
+  # Deletes Download documents ZIPs after their two days.
+  purge_expired_document_downloads:
+    class: Admin::DocumentDownloads::PurgeExpiredJob
+    queue: default
+    schedule: every hour at minute 25
   purge_expired_ai_call_transcripts:
     class: AiCalls::PurgeExpiredTranscriptsJob
     queue: default

@@ -14813,6 +14813,35 @@ paths:
           description: Authenticated staff user lacks manage_ai_call_settings, or is inactive
         '422':
           description: A knob is out of its valid range (e.g. calling_hours_start > 23)
+  /api/v1/admin/candidates/{candidate_id}/document_archive:
+    get:
+      summary: One candidate's documents as a ZIP
+      description: >-
+        Every submitted document that is not rejected, in a folder named `Name_CNIC_FileNumber`, sent at once
+        (`application/zip`, attachment). Audited. Requires `download_candidate_documents` (developer-only by default).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: candidate_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The ZIP file
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks download_candidate_documents, or is inactive
+        '404':
+          description: No such candidate
+        '422':
+          description: The candidate has no submitted documents
   /api/v1/admin/candidates/{candidate_id}/notifications:
     get:
       summary: One candidate's in-app notifications, newest first
@@ -15275,6 +15304,268 @@ paths:
           description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
         '404':
           description: No such message
+  /api/v1/admin/document_downloads/candidates:
+    get:
+      summary: Candidates to choose for a documents ZIP
+      description: >-
+        The staff member's visible candidates in their working campaign (All campaigns leaves out the
+        Test campaign), sorted by name, each with the files and bytes their ZIP folder would hold: every
+        submitted document that is not rejected (`all`) and verified ones only (`verified`). Full CNICs.
+        meta.totals also counts, per set, the candidates with at least one file (`candidate_count`): only they
+        go in a ZIP unless everyone is asked for. Requires `download_candidate_documents` (developer-only by default).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema: { type: string }
+          description: Part of the name, the CNIC, the passport or file number, or a mobile number
+        - name: filter[status]
+          in: query
+          required: false
+          schema: { type: string }
+          description: Workflow stage code
+        - name: filter[country_code]
+          in: query
+          required: false
+          schema: { type: string }
+        - name: filter[craft_code]
+          in: query
+          required: false
+          schema: { type: string }
+        - name: filter[document_status]
+          in: query
+          required: false
+          schema: { type: string, enum: [with_documents, without_documents, pending, verified] }
+          description: '`with_documents`: a file a ZIP would hold. `without_documents`: none. `pending`: a document waits for review. `verified`: something verified and nothing waiting or rejected.'
+        - name: page[number]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page[size]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: A page of candidates, with meta.pagination, meta.totals for every match and meta.limits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: [{ id: 7a3d9f10-2b6c-4e58-9d14-c8f0a5b2e761, full_name: Ahmed Khan, cnic: 35202-1234567-1, registration_number: 500123, status_code: verified, country: { code: qatar, name: Qatar }, craft: { code: mason, name: Mason }, documents: { all: { file_count: 6, byte_size: 9437184 }, verified: { file_count: 6, byte_size: 9437184 } } }]
+                    meta: { pagination: { page: 1, per_page: 50, total_count: 1, total_pages: 1 }, applied_filters: {}, totals: { candidate_count: 1, all: { candidate_count: 1, file_count: 6, byte_size: 9437184 }, verified: { candidate_count: 1, file_count: 6, byte_size: 9437184 } }, limits: { max_candidates: 200, max_parts: 10, seconds_per_file: 0.5, bytes_per_second: 2097152, kept_for_hours: 48 }, request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Unknown filter, invalid filter value, or invalid page
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks download_candidate_documents, or is inactive
+  /api/v1/admin/document_downloads:
+    get:
+      summary: Documents ZIPs asked for, newest first
+      description: >-
+        In the working campaign (All campaigns leaves out the Test campaign's), newest request first with a
+        request's parts together in order (they share `group_id`). `status` is queued, building, ready, failed
+        or expired; a ready ZIP is kept for two days (`expires_at`). Requires `download_candidate_documents`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page[number]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: A page of 20 downloads, with meta.pagination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: [{ id: 3f1c2b8a-6d4e-4a97-8c15-2e9b0d7f6a43, status: ready, document_set: all, candidate_set: with_documents, group_id: 5d1e7c3a-9b2f-4a6e-8c4d-1f3b5a7e9c2d, part_number: 1, part_count: 1, filter_codes: [craft_code, document_status], requested_by: { id: 2c9a1e4b-7d35-4a8e-b1f6-93c5d0a2e774, name: Developer }, candidate_count: 20, processed_count: 20, file_count: 118, byte_size: 187695104, estimated_byte_size: 189792256, created_at: '2026-12-08T09:00:00Z', started_at: '2026-12-08T09:00:02Z', completed_at: '2026-12-08T09:01:10Z', expires_at: '2026-12-10T09:01:10Z' }]
+                    meta: { pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 }, request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Invalid page number
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks download_candidate_documents, or is inactive
+    post:
+      summary: Ask for a documents ZIP, in parts when the list is long
+      description: >-
+        Builds, in the background, a ZIP with a folder per candidate named `Name_CNIC_FileNumber` (`Name_CNIC`
+        without a file number). Give `candidate_ids` for ticked candidates, or `search` and `filter` (as on the
+        candidates list) for everyone they match. `document_set` is `all` (every submitted document that is not
+        rejected) or `verified`. `candidate_set` is `with_documents` (default: only candidates with a file in the
+        set) or `everyone` (an empty folder for the rest). More than 200 candidates are split, in the list's
+        order, into parts of 200, one ZIP each (`part_number` of `part_count`); at most 10 parts. The file is
+        `candidate-documents-2026-12-08.zip`, with the craft filtered on before the date
+        (`candidate-documents-Fitter-Mech-2026-12-08.zip`) and `-part-1-of-2` for a part. Returns the list of ZIPs. Audited with the filter names, not their values. Requires `download_candidate_documents`
+        and an `Idempotency-Key`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKeyHeader'
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document_download]
+              properties:
+                document_download:
+                  type: object
+                  required: [document_set]
+                  properties:
+                    document_set: { type: string, enum: [all, verified] }
+                    candidate_set: { type: string, enum: [with_documents, everyone], default: with_documents }
+                    candidate_ids: { type: array, items: { type: string, format: uuid }, description: Ticked candidates, kept to those the search and filters match. An empty list matches nobody. }
+                    search: { type: string }
+                    filter:
+                      type: object
+                      properties:
+                        status: { type: string }
+                        country_code: { type: string }
+                        craft_code: { type: string }
+                        document_status: { type: string, enum: [with_documents, without_documents, pending, verified] }
+      responses:
+        '201':
+          description: Queued, one ZIP per part; poll GET /api/v1/admin/document_downloads/{id} for progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                parts:
+                  value:
+                    data: [{ id: 3f1c2b8a-6d4e-4a97-8c15-2e9b0d7f6a43, status: queued, document_set: all, candidate_set: with_documents, group_id: 6e2f8d4b-0c3a-4b7f-9d5e-2a4c6b8f0d3e, part_number: 1, part_count: 2, filter_codes: [craft_code], requested_by: { id: 2c9a1e4b-7d35-4a8e-b1f6-93c5d0a2e774, name: Developer }, candidate_count: 200, processed_count: 0, file_count: 0, byte_size: null, estimated_byte_size: 1887436800, created_at: '2026-12-08T09:00:00Z', started_at: null, completed_at: null, expires_at: null }, { id: 8b2e4d6f-1a3c-4e5f-9b7d-0c2e4f6a8b1d, status: queued, document_set: all, candidate_set: with_documents, group_id: 6e2f8d4b-0c3a-4b7f-9d5e-2a4c6b8f0d3e, part_number: 2, part_count: 2, filter_codes: [craft_code], requested_by: { id: 2c9a1e4b-7d35-4a8e-b1f6-93c5d0a2e774, name: Developer }, candidate_count: 118, processed_count: 0, file_count: 0, byte_size: null, estimated_byte_size: 1113587712, created_at: '2026-12-08T09:00:00Z', started_at: null, completed_at: null, expires_at: null }]
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Missing Idempotency-Key, unknown document set, candidate set, filter or filter value
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks download_candidate_documents, or is inactive
+        '409':
+          description: The Idempotency-Key was used for a different request
+        '422':
+          description: Nobody matches, none of them has documents (with_documents), or more than 2000 candidates (10 parts)
+  /api/v1/admin/document_downloads/{id}:
+    get:
+      summary: One documents ZIP and its progress
+      description: '`processed_count` of `candidate_count` candidates done. Requires `download_candidate_documents`.'
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The download, shaped as in the list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks download_candidate_documents, or is inactive
+        '404':
+          description: No such download
+  /api/v1/admin/document_downloads/{document_download_id}/access:
+    post:
+      summary: A five-minute link to a ready documents ZIP
+      description: >-
+        Returns a path (relative to the API host) that downloads the ZIP for five minutes only, so ask for a
+        new one on each click. Audited. Never cached. Requires `download_candidate_documents`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: document_download_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The link and when it stops working
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: { url: /rails/active_storage/blobs/proxy/eyJfcmFpbHMiOnsi/candidate-documents-2026-12-08.zip?disposition=attachment, expires_at: '2026-12-08T09:06:00Z' }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks download_candidate_documents, or is inactive
+        '404':
+          description: No such download
+        '422':
+          description: Not ready yet, failed, or expired
+  /api/v1/admin/document_downloads/{document_download_id}/retry:
+    post:
+      summary: Ask again for a failed or expired documents ZIP
+      description: >-
+        Queues a new single ZIP of the same candidates and documents (`document_set`, `candidate_set`, craft name)
+        as a failed or expired one, under the same permission as asking for a ZIP. The old row stays as history.
+        Audited as `candidate_documents_download_retried`. Requires `download_candidate_documents` and an
+        `Idempotency-Key`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: document_download_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/RequiredIdempotencyKeyHeader'
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '201':
+          description: The new ZIP, queued, shaped as in the list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Missing Idempotency-Key
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks download_candidate_documents, or is inactive
+        '404':
+          description: No such download
+        '409':
+          description: The Idempotency-Key was used for a different request
+        '422':
+          description: The ZIP is queued, building or still available; only a failed or expired one can be asked for again
   /api/v1/admin/app_announcement_audiences:
     post:
       summary: Count who a message would reach

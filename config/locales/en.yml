@@ -70,6 +70,7 @@ en:
       send_contact_sms: "Send SMS to uploaded contacts"
       manage_app_notifications: "Manage app notifications"
       manage_app_notification_settings: "Manage app notification settings"
+      download_candidate_documents: "Download candidate documents in bulk"
       record_manual_payment: "Mark a candidate's fee as paid"
       view_admin_dashboard: "View admin dashboard"
       view_mps_dashboard: "View operations dashboard"

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_110100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -411,6 +411,42 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_100000) do
     t.index ["candidate_id"], name: "index_candidate_consents_on_candidate_id"
     t.index ["public_id"], name: "index_candidate_consents_on_public_id", unique: true
     t.check_constraint "public_id::text ~ '^[0-9a-f-]{36}$'::text", name: "candidate_consents_public_id_format"
+  end
+
+  create_table "candidate_document_downloads", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.string "group_id", null: false
+    t.bigint "requested_by_id", null: false
+    t.bigint "campaign_id"
+    t.string "document_set", null: false
+    t.string "candidate_set", default: "with_documents", null: false
+    t.string "craft_name"
+    t.integer "part_number", default: 1, null: false
+    t.integer "part_count", default: 1, null: false
+    t.string "status", default: "queued", null: false
+    t.bigint "candidate_ids", default: [], null: false, array: true
+    t.integer "candidate_count", null: false
+    t.integer "processed_count", default: 0, null: false
+    t.integer "file_count", default: 0, null: false
+    t.bigint "estimated_byte_size", default: 0, null: false
+    t.bigint "byte_size"
+    t.string "filter_codes", default: [], null: false, array: true
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campaign_id"], name: "index_candidate_document_downloads_on_campaign_id"
+    t.index ["created_at"], name: "index_candidate_document_downloads_on_created_at"
+    t.index ["group_id"], name: "index_candidate_document_downloads_on_group_id"
+    t.index ["public_id"], name: "index_candidate_document_downloads_on_public_id", unique: true
+    t.index ["requested_by_id"], name: "index_candidate_document_downloads_on_requested_by_id"
+    t.index ["status", "expires_at"], name: "index_candidate_document_downloads_on_status_and_expires_at"
+    t.check_constraint "candidate_count > 0", name: "candidate_document_downloads_candidate_count_positive"
+    t.check_constraint "candidate_set::text = ANY (ARRAY['with_documents'::character varying::text, 'everyone'::character varying::text])", name: "candidate_document_downloads_candidate_set"
+    t.check_constraint "document_set::text = ANY (ARRAY['all'::character varying::text, 'verified'::character varying::text])", name: "candidate_document_downloads_document_set"
+    t.check_constraint "part_number >= 1 AND part_number <= part_count", name: "candidate_document_downloads_part"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying::text, 'building'::character varying::text, 'ready'::character varying::text, 'failed'::character varying::text, 'expired'::character varying::text])", name: "candidate_document_downloads_status"
   end
 
   create_table "candidate_document_files", force: :cascade do |t|
@@ -1622,6 +1658,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_100000) do
   add_foreign_key "candidate_bank_details", "candidate_assignments"
   add_foreign_key "candidate_bank_details", "users", column: "reviewed_by_id"
   add_foreign_key "candidate_consents", "candidates"
+  add_foreign_key "candidate_document_downloads", "campaigns", on_delete: :nullify
+  add_foreign_key "candidate_document_downloads", "users", column: "requested_by_id"
   add_foreign_key "candidate_document_files", "candidate_documents"
   add_foreign_key "candidate_document_submission_items", "candidate_document_submissions"
   add_foreign_key "candidate_document_submission_items", "candidate_documents"
