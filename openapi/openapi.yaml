@@ -15373,8 +15373,8 @@ paths:
       summary: Documents ZIPs asked for, newest first
       description: >-
         In the working campaign (All campaigns leaves out the Test campaign's), newest request first with a
-        request's parts together in order (they share `group_id`). `status` is queued, building, ready, failed
-        or expired; a ready ZIP is kept for two days (`expires_at`). Requires `download_candidate_documents`.
+        request's parts together in order (they share `group_id`). `status` is queued, building, ready, failed,
+        expired or deleted; a ready ZIP is kept for two days (`expires_at`) unless staff delete it sooner. Requires `download_candidate_documents`.
       security:
         - bearerAuth: []
       parameters:
@@ -15493,6 +15493,37 @@ paths:
           description: Authenticated staff user lacks download_candidate_documents, or is inactive
         '404':
           description: No such download
+    delete:
+      summary: Delete a ready documents ZIP now
+      description: >-
+        Removes the ZIP's file from storage at once, so it need not wait two days, and marks the download
+        `deleted`. The row stays as history, and it can be asked for again with `retry`. Only a ready ZIP can
+        be deleted. Audited as `candidate_documents_download_deleted`. Requires `delete_candidate_document_zips`
+        (developer-only by default) as well as `download_candidate_documents`, since deleting is permanent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The download, now `deleted`, shaped as in the list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks delete_candidate_document_zips or download_candidate_documents, or is inactive
+        '404':
+          description: No such download
+        '422':
+          description: The ZIP is not ready (queued, building, failed, expired or already deleted)
   /api/v1/admin/document_downloads/{document_download_id}/access:
     post:
       summary: A five-minute link to a ready documents ZIP
@@ -15531,10 +15562,10 @@ paths:
           description: Not ready yet, failed, or expired
   /api/v1/admin/document_downloads/{document_download_id}/retry:
     post:
-      summary: Ask again for a failed or expired documents ZIP
+      summary: Ask again for a failed, expired or deleted documents ZIP
       description: >-
         Queues a new single ZIP of the same candidates and documents (`document_set`, `candidate_set`, craft name)
-        as a failed or expired one, under the same permission as asking for a ZIP. The old row stays as history.
+        as a failed, expired or deleted one, under the same permission as asking for a ZIP. The old row stays as history.
         Audited as `candidate_documents_download_retried`. Requires `download_candidate_documents` and an
         `Idempotency-Key`.
       security:
@@ -15565,7 +15596,7 @@ paths:
         '409':
           description: The Idempotency-Key was used for a different request
         '422':
-          description: The ZIP is queued, building or still available; only a failed or expired one can be asked for again
+          description: The ZIP is queued, building or still available; only a failed, expired or deleted one can be asked for again
   /api/v1/admin/app_announcement_audiences:
     post:
       summary: Count who a message would reach

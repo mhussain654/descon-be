@@ -5,8 +5,9 @@ module Api
     module Admin
       # The Download documents page's ZIPs: those asked for (`index`, newest
       # first, in the working campaign), one ZIP's progress (`show`) and asking
-      # for new ones (`create`: one ZIP, or a part per MAX_CANDIDATES). The
-      # candidates to choose from are DocumentDownloadCandidatesController's.
+      # for new ones (`create`: one ZIP, or a part per MAX_CANDIDATES) and deleting
+      # a ready one early (`destroy`). The candidates to choose from are
+      # DocumentDownloadCandidatesController's.
       class DocumentDownloadsController < ProtectedStaffController
         include IdempotentRequestHandling
         include DocumentDownloadCandidates
@@ -35,6 +36,14 @@ module Api
                                      fingerprint:, required: true) do
             success_payload(data: create_downloads!.map { |record| serialized(record) }, status: :created)
           end
+        end
+
+        # Deletes a ready ZIP's file now; the row stays as history.
+        def destroy
+          authorize(::CandidateDocumentDownload, policy_class: ::Admin::CandidateDocumentDownloadPolicy)
+          deleted = ::Admin::DocumentDownloads::DeleteService.call(actor: current_user, download:,
+                                                                   request_id: request.request_id)
+          render_success(data: serialized(deleted))
         end
 
         private

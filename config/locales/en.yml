@@ -71,6 +71,7 @@ en:
       manage_app_notifications: "Manage app notifications"
       manage_app_notification_settings: "Manage app notification settings"
       download_candidate_documents: "Download candidate documents in bulk"
+      delete_candidate_document_zips: "Delete bulk document download ZIPs"
       record_manual_payment: "Mark a candidate's fee as paid"
       view_admin_dashboard: "View admin dashboard"
       view_mps_dashboard: "View operations dashboard"

@@ -41,6 +41,7 @@ ur:
       manage_app_notifications: "ایپ کی اطلاعات کا انتظام"
       manage_app_notification_settings: "ایپ نوٹیفکیشن سیٹنگز کا انتظام"
       download_candidate_documents: "امیدواروں کے دستاویزات ایک ساتھ ڈاؤن لوڈ کرنا"
+      delete_candidate_document_zips: "ایک ساتھ ڈاؤن لوڈ کی گئی دستاویزات کی زپ فائلیں حذف کرنا"
       record_manual_payment: "امیدوار کی فیس ادا شدہ درج کرنا"
       view_admin_dashboard: "ایڈمن ڈیش بورڈ دیکھنا"
       view_mps_dashboard: "آپریشنز ڈیش بورڈ دیکھنا"
