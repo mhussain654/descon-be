@@ -2,11 +2,11 @@
 
 module Admin
   module DocumentDownloads
-    # Asks again for a ZIP that failed or expired: a new single ZIP of the same
+    # Asks again for a ZIP that failed, expired or was deleted: a new single ZIP of the same
     # candidates and documents, queued like any other. The old row stays as
     # history. Audited like a new request, with the one it repeats.
     class RetryService < ApplicationService
-      RETRYABLE = %w[failed expired].freeze
+      RETRYABLE = %w[failed expired deleted].freeze
 
       def initialize(actor:, download:, request_id:)
         @actor = actor

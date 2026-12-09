@@ -388,12 +388,12 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
           .to include('retry_of_id' => failed.id, 'candidate_count' => 1)
       end
 
-      it 'accepts an expired ZIP, even one still marked ready past its time' do
-        expired = create_download(nil, status: 'ready', expires_at: 1.hour.ago)
+      it 'accepts an expired or deleted ZIP, even one still marked ready past its time', :aggregate_failures do
+        [{ status: 'ready', expires_at: 1.hour.ago }, { status: 'deleted' }].each do |attributes|
+          retry_download(create_download(nil, **attributes))
 
-        retry_download(expired)
-
-        expect(response).to have_http_status(:created)
+          expect(response).to have_http_status(:created)
+        end
       end
 
       it 'refuses a ZIP that is queued, building or still available', :aggregate_failures do
@@ -403,7 +403,7 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
           retry_download(download)
 
           expect(response).to have_http_status(:unprocessable_content)
-          expect(error_message).to eq('Only a failed or expired download can be asked for again.')
+          expect(error_message).to eq('Only a failed, expired or deleted download can be asked for again.')
         end
       end
 
@@ -430,6 +430,90 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
              headers: headers(developer, 'Idempotency-Key' => SecureRandom.uuid)
 
         expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    describe 'deleting a ready ZIP' do
+      def delete_download(download, user = developer)
+        delete "/api/v1/admin/document_downloads/#{download.public_id}", headers: headers(user)
+      end
+
+      def ready_download
+        create_download(nil, status: 'ready', byte_size: 3, expires_at: 1.day.from_now).tap do |download|
+          download.archive.attach(io: StringIO.new('zip'), filename: 'a.zip', content_type: 'application/zip')
+        end
+      end
+
+      it 'removes the file at once, keeps the row as history and audits it', :aggregate_failures do
+        download = ready_download
+        blob_id = download.archive.blob.id
+
+        delete_download(download)
+
+        expect(response).to have_http_status(:ok)
+        expect(data).to include('id' => download.public_id, 'status' => 'deleted', 'byte_size' => 3)
+        expect(download.reload.archive).not_to be_attached
+        expect(ActiveStorage::Blob.exists?(blob_id)).to be(false)
+        expect(AuditEvent.where(action_code: 'candidate_documents_download_deleted').sole.metadata)
+          .to include('candidate_count' => 1, 'document_set' => 'all', 'byte_size' => 3)
+      end
+
+      it 'can no longer be downloaded, and can be asked for again', :aggregate_failures do
+        download = ready_download
+        delete_download(download)
+
+        post "/api/v1/admin/document_downloads/#{download.public_id}/access", headers: headers(developer)
+        expect(response).to have_http_status(:unprocessable_content)
+
+        post "/api/v1/admin/document_downloads/#{download.public_id}/retry",
+             headers: headers(developer, 'Idempotency-Key' => SecureRandom.uuid)
+        expect(response).to have_http_status(:created)
+      end
+
+      it 'refuses a ZIP that is not ready, or already deleted', :aggregate_failures do
+        %w[queued building failed expired deleted].each do |status|
+          delete_download(create_download(nil, status:))
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(error_message).to eq('Only a ready download can be deleted.')
+        end
+      end
+
+      it 'is not for staff without the permission, nor for an unknown download', :aggregate_failures do
+        delete_download(ready_download, admin)
+        expect(response).to have_http_status(:forbidden)
+
+        delete "/api/v1/admin/document_downloads/#{SecureRandom.uuid}", headers: headers(developer)
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it 'needs its own permission on top of the page’s, which a developer can grant', :aggregate_failures do
+        admin_role = Role.find_by!(code: 'admin')
+        grant = ->(code) { RolePermission.find_or_create_by!(role: admin_role, permission: Permission.find_by!(code:)) }
+        download = ready_download
+
+        grant.call('download_candidate_documents')
+        delete_download(download, admin)
+        expect(response).to have_http_status(:forbidden)
+        expect(download.reload.status).to eq('ready')
+
+        grant.call('delete_candidate_document_zips')
+        delete_download(download, admin)
+        expect(response).to have_http_status(:ok)
+        expect(download.reload.status).to eq('deleted')
+      end
+
+      it 'is for developers by default' do
+        expect(Permission::DEVELOPER_ONLY_PERMISSIONS).to include('delete_candidate_document_zips')
+        expect(Permission::SYSTEM_PERMISSIONS.pluck(:code)).to include('delete_candidate_document_zips')
+      end
+
+      it 'leaves the ZIP ready when its file cannot be removed', :aggregate_failures do
+        download = ready_download
+        allow_any_instance_of(ActiveStorage::Attached::One).to receive(:purge).and_raise(StandardError, 'storage down') # rubocop:disable RSpec/AnyInstance
+
+        expect { delete_download(download) }.not_to(change { download.reload.status })
+        expect(response).to have_http_status(:internal_server_error)
       end
     end
 

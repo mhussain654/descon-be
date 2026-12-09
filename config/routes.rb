@@ -176,7 +176,7 @@ Rails.application.routes.draw do
           resources :recipients, only: :index, controller: :app_announcement_recipients
         end
         resources :app_announcement_audiences, only: :create
-        resources :document_downloads, only: %i[index show create] do
+        resources :document_downloads, only: %i[index show create destroy] do
           get :candidates, on: :collection, to: 'document_download_candidates#index'
           resource :access, only: :create, controller: :document_download_accesses
           resource :retry, only: :create, controller: :document_download_retries

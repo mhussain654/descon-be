@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_110100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -446,7 +446,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_110100) do
     t.check_constraint "candidate_set::text = ANY (ARRAY['with_documents'::character varying::text, 'everyone'::character varying::text])", name: "candidate_document_downloads_candidate_set"
     t.check_constraint "document_set::text = ANY (ARRAY['all'::character varying::text, 'verified'::character varying::text])", name: "candidate_document_downloads_document_set"
     t.check_constraint "part_number >= 1 AND part_number <= part_count", name: "candidate_document_downloads_part"
-    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying::text, 'building'::character varying::text, 'ready'::character varying::text, 'failed'::character varying::text, 'expired'::character varying::text])", name: "candidate_document_downloads_status"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying::text, 'building'::character varying::text, 'ready'::character varying::text, 'failed'::character varying::text, 'expired'::character varying::text, 'deleted'::character varying::text])", name: "candidate_document_downloads_status"
   end
 
   create_table "candidate_document_files", force: :cascade do |t|

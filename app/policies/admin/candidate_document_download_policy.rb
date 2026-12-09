@@ -8,6 +8,7 @@ module Admin
     def index? = allowed?
     def show? = allowed?
     def create? = allowed?
+    def destroy? = permission_granted?('delete_candidate_document_zips')
 
     private
 

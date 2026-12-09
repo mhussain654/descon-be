@@ -2,8 +2,9 @@
 
 # One ZIP of candidates' documents asked for on the Download documents page
 # (Admin::DocumentDownloads::CreateService). Built in the background
-# (BuildArchiveJob), kept for KEPT_FOR, then deleted (PurgeExpiredJob); the
-# row stays as the history of who downloaded what. A list of more than
+# (BuildArchiveJob), kept for KEPT_FOR, then deleted (PurgeExpiredJob) or
+# deleted sooner by staff (DeleteService); the row stays as the history of who
+# downloaded what. A list of more than
 # MAX_CANDIDATES becomes several ZIPs asked for together, each a part.
 class CandidateDocumentDownload < ApplicationRecord
   # `all`: every submitted document not rejected; `verified`: only verified ones.
@@ -11,7 +12,9 @@ class CandidateDocumentDownload < ApplicationRecord
   # `with_documents`: only candidates with a file in the set; `everyone`: an
   # empty folder for each candidate without one.
   CANDIDATE_SETS = %w[with_documents everyone].freeze
-  STATUSES = %w[queued building ready failed expired].freeze
+  # `expired`: past its two days; `deleted`: removed by staff sooner. Either way
+  # the file is gone and the row stays as history.
+  STATUSES = %w[queued building ready failed expired deleted].freeze
   # Candidates in one ZIP, and ZIPs in one request.
   MAX_CANDIDATES = 200
   MAX_PARTS = 10
