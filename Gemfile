@@ -24,6 +24,8 @@ gem 'rack-cors'
 gem 'rails', '~> 8.1.4', '>= 8.1.4.1'
 # Reads uploaded Excel (.xlsx) contact lists for Contact SMS (SmsContacts::SpreadsheetReader).
 gem 'roo', '~> 3.0'
+# Candidate document ZIPs (Admin::DocumentDownloads::ArchiveWriter).
+gem 'rubyzip', '~> 3.0'
 gem 'sentry-rails'
 gem 'sentry-ruby'
 

@@ -45,7 +45,8 @@ class Permission < ApplicationRecord
     { code: 'send_bulk_sms' },
     { code: 'send_contact_sms' },
     { code: 'manage_app_notifications' },
-    { code: 'manage_app_notification_settings' }
+    { code: 'manage_app_notification_settings' },
+    { code: 'download_candidate_documents' }
   ].freeze
 
   # The developer role's by default (seeds and migrations grant them to it
@@ -66,13 +67,14 @@ class Permission < ApplicationRecord
   # candidates at once (the Bulk SMS page), and reading the audit log (who
   # changed what, old and new values), and Contact SMS (uploading a spreadsheet
   # of people who are not candidates and texting them), and the app
-  # Notifications page (the bell switch and messages sent to the app). The
+  # Notifications page (the bell switch and messages sent to the app), and
+  # downloading many candidates' documents as one ZIP (Download documents). The
   # communications log and placing bulk calls are open to staff.
   DEVELOPER_ONLY_PERMISSIONS = %w[
     manage_app_settings access_communications_menu manage_ai_call_settings correct_workflow_details
     view_job_logs record_manual_payment view_uploaded_documents manage_reference_data
     view_authentication_logs send_candidate_otp edit_candidate_cnic send_bulk_sms view_audit_events
-    send_contact_sms manage_app_notifications manage_app_notification_settings
+    send_contact_sms manage_app_notifications manage_app_notification_settings download_candidate_documents
   ].freeze
 
   has_many :role_permissions, dependent: :destroy

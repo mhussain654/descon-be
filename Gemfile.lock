@@ -506,6 +506,7 @@ DEPENDENCIES
   rubocop-performance
   rubocop-rails
   rubocop-rspec
+  rubyzip (~> 3.0)
   sentry-rails
   sentry-ruby
   shoulda-matchers

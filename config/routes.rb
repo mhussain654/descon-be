@@ -134,6 +134,7 @@ Rails.application.routes.draw do
           resource :sms_sender, only: :update, controller: :candidate_sms_senders
           resources :otps, only: %i[index create], controller: :candidate_otps
           resources :notifications, only: :index, controller: :candidate_notifications
+          resource :document_archive, only: :show, controller: :candidate_document_archives
           resources :uploaded_documents, only: :index, controller: :candidate_uploaded_documents do
             post :access, on: :member
           end
@@ -175,6 +176,11 @@ Rails.application.routes.draw do
           resources :recipients, only: :index, controller: :app_announcement_recipients
         end
         resources :app_announcement_audiences, only: :create
+        resources :document_downloads, only: %i[index show create] do
+          get :candidates, on: :collection, to: 'document_download_candidates#index'
+          resource :access, only: :create, controller: :document_download_accesses
+          resource :retry, only: :create, controller: :document_download_retries
+        end
         resources :sms_contact_groups, only: %i[index create update destroy] do
           resources :members, only: :destroy, controller: :sms_contact_group_members
         end
