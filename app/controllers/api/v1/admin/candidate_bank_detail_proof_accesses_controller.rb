@@ -48,7 +48,7 @@ module Api
         # Loads the candidate named in the route, raising if no candidate
         # matches the given public id.
         def target_candidate
-          @target_candidate ||= ::Candidate.find_by!(public_id: params.expect(:candidate_id))
+          @target_candidate ||= data_scope.candidates(::Candidate).find_by!(public_id: params.expect(:candidate_id))
         end
 
         # Renders a forbidden-access error when Pundit denies this action.

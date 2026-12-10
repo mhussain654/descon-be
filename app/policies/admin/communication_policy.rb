@@ -12,7 +12,7 @@ module Admin
       def resolve
         return scope.none unless staff_authenticated?
 
-        scope.all
+        data_scope.assignment_records(scope.all)
       end
     end
   end

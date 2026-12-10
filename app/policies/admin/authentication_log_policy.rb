@@ -9,12 +9,14 @@ module Admin
 
     def show? = index?
 
-    # Every row for developers; nothing for anyone else.
+    # Every row for staff with the sign-in logs; candidate rows narrowed to
+    # the candidates they cover.
     class Scope < ApplicationPolicy::Scope
       def resolve
         return scope.none unless permission_granted?('view_authentication_logs')
 
-        scope
+        # Candidate sign-ins only for the candidates this person covers.
+        scope.all.klass <= ::Candidate ? data_scope.candidates(scope) : scope
       end
     end
   end

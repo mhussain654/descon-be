@@ -2,6 +2,14 @@ openapi: 3.1.0
 info:
   title: MPS Connect API
   version: 1.0.0
+  description: >-
+    Staff data scope: while the App Settings switch `access_scoping_enabled` is on, a staff
+    member who does not cover all countries sees and acts on only the candidates whose current
+    assignment is in their countries (Business Unit Admin) or campaigns (Executive), and the
+    payments, documents, messages, calls, audit events, imports and ZIP downloads that belong to
+    them. A candidate or record outside that scope returns 404, as if it did not exist, and a
+    campaign outside it is refused as unknown. Bulk SMS and call batches are listed only to the
+    person who sent them.
 components:
   parameters:
     RegisteredFromFilter:
@@ -446,7 +454,8 @@ components:
             The staff member's working campaign (set with PATCH
             /api/v1/users/profile). Null means all campaigns: every candidate
             except the Test campaign's. Candidate lists, dashboards and reports
-            follow it.
+            follow it. Only a campaign the staff member covers may be picked; one
+            outside their scope returns 422 (`profile.selected_campaign_id`).
           allOf:
             - $ref: '#/components/schemas/Campaign'
       required: [id, name, email, role, permissions, photo_url]
@@ -2671,6 +2680,14 @@ components:
                 document, or a photo too blurry to read). Needs document OCR on too. Off by default.
                 Never rejects the same requirement automatically twice in a row, and staff may
                 still approve a rejected one.
+            access_scoping_enabled:
+              type: boolean
+              description: >-
+                Narrowing each staff member's candidate lists, candidate pages, dashboards,
+                reports, exports, audit log and campaign picker to the countries (Business Unit
+                Admin) or campaigns (Executive) they cover. Staff who cover all countries
+                (developer, Super User) are never narrowed. Off by default: turn it on once
+                everyone's countries and campaigns are set. Needs no server setup.
             voucher_due_days:
               type: integer
               minimum: 1
@@ -7028,7 +7045,7 @@ paths:
         (Asia/Karachi). `meta.summary` gives the total plus counts per boarding pass state and
         per status, each counted under every active filter except its own. `search` matches
         candidate name (partial), reference number (exact) or flight number (partial).
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/RegisteredFromFilter'
@@ -7140,7 +7157,7 @@ paths:
         (`uploaded`) or have not (`missing`) uploaded their boarding pass photo;
         `meta.boarding_pass_summary` gives both counts, scoped by every active filter except
         `filter[boarding_pass]`.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/RegisteredFromFilter'
@@ -9002,7 +9019,7 @@ paths:
         (outcome_reason == needs_manual_review, not yet reviewed); pass
         filter[awaiting_review]=false to browse every call instead. Requires the
         `trigger_ai_calls` permission.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -11495,7 +11512,7 @@ paths:
         submissions. Authorization requires the active `manage_candidate_documents`
         permission. Review states are derived from the current statuses of the immutable
         submitted document set captured for each submission.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -11848,7 +11865,7 @@ paths:
         `meta.paid_total` totals the paid fees under every active filter, and
         `meta.pending_total` the payments still checkout_pending; each splits the fees the
         company keeps from KuickPay's voucher charges.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -13049,7 +13066,7 @@ paths:
         returns a zero-filled count per direction (inbound/outbound), scoped by every active
         filter except `filter[direction]`. `channel`/`status` are not summarized -- neither
         has a fixed enum yet.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -13477,7 +13494,7 @@ paths:
         default), `called` or `all`; with `called` or `all`, those last called before `called_before`
         are due to be called again. `meta.summary` gives how many match, were called, and are due in
         that mode (`remaining`); `meta.batch_limit` is the most one batch may call. Requires `trigger_ai_calls`.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -13624,7 +13641,7 @@ paths:
         above the batch ceiling (200 by default), the call type is switched off, nobody is left to
         call, or the batch is larger than what remains of today's account-wide call budget. Call the
         endpoint again to call the next group; candidates already called or queued are skipped.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -15633,6 +15650,7 @@ paths:
                       bulk_calls_enabled: true
                       document_ocr_enabled: false
                       document_identity_check_enabled: false
+                      access_scoping_enabled: false
                       voucher_due_days: 15
                       voucher_grace_days: 2
                       server_ready:
@@ -15643,6 +15661,7 @@ paths:
                         bulk_calls: true
                         document_ocr: false
                         document_identity_check: false
+                        access_scoping: true
                       updated_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
                         role: super_user
@@ -15695,6 +15714,7 @@ paths:
                       bulk_calls_enabled: true
                       document_ocr_enabled: false
                       document_identity_check_enabled: false
+                      access_scoping_enabled: false
                       voucher_due_days: 15
                       voucher_grace_days: 2
                       server_ready:
@@ -15705,6 +15725,7 @@ paths:
                         bulk_calls: true
                         document_ocr: false
                         document_identity_check: false
+                        access_scoping: true
                       updated_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
                         role: super_user
@@ -16512,7 +16533,7 @@ paths:
         current assignment matches; an unrecognized code returns `invalid_query_parameter` and
         an unsupported filter name returns `unsupported_filter`, matching
         `GET /api/v1/admin/candidates`'s existing filter contract.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -16655,7 +16676,7 @@ paths:
         candidates whose current assignment matches; an unrecognized code returns
         `invalid_query_parameter` and an unsupported filter name returns `unsupported_filter`,
         matching `GET /api/v1/admin/candidates`'s existing filter contract.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -16765,7 +16786,7 @@ paths:
         Docs -> Verified -> Mobilized conversion/bottleneck KPIs, negative-outcome tracking, and
         country/project-wise mobilization insights over time. Requires the active
         `view_management_dashboard` permission.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -16881,7 +16902,7 @@ paths:
       description: >-
         Returns the same aggregated data shown on the MPS/Management dashboards, addressable and
         cacheable per report type. Requires the active `view_reports` permission.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -16943,7 +16964,9 @@ paths:
       description: >-
         Streams the same data as `GET /admin/reports/{report_type}` as a CSV, XLSX, or PDF file
         download. Requires the active `view_reports` permission. Responses are never cached.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Each download is recorded in the audit log (`report_exported`) with the report type,
+        format and the filter names used.
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:

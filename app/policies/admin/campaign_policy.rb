@@ -11,7 +11,7 @@ module Admin
 
     class Scope < Scope
       def resolve
-        staff_authenticated? ? scope.all : scope.none
+        staff_authenticated? ? data_scope.campaigns(scope.all) : scope.none
       end
     end
   end

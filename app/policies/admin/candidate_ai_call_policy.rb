@@ -19,7 +19,7 @@ module Admin
       def resolve
         return scope.none unless permission_granted?('trigger_ai_calls')
 
-        scope.all
+        data_scope.candidate_records(scope.all)
       end
     end
   end

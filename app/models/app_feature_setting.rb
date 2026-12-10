@@ -8,6 +8,7 @@
 class AppFeatureSetting < ApplicationRecord
   SWITCHES = %i[
     card_payment voucher_payment progress_sms automatic_calls bulk_calls document_ocr document_identity_check
+    access_scoping
   ].freeze
 
   # KuickPay voucher dates: due date = issue date + due days; expiry = due date + grace days.
@@ -25,7 +26,8 @@ class AppFeatureSetting < ApplicationRecord
   before_destroy :raise_readonly_record
 
   # Returns the singleton row, creating it (every switch on, except
-  # document_identity_check, which rejects uploads and so starts off) on first access
+  # document_identity_check, which rejects uploads, and access_scoping, which
+  # needs everyone's countries and campaigns entered first, so both start off) on first access
   # anywhere. Race-safe: a concurrent first access loses the unique-index race
   # and simply reads back the winner's row instead.
   def self.current

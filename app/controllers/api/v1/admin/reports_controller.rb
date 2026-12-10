@@ -29,15 +29,31 @@ module Api
 
         # Streams the requested report as a downloadable file in the
         # requested format (CSV, XLSX or PDF), never cached by the browser.
+        # Each download is audited, like the other exports.
         def export
           authorize :report, policy_class: ::Admin::ReportPolicy
 
+          body = export_body
+          record_report_export!
           response.set_header('Cache-Control', 'private, no-store')
-          send_data export_body, filename: "#{report_type}.#{export_format}", type: export_content_type,
-                                 disposition: 'attachment'
+          send_data body, filename: "#{report_type}.#{export_format}", type: export_content_type,
+                          disposition: 'attachment'
         end
 
         private
+
+        def record_report_export!
+          ::AuditEvent.create!(
+            actor: current_user, entity_type: 'User', entity_id: current_user.id, action_code: 'report_exported',
+            request_id: request.request_id, occurred_at: Time.current,
+            metadata: { report_type:, format: export_format, filter_codes: }
+          )
+        end
+
+        def filter_codes
+          filters = params[:filter]
+          filters.is_a?(ActionController::Parameters) ? filters.keys.map(&:to_s) : []
+        end
 
         # Reads the requested report type from the route params.
         def report_type

@@ -32,7 +32,7 @@ module Admin
       def resolve
         return scope.none unless permission_granted?('view_workflow') || permission_granted?('manage_workflow')
 
-        scope.all
+        data_scope.candidates(scope.all)
       end
     end
   end

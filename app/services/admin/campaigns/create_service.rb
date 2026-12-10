@@ -15,7 +15,7 @@ module Admin
 
       def call
         country = ::Country.active.find_by(code: @country_code.to_s.strip.downcase)
-        unless country
+        unless country && Access::DataScope.new(@actor).covers_placement?(country:, campaign: nil)
           raise ValidationError.new(field: 'campaign.country_code',
                                     message: I18n.t('api.errors.unknown_country_code'))
         end

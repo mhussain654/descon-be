@@ -6,6 +6,9 @@ module Admin
   # - a campaign picked: only candidates whose current assignment is in it;
   # - all campaigns (nothing picked): every candidate except the Test campaign's.
   #
+  # On top of that, always the countries or campaigns the staff member covers
+  # (Access::DataScope), so no list, dashboard, report or export shows more.
+  #
   # Narrows by `candidates.id IN (subquery)` so it composes with queries that
   # do their own current-assignment join (see Reports::DashboardFilterResolution).
   class CampaignSelection
@@ -13,14 +16,18 @@ module Admin
 
     def initialize(user)
       @campaign = user&.selected_campaign
+      @data_scope = Access::DataScope.new(user)
     end
 
     def all_campaigns? = campaign.nil?
 
     def apply(scope)
-      return scope.where.not(id: candidate_ids_in(test_campaign_ids)) if all_campaigns?
-
-      scope.where(id: candidate_ids_in(campaign.id))
+      selected = if all_campaigns?
+                   scope.where.not(id: candidate_ids_in(test_campaign_ids))
+                 else
+                   scope.where(id: candidate_ids_in(campaign.id))
+                 end
+      @data_scope.candidates(selected)
     end
 
     # The same rule for records that belong to an assignment (payments,
@@ -29,15 +36,21 @@ module Admin
     def apply_to_assignment_records(scope, column: :candidate_assignment_id)
       candidate_ids = candidate_ids_in(all_campaigns? ? test_campaign_ids : campaign.id)
       matching = scope.model.where(column => ::CandidateAssignment.where(candidate_id: candidate_ids).select(:id))
-      all_campaigns? ? scope.where.not(id: matching.select(:id)) : scope.where(id: matching.select(:id))
+      selected = all_campaigns? ? scope.where.not(id: matching.select(:id)) : scope.where(id: matching.select(:id))
+      @data_scope.assignment_records(selected, column:)
     end
 
     # For records that name a candidate campaign directly (imports): the working
     # campaign's, or under all campaigns everything but the Test campaign's.
-    def apply_to_campaign_records(scope, column: :campaign_id)
-      return scope.where(column => campaign.id) unless all_campaigns?
-
-      scope.where(column => nil).or(scope.where.not(column => test_campaign_ids))
+    # `owner` names the column of who made the record: a staff member whose
+    # view is narrowed still sees what they made (see Access::DataScope).
+    def apply_to_campaign_records(scope, column: :campaign_id, owner: nil)
+      selected = if all_campaigns?
+                   scope.where(column => nil).or(scope.where.not(column => test_campaign_ids))
+                 else
+                   scope.where(column => campaign.id)
+                 end
+      @data_scope.campaign_records(selected, column:, owner:)
     end
 
     private

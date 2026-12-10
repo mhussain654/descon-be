@@ -49,8 +49,8 @@ RSpec.describe 'API V1 Admin Candidate Uploaded Documents', type: :request do
       expect(response.parsed_body.fetch('data').pluck('id')).to eq([submitted.public_id])
     end
 
-    it 'is developer-only' do
-      %w[admin hr mps].each do |role|
+    it 'is forbidden without documents manage (Business Unit Admins and Executives by default)' do
+      %w[hr mps].each do |role|
         list(role)
 
         expect(response).to have_http_status(:forbidden)
@@ -89,8 +89,8 @@ RSpec.describe 'API V1 Admin Candidate Uploaded Documents', type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it 'is developer-only' do
-      access('admin')
+    it 'is forbidden without documents manage' do
+      access('mps')
 
       expect(response).to have_http_status(:forbidden)
     end

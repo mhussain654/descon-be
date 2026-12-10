@@ -71,5 +71,8 @@ class ApplicationPolicy
     def permission_granted?(permission_code)
       staff_authenticated? && user.permission?(permission_code)
     end
+
+    # The countries or campaigns this person covers (Access::DataScope).
+    def data_scope = @data_scope ||= Access::DataScope.new(user)
   end
 end

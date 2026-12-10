@@ -10,7 +10,7 @@ module CandidateProfilePhotoReview
   def review!(decision:)
     authorize ::Candidate, :verify?, policy_class: ::Admin::CandidateDocumentPolicy
 
-    candidate = ::Candidate.find_by!(public_id: params.expect(:candidate_id))
+    candidate = data_scope.candidates(::Candidate).find_by!(public_id: params.expect(:candidate_id))
     ::Admin::CandidateProfilePhotos::DecisionService.call(
       actor: current_user, candidate:, decision:, request_id: request.request_id
     )

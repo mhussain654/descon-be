@@ -102,6 +102,17 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
       expect(parsed.headers).to eq(%w[code position count])
     end
 
+    it 'records each export in the audit log' do
+      admin = create(:user, role: 'super_user')
+      get '/api/v1/admin/reports/status_summary/export', params: { format: 'csv', filter: { country_code: 'qatar' } },
+                                                         headers: auth_headers(admin)
+
+      event = AuditEvent.find_by!(action_code: 'report_exported')
+      expect(event.actor).to eq(admin)
+      expect(event.metadata).to eq('report_type' => 'status_summary', 'format' => 'csv',
+                                   'filter_codes' => ['country_code'])
+    end
+
     it 'exports a report as XLSX' do
       admin = create(:user, role: 'super_user')
 

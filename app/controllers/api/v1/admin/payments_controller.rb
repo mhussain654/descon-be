@@ -53,7 +53,8 @@ module Api
         # preloaded, raising if no payment matches the given public id.
         def payment
           @payment ||= begin
-            record = ::Payment.preload(detail_preloads).find_by(public_id: params.expect(:id))
+            payments = data_scope.assignment_records(::Payment.preload(detail_preloads))
+            record = payments.find_by(public_id: params.expect(:id))
             raise PaymentNotFoundError if record.blank?
 
             record

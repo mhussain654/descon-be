@@ -251,8 +251,9 @@ module Admin
         validate_campaign_country!
       end
 
+      # Among the campaigns the actor covers (Access::DataScope).
       def validated_campaign
-        Campaign.active.find_by(public_id: @params.campaign_id.to_s) ||
+        Access::DataScope.new(@params.actor).campaigns(Campaign.active).find_by(public_id: @params.campaign_id.to_s) ||
           raise_validation_error('campaign_id', 'api.errors.unknown_campaign')
       end
 

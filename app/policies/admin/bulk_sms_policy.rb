@@ -19,7 +19,7 @@ module Admin
       def resolve
         return scope.none unless permission_granted?('send_bulk_sms')
 
-        scope.all
+        data_scope.own_records(scope.all, owner: :created_by)
       end
     end
   end

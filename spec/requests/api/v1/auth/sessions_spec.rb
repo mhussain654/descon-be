@@ -35,8 +35,9 @@ RSpec.describe 'API V1 Auth Sessions', type: :request do
 
   describe 'POST /api/v1/auth/login' do
     it 'logs in every supported staff role' do
-      %w[admin hr mps finance management].each do |role|
-        user = create_staff_persona(role, email: "#{role}-staff@example.com", password: 'Password123!')
+      { 'admin' => 'super_user', 'hr' => 'executive', 'mps' => 'business_unit_admin', 'finance' => 'executive',
+        'management' => 'business_unit_admin' }.each do |persona, role|
+        user = create_staff_persona(persona, email: "#{persona}-staff@example.com", password: 'Password123!')
 
         login(email: user.email, password: 'Password123!')
 

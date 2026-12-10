@@ -88,10 +88,10 @@ RSpec.describe 'API V1 Admin Audit Events', type: :request do
       expect(response.body).not_to include('Ahmed Khan')
     end
 
-    it 'is developer-only: admin and management are forbidden' do
+    it 'is forbidden to staff without audit log access (Executives by default)' do
       audit_event_for
 
-      %w[admin management].each do |role|
+      %w[hr finance].each do |role|
         get '/api/v1/admin/audit_events', headers: auth_headers(create_staff_persona(role))
 
         expect(response).to have_http_status(:forbidden)

@@ -3,12 +3,13 @@
 require 'rails_helper'
 
 RSpec.describe AppFeatureSetting do
-  it 'starts with every switch on, except rejecting non-ID uploads, which a developer turns on' do
+  it 'starts with every switch on, except rejecting non-ID uploads and access scoping, which a developer turns on' do
     setting = described_class.current
-    switches = described_class::SWITCHES - %i[document_identity_check]
+    switches = described_class::SWITCHES - %i[document_identity_check access_scoping]
 
     expect(switches.map { |switch| setting.public_send(:"#{switch}_enabled") }).to all(be(true))
     expect(setting.document_identity_check_enabled).to be(false)
+    expect(setting.access_scoping_enabled).to be(false)
   end
 
   it 'keeps a single row' do

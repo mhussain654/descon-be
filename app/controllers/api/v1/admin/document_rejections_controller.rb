@@ -29,7 +29,7 @@ module Api
         # route, raising if no matching document exists.
         def candidate_document
           @candidate_document ||= begin
-            document = CandidateDocument.current_version.joins(:submission_item).find_by(
+            document = data_scope.assignment_records(CandidateDocument.current_version.joins(:submission_item)).find_by(
               public_id: params.expect(:candidate_document_id)
             )
             raise CandidateDocumentNotFoundError if document.blank?

@@ -26,7 +26,8 @@ module Api
           # Loads the payment named in the route, raising if no payment
           # matches the given public id.
           def payment
-            @payment ||= ::Payment.find_by(public_id: params.expect(:payment_id)).tap do |record|
+            payments = data_scope.assignment_records(::Payment)
+            @payment ||= payments.find_by(public_id: params.expect(:payment_id)).tap do |record|
               raise PaymentNotFoundError if record.blank?
             end
           end

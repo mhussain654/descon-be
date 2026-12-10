@@ -195,17 +195,39 @@ User assigns them before the release goes live (see the release checklist).
        stay read-only.
      - Executives (old HR) lose AI calls and candidate SMS, and gain moving candidates through
        the workflow. Finance staff keep payments.
-   - **Until ticket 2**, the audit log, dashboards and reports are not narrowed to a person's
-     countries or campaigns. Release 1b with ticket 2, or tell the client.
+   - Until ticket 2, nothing was narrowed to a person's countries or campaigns. Ticket 2 adds
+     that; release 1b and 2 together.
    - `candidate_import`, `campaigns`, `team_assignments` and `document_approval` have no codes
      mapped yet (import and campaigns follow `candidates`); they start working with ticket 5.
    - Document verify/reject follows `documents` write, so Executives can still make the final
      document decision until maker-checker (ticket 6).
-2. **Data scoping.** The bulk of the work.
-   - `Access::DataScope` in every policy scope, `in_scope?` on single records.
-   - Campaign picker and campaign list limited to the user's scope.
-   - Dashboards, reports, exports and ZIPs scoped. Report exports audited.
-   - Request specs per tier for every list, show and export endpoint.
+2. **Data scoping.** Done on `feature/access-control-foundation` (backend) and
+   `feature/staff-tier-roles` (web).
+   - `Access::DataScope`: a staff member whose scope kind is not `all` sees only candidates
+     whose current assignment is in their countries (`countries`) or campaigns (`campaigns`),
+     and the records that belong to those candidates. A candidate with no assignment yet is
+     seen only by staff who cover all countries.
+   - Switch: `access_scoping_enabled` on the App Settings row (developer-only page, off by
+     default), not a separate `AccessControlSetting`: it is one on/off flag and App Settings
+     already holds the developer switches. Turn it on once everyone's countries and campaigns
+     are entered; turning it off undoes the narrowing at once, without a deploy.
+   - Where it applies:
+     - Policy scopes: candidates and workflow, payments, bank details, document submissions and
+       documents, communications, AI calls, audit events (events about no candidate are left
+       out), candidate sign-in logs, campaigns, ZIP downloads (covered campaign or own), bulk SMS
+       and call batches (own only).
+     - `Admin::CampaignSelection` (every list, dashboard, report and export already goes through
+       it) adds the scope on top of the working campaign.
+     - Lookups by id that no policy scope covered (document review and access, bank details,
+       payment detail and corrections, profile photo review) go through it too, so an id
+       outside the scope returns 404, as if it did not exist.
+     - Writes: the campaign on candidate create, edit and import, the working campaign on the
+       profile, and the country of a new campaign must be covered; otherwise "unknown campaign"
+       or "unknown country". Narrowed staff cannot use the Test campaign.
+   - Report exports are now audited (`report_exported`); the other exports already were.
+   - Specs: `spec/models/access/data_scope_spec.rb`, `spec/requests/api/v1/admin/data_scoping_spec.rb`.
+   - Not narrowed: staff-account screens (ticket 3 decides who sees whom), reference data and
+     settings (not candidate data).
 3. **Team access page** (API and web).
    - List the people below you.
    - Per-person grid of modules × levels. Cells above your own level are disabled.
@@ -237,8 +259,10 @@ User assigns them before the release goes live (see the release checklist).
 
 - Tell the client what each moved user can now do. Get country assignments for each Admin
   and campaign assignments for each Executive, then enter them before switching scoping on.
-- Ship ticket 2 behind a flag (`access_scoping_enabled` in `AccessControlSetting`) so it can
-  be turned off without a deploy if a scope is set wrong.
+- Ticket 2 ships switched off (`access_scoping_enabled` in App Settings). Until ticket 3's
+  Team access page, countries and campaigns are entered by a developer in the console
+  (`user.country_scopes.create!(country:)`, `user.campaign_scopes.create!(campaign:)`). Switch
+  it on after that; switch it off at once if someone's scope is wrong.
 
 ## Open points
 

@@ -27,7 +27,7 @@ module Admin
       def resolve
         return scope.none unless permission_granted?('view_payments') || permission_granted?('manage_payments')
 
-        scope.current_version
+        data_scope.assignment_records(scope.current_version)
       end
     end
   end

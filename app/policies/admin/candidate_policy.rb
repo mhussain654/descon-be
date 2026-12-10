@@ -22,7 +22,7 @@ module Admin
       def resolve
         return scope.none unless permission_granted?('view_candidates') || permission_granted?('manage_candidates')
 
-        scope.all
+        data_scope.candidates(scope.all)
       end
     end
   end

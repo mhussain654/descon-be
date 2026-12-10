@@ -19,7 +19,7 @@ module Admin
       def resolve
         return scope.none unless permission_granted?('download_candidate_documents')
 
-        scope.all
+        data_scope.campaign_records(scope.all, owner: :requested_by)
       end
     end
   end
