@@ -74,6 +74,16 @@ RSpec.describe AccessModule, type: :model do
     end
   end
 
+  it 'names every system module in English and Urdu' do
+    locales = %i[en ur]
+    described_class::SYSTEM_MODULES.each do |definition|
+      locales.each do |locale|
+        expect(I18n.t("reference_data.access_modules.#{definition.fetch(:code)}", locale:, default: nil))
+          .to be_present, "#{definition.fetch(:code)} has no #{locale} name"
+      end
+    end
+  end
+
   it 'lists only grantable levels and a default for known tiers in SYSTEM_MODULES' do
     described_class::SYSTEM_MODULES.each do |definition|
       expect(definition.fetch(:allowed_levels) - Access::Level::GRANTABLE).to be_empty

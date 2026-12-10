@@ -53,6 +53,7 @@ en:
       settings: "Settings"
       reference_data: "Reference data"
       system_logs: "System logs and backups"
+      developer_tools: "Developer tools (App Settings, call limits, sign-in codes)"
     roles:
       super_user: "Super User"
       business_unit_admin: "Business Unit Admin"

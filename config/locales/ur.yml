@@ -23,6 +23,7 @@ ur:
       settings: "ترتیبات"
       reference_data: "حوالہ جاتی ڈیٹا"
       system_logs: "سسٹم لاگز اور بیک اپ"
+      developer_tools: "ڈیولپر ٹولز (ایپ سیٹنگز، کال کی حدیں، سائن ان کوڈ)"
     roles:
       super_user: "سپر یوزر"
       business_unit_admin: "بزنس یونٹ ایڈمن"

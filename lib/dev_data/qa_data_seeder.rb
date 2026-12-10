@@ -18,7 +18,7 @@ module DevData
   class QaDataSeeder
     include FactoryBot::Syntax::Methods
 
-    PASSWORD = 'Testing@123'
+    PASSWORD = 'Testing@1234' # at least 12 characters, like every staff password (config.password_length)
 
     # The job each QA account plays, and the tier it sits on. Finance also gets
     # write on payments, which an Executive lacks by default.
