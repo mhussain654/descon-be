@@ -145,6 +145,9 @@ Rails.application.routes.draw do
           resource :extraction, only: :show, controller: :candidate_document_extractions
         end
         resources :audit_events, only: :index
+        resources :team_members, only: :index do
+          resource :access, only: %i[show update], controller: :team_member_accesses
+        end
         resources :job_logs, only: :index
         namespace :authentication_logs do
           resources :candidates, only: %i[index show] do

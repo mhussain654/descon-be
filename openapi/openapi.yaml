@@ -12627,6 +12627,243 @@ paths:
           description: Missing, invalid, expired, or revoked staff access token
         '403':
           description: Authenticated staff user lacks view_audit_events, or is inactive
+  /api/v1/admin/team_members:
+    get:
+      summary: List the staff members on the Team access page
+      description: >-
+        The staff accounts the signed-in staff member manages: those ranked below them, never
+        themselves (a developer manages every tier except developers). Someone who covers only
+        some countries or campaigns sees, among those, the people who share part of their scope
+        or have none yet. Each row adds `scope_kind` (all, countries or campaigns) and the
+        countries or campaigns the person covers. Needs `view_team_access` (team assignments
+        read; by default Super Users and Business Unit Admins). Filters, sorting and pagination
+        are the same as GET /api/v1/users.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+        - name: filter[email]
+          in: query
+          schema: { type: string, example: hr@descon.local }
+        - name: filter[role]
+          in: query
+          schema: { type: string, example: executive }
+        - name: filter[active]
+          in: query
+          schema: { type: string, enum: ['true', 'false'] }
+        - name: sort
+          in: query
+          description: 'Prefix with `-` for descending. Defaults to `-created_at`.'
+          schema: { type: string, example: name }
+      responses:
+        '200':
+          description: Paginated team members
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                members:
+                  value:
+                    data:
+                      - id: 5c1d9b0e-2f3a-4d5e-8f9a-0b1c2d3e4f5a
+                        name: Hina Rauf
+                        email: hina@descon.local
+                        role: executive
+                        staff_state: active
+                        active: true
+                        created_at: '2026-11-02T08:00:00Z'
+                        scope_kind: campaigns
+                        countries: []
+                        campaigns:
+                          - id: 0f6c2c1e-8e0b-4b52-9d42-61d0b38f7a11
+                            code: 20261120-QA-1
+                            name: 2026-11-20 Qatar
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+                      pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 }
+                    errors: []
+        '400':
+          description: Unsupported filter, sort or page parameter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Lacks view_team_access, or is inactive
+  /api/v1/admin/team_members/{team_member_id}/access:
+    parameters:
+      - name: team_member_id
+        in: path
+        required: true
+        description: The staff member's public id; one outside the caller's team returns 404.
+        schema: { type: string, format: uuid }
+    get:
+      summary: One team member's access
+      description: >-
+        Each active module with the person's level, their tier's default (`tier_level`) and
+        where the level comes from: `tier`, or `personal` (set for them, with `set_by` and
+        `set_at`). `editable` on a module says whether the caller may change it (they hold manage
+        on it, or are a developer); `editable` at the top whether they may change anything
+        (needs `manage_team_access`). `options` lists the countries (for a countries scope) or
+        campaigns (for a campaigns scope) the caller may give. Needs `view_team_access`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The member's access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                access:
+                  value:
+                    data:
+                      user:
+                        id: 5c1d9b0e-2f3a-4d5e-8f9a-0b1c2d3e4f5a
+                        name: Hina Rauf
+                        email: hina@descon.local
+                        role: executive
+                        staff_state: active
+                        active: true
+                        created_at: '2026-11-02T08:00:00Z'
+                        scope_kind: campaigns
+                        countries: []
+                        campaigns: []
+                      editable: true
+                      modules:
+                        - code: documents
+                          name: Documents
+                          allowed_levels: [read, write, manage]
+                          tier_level: write
+                          level: write
+                          source: tier
+                          set_by: null
+                          set_at: null
+                          editable: true
+                        - code: payments
+                          name: Payments
+                          allowed_levels: [read, write, manage]
+                          tier_level: none
+                          level: read
+                          source: personal
+                          set_by: { id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd, role: super_user, name: Asad }
+                          set_at: '2026-12-10T09:30:00Z'
+                          editable: true
+                      options:
+                        countries: []
+                        campaigns:
+                          - id: 0f6c2c1e-8e0b-4b52-9d42-61d0b38f7a11
+                            code: 20261120-QA-1
+                            name: 2026-11-20 Qatar
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Lacks view_team_access, or is inactive
+        '404':
+          description: No such staff member in the caller's team
+    patch:
+      summary: Change one team member's access
+      description: >-
+        All or nothing; every change is audited (`staff_access_level_changed`,
+        `staff_scope_granted`, `staff_scope_removed`) with the old and new value. `levels` sets a
+        level per module code (`none` takes the module away; `null` puts it back to the tier's
+        default); the caller must hold manage on each module, or get 403. `country_codes` (for a
+        countries scope) and `campaign_ids` (for a campaigns scope) are the full set wanted from
+        those the caller may give (`options` on GET); countries or campaigns the person holds
+        outside that set are kept. Leave a key out to leave it as it is. A level takes effect on
+        the person's next request. Needs `manage_team_access` (team assignments write).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                access:
+                  type: object
+                  properties:
+                    levels:
+                      type: object
+                      additionalProperties:
+                        type: [string, 'null']
+                        enum: [none, read, write, delete, manage, null]
+                    country_codes:
+                      type: array
+                      items: { type: string }
+                    campaign_ids:
+                      type: array
+                      items: { type: string, format: uuid }
+                  additionalProperties: false
+              required: [access]
+            examples:
+              change:
+                value:
+                  access:
+                    levels: { payments: write, documents: null }
+                    campaign_ids: [0f6c2c1e-8e0b-4b52-9d42-61d0b38f7a11]
+      responses:
+        '200':
+          description: The member's access after the change, shaped as on GET
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Lacks manage_team_access, or does not manage one of the modules
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                notGrantable:
+                  value:
+                    errors:
+                      - code: forbidden
+                        field: null
+                        message: You can only change a module you manage yourself.
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+        '404':
+          description: No such staff member in the caller's team
+        '422':
+          description: >-
+            Malformed body, an unknown module or a level it does not offer (`access.levels.<code>`),
+            or a country or campaign the caller may not give, or of the wrong kind for this person
+            (`access.country_codes`, `access.campaign_ids`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                notGrantable:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: access.campaign_ids
+                        message: Choose only countries or campaigns you cover yourself.
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
   /api/v1/admin/job_logs:
     get:
       summary: Browse background job runs and failures

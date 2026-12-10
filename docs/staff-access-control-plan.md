@@ -228,11 +228,24 @@ User assigns them before the release goes live (see the release checklist).
    - Specs: `spec/models/access/data_scope_spec.rb`, `spec/requests/api/v1/admin/data_scoping_spec.rb`.
    - Not narrowed: staff-account screens (ticket 3 decides who sees whom), reference data and
      settings (not candidate data).
-3. **Team access page** (API and web).
-   - List the people below you.
-   - Per-person grid of modules × levels. Cells above your own level are disabled.
-   - Each cell shows where its level comes from (tier default or a setting, and who set it).
-   - Country and campaign assignment, and "Reset to tier default".
+3. **Team access page** (API and web). Done on `feature/access-control-foundation` (backend)
+   and `feature/staff-tier-roles` (web).
+   - `GET /admin/team_members`, `GET` and `PATCH /admin/team_members/:id/access`.
+   - Who: `view_team_access` (team assignments read) to look, `manage_team_access` (team
+     assignments write) to change. By default Super Users and Business Unit Admins.
+   - `Access::Delegation` holds rules 1–3 and 5: people ranked below you only (developers:
+     everyone but developers), levels only on modules you manage, countries and campaigns only
+     inside your own scope. A Business Unit Admin sees the people below who share one of their
+     countries (or a campaign in one), or who cover nothing yet.
+   - `Access::GrantService` applies a change all or nothing and audits each level and each
+     country or campaign given or taken away.
+   - By default a Business Unit Admin has team assignments write but manages no module, so
+     they assign campaigns to Executives in their countries but don't change levels. Super
+     Users change levels on every module they manage (not the audit log or system logs, which
+     they only read).
+   - Not yet: cascade removal and the minimum number of Super Users (rules 4 and 6) arrive with
+     the rules switches in ticket 4. Changing someone's scope kind or tier stays on the staff
+     users page / ticket 4.
 4. **Developer access control page.**
    - Tiers: name, rank, scope kind, add a tier.
    - Tier default grid.
@@ -259,10 +272,9 @@ User assigns them before the release goes live (see the release checklist).
 
 - Tell the client what each moved user can now do. Get country assignments for each Admin
   and campaign assignments for each Executive, then enter them before switching scoping on.
-- Ticket 2 ships switched off (`access_scoping_enabled` in App Settings). Until ticket 3's
-  Team access page, countries and campaigns are entered by a developer in the console
-  (`user.country_scopes.create!(country:)`, `user.campaign_scopes.create!(campaign:)`). Switch
-  it on after that; switch it off at once if someone's scope is wrong.
+- Ticket 2 ships switched off (`access_scoping_enabled` in App Settings). Enter each
+  Business Unit Admin's countries and each Executive's campaigns on the Team access page
+  (ticket 3), then switch it on; switch it off at once if someone's scope is wrong.
 
 ## Open points
 

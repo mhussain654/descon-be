@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+module Admin
+  module TeamAccess
+    # One staff member's access as the Team access page shows it, from the
+    # viewer's side: each module's level and where it comes from (their tier's
+    # default, or a level set for them and by whom), the countries or campaigns
+    # they cover, and what the viewer may change.
+    class AccessSerializer
+      def initialize(user, viewer:)
+        @user = user
+        @delegation = Access::Delegation.new(viewer)
+        @can_update = Admin::TeamAccessPolicy.new(viewer, user).update?
+      end
+
+      def as_json(*)
+        {
+          user: MemberSerializer.new(@user).as_json,
+          editable: @can_update,
+          modules: AccessModule.active.order(:position).map { |access_module| module_json(access_module) },
+          options: options_json
+        }
+      end
+
+      private
+
+      def module_json(access_module)
+        personal = personal_levels[access_module.id]
+        tier_level = tier_level_for(access_module)
+        {
+          code: access_module.code, name: access_module.name_for, allowed_levels: access_module.allowed_levels,
+          tier_level:, level: personal ? personal.level : tier_level, source: personal ? 'personal' : 'tier',
+          set_by: personal && ::Users::ActorReference.call(personal.granted_by),
+          set_at: personal && personal.updated_at.utc.iso8601,
+          editable: @can_update && @delegation.grants_level_on?(access_module.code)
+        }
+      end
+
+      def tier_level_for(access_module)
+        Access::Level.capped(tier_levels.fetch(access_module.id, Access::Level::NONE),
+                             allowed_levels: access_module.allowed_levels)
+      end
+
+      # What the viewer may give: the countries or campaigns for this person's scope kind.
+      def options_json
+        kind = @can_update ? @user.effective_access.scope_kind : nil
+        { countries: kind == 'countries' ? country_options : [],
+          campaigns: kind == 'campaigns' ? campaign_options : [] }
+      end
+
+      def country_options = @delegation.grantable_countries.order(:name_en).map { |country| CountryJson.call(country) }
+
+      def campaign_options
+        @delegation.grantable_campaigns.order(created_at: :desc).map { |campaign| CampaignJson.call(campaign) }
+      end
+
+      def personal_levels
+        @personal_levels ||= @user.module_levels.includes(:granted_by).index_by(&:access_module_id)
+      end
+
+      def tier_levels
+        @tier_levels ||= RoleModuleLevel.where(role_id: @user.staff_role&.id).pluck(:access_module_id, :level).to_h
+      end
+    end
+  end
+end
