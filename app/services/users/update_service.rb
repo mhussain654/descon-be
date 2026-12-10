@@ -26,8 +26,7 @@ module Users
       protect_last_active_admin!(updated_user, before_state:)
       validate_state_transition!(updated_user, before_state:)
       updated_user.save!
-      revoke_sessions_if_needed!(updated_user, before_state:)
-      write_audit_events!(updated_user, before_state:)
+      after_save!(updated_user, before_state:)
       updated_user
     end
 
@@ -56,10 +55,14 @@ module Users
     def protect_last_active_admin!(user, before_state:)
       return unless last_admin_rule_relevant?(user, before_state:)
 
-      active_admins = @locked_active_admins || lock_active_admins_for_update
-      return unless active_admins.one? && active_admins.first.id == user.id
+      SuperUserMinimum.ensure_kept!(lock_active_admins_for_update, leaving: user, field: last_admin_field(user))
+    end
 
-      raise ValidationError.new(field: last_admin_field(user), message: I18n.t('api.errors.last_active_admin'))
+    # Sessions, audit, and -- since a new tier can mean lower levels -- what the person handed on.
+    def after_save!(user, before_state:)
+      revoke_sessions_if_needed!(user, before_state:)
+      write_audit_events!(user, before_state:)
+      Access::CascadeRemoval.call(granters: [user], actor: @actor, request_id: @request_id) if role_changed?(user)
     end
 
     def last_admin_rule_relevant?(user, before_state:)
@@ -80,6 +83,8 @@ module Users
       write_role_change_audit!(user, before_state:)
       write_state_change_audit!(user, before_state:)
     end
+
+    def role_changed?(user) = user.role_previously_changed?
 
     def audit_state(user) = { name: user.name, role: user.role, staff_state: user.staff_state }
 

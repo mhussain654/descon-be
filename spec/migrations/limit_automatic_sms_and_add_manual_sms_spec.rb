@@ -28,7 +28,7 @@ RSpec.describe LimitAutomaticSmsAndAddManualSms do
   it 'sends only the three agreed SMS automatically, keeps the OTP on, and adds the permission' do
     described_class::OLD_CODES.each { |code| create(:sms_template, message_code: code, enabled: true) }
     # The pre-tier roles it was written for, which the tier move later retired.
-    hr, finance = %w[hr finance].map { |code| Role.find_or_create_by!(code:) { |role| role.rank = 40 } }
+    hr, finance = %w[hr finance].map { |code| Role.find_or_create_by!(code:) }
 
     migration.up
 

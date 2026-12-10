@@ -34,9 +34,21 @@ class Role < ApplicationRecord
   validates :active, :system_defined, inclusion: { in: [true, false] }
   validates :scope_kind, inclusion: { in: SCOPE_KINDS }
   validates :rank, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  # Rank 0 is outside the hierarchy (the retired pre-tier roles), so only ranks above it are unique.
+  validates :rank, uniqueness: { conditions: -> { where(active: true) } }, if: -> { active? && rank.to_i.positive? }
+  validates :name_en, :name_ur, length: { maximum: 60 }
   validate :protect_system_definition_changes, on: :update
 
   before_destroy :prevent_system_destroy
+
+  scope :active, -> { where(active: true) }
+
+  # A name a developer gave the tier wins over the built-in translation; a tier
+  # a developer added has only its own names.
+  def name_for(locale: I18n.locale)
+    localized_name_from_columns(locale).presence || localized_name_from_i18n(locale) ||
+      (name_en.presence if locale.to_sym != :en) || code.humanize
+  end
 
   # The I18n key prefix under which this model's translated names are looked up.
   def self.i18n_name_scope

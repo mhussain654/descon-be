@@ -14,7 +14,8 @@ module Api
 
         # `levels`: { module_code => level }, null putting a module back to the
         # tier's default. `country_codes` / `campaign_ids`: the full set wanted
-        # from those the signed-in staff member may give.
+        # from those the signed-in staff member may give. `scope_kind` (developers
+        # only): all, countries, campaigns, or null for the tier's kind.
         def update
           authorize member, :update?, policy_class: ::Admin::TeamAccessPolicy
 
@@ -32,11 +33,19 @@ module Api
 
         def grant_params
           access = params.require(:access)
-          {
+          changes = {
             levels: levels_param(access),
             country_codes: list_param(access, :country_codes),
             campaign_ids: list_param(access, :campaign_ids)
           }
+          access.key?(:scope_kind) ? changes.merge(scope_kind: scope_kind_param(access)) : changes
+        end
+
+        def scope_kind_param(access)
+          value = access[:scope_kind]
+          raise ValidationError.new(field: 'access.scope_kind') unless value.nil? || value.is_a?(String)
+
+          value
         end
 
         def levels_param(access)

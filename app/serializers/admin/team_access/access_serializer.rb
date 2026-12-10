@@ -17,12 +17,20 @@ module Admin
         {
           user: MemberSerializer.new(@user).as_json,
           editable: @can_update,
+          scope_kind: scope_kind_json,
           modules: AccessModule.active.order(:position).map { |access_module| module_json(access_module) },
           options: options_json
         }
       end
 
       private
+
+      # The person's own scope kind (null: their tier's), the tier's, and whether
+      # the viewer may change it (developers only).
+      def scope_kind_json
+        { own: @user.scope_kind, tier: @user.staff_role&.scope_kind || 'all',
+          editable: @can_update && @delegation.developer? }
+      end
 
       def module_json(access_module)
         personal = personal_levels[access_module.id]

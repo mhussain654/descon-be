@@ -37,6 +37,7 @@ class Permission < ApplicationRecord
     { code: 'manage_training_settings' },
     { code: 'manage_support_settings' },
     { code: 'manage_app_settings' },
+    { code: 'manage_access_control' },
     { code: 'access_communications_menu' },
     { code: 'correct_workflow_details' },
     { code: 'view_job_logs' },

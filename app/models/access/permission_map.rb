@@ -53,6 +53,8 @@ module Access
       'view_authentication_logs' => %w[system_logs read],
       'manage_backups' => %w[system_logs read],
       'manage_app_settings' => %w[developer_tools manage],
+      # Tiers, tier defaults, modules and the access rules; the policy also requires the developer tier.
+      'manage_access_control' => %w[developer_tools manage],
       'manage_ai_call_settings' => %w[developer_tools manage],
       'send_candidate_otp' => %w[developer_tools manage]
     }.freeze

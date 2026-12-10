@@ -87,6 +87,7 @@ en:
       manage_ai_call_settings: "Manage AI call rate limits"
       manage_support_settings: "Manage support contact number"
       manage_app_settings: "Manage app settings"
+      manage_access_control: "Manage tiers, default levels and access rules"
       access_communications_menu: "Access the communications menu"
       correct_workflow_details: "Correct medical, QVC and flight details"
       view_job_logs: "View background job logs"

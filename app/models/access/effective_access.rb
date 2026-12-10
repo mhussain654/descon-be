@@ -6,9 +6,6 @@ module Access
   # and the countries or campaigns their data is limited to. Loaded once and
   # memoised, so build one per request. An inactive account or role holds no
   # access at all.
-  #
-  # Not yet used for authorization: role permissions (User#permission?) stay
-  # in charge until the switch-over ticket (docs/staff-access-control-plan.md).
   class EffectiveAccess
     def initialize(user)
       @user = user
@@ -21,6 +18,10 @@ module Access
     end
 
     def level(module_code) = levels.fetch(module_code.to_s, Level::NONE)
+
+    # The level the user's tier and own settings give them on the module, even
+    # while their account is suspended: what a cascade measures their grants against.
+    def standing_level(module_code) = (@standing_levels ||= held_levels).fetch(module_code.to_s, Level::NONE)
 
     # True if the user's level on the module reaches the given level and the
     # module offers it (a module without delete never grants delete).

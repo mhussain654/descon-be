@@ -228,7 +228,8 @@ RSpec.describe 'API V1 Users Management', type: :request do
             headers: { 'Authorization' => "Bearer #{login_as(admin)}" }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body.dig('errors', 0, 'message')).to eq(I18n.t('api.errors.last_active_admin'))
+      expect(response.parsed_body.dig('errors', 0,
+                                      'message')).to eq(I18n.t('api.errors.min_active_super_users', count: 2))
     end
 
     it 'rejects demoting the final active admin' do

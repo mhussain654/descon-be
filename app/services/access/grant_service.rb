@@ -7,10 +7,14 @@ module Access
   # (Access::Delegation) and audits every change, all or nothing.
   #
   # Countries and campaigns are the full set wanted from those the actor may
-  # give; any the person holds outside that set are kept as they are.
+  # give; any the person holds outside that set are kept as they are. Only a
+  # developer may change which kind of scope the person has. Lowering a level
+  # lowers what the person handed on too, while that rule is on
+  # (Access::CascadeRemoval).
   class GrantService < ApplicationService
     # `changes`: `levels` ({ module_code => level or nil }), and optionally
-    # `country_codes` and `campaign_ids` (nil leaves that set as it is).
+    # `country_codes` and `campaign_ids` (nil leaves that set as it is) and
+    # `scope_kind` (present with nil: back to the tier's kind).
     def initialize(actor:, user:, request_id:, changes:)
       @actor = actor
       @user = user
@@ -18,6 +22,8 @@ module Access
       @levels = changes.fetch(:levels, {}).to_h.transform_keys(&:to_s)
       @country_codes = changes[:country_codes]
       @campaign_ids = changes[:campaign_ids]
+      @scope_kind_given = changes.key?(:scope_kind)
+      @scope_kind = changes[:scope_kind].presence
     end
 
     def call
@@ -25,7 +31,8 @@ module Access
 
       User.transaction do
         @user.lock!
-        @levels.each { |module_code, level| set_level!(module_code, level) }
+        change_scope_kind! if @scope_kind_given
+        cascade! if @levels.filter_map { |module_code, level| set_level!(module_code, level) }.any?
         replace_countries!(@country_codes) unless @country_codes.nil?
         replace_campaigns!(@campaign_ids) unless @campaign_ids.nil?
       end
@@ -36,6 +43,15 @@ module Access
 
     def delegation = @delegation ||= Delegation.new(@actor)
 
+    def change_scope_kind!
+      raise ForbiddenError.new(message: I18n.t('api.errors.scope_kind_developer_only')) unless delegation.developer?
+
+      ScopeKindChange.call(actor: @actor, user: @user, scope_kind: @scope_kind, request_id: @request_id)
+    end
+
+    def cascade! = CascadeRemoval.call(granters: [@user], actor: @actor, request_id: @request_id)
+
+    # Returns the module code when the level changed, else nil.
     def set_level!(module_code, level)
       access_module = grantable_module!(module_code)
       record = @user.module_levels.find_by(access_module:)
@@ -47,6 +63,7 @@ module Access
       after.nil? ? record.destroy! : save_level!(record, access_module, after)
       audit!('staff_access_level_changed', before: { module: module_code, level: before },
                                            after: { module: module_code, level: after })
+      module_code
     end
 
     def grantable_module!(module_code)

@@ -136,4 +136,33 @@ RSpec.describe 'API V1 Admin Team access', type: :request do
       expect(response).to have_http_status(:forbidden)
     end
   end
+
+  describe 'scope kind on PATCH /api/v1/admin/team_members/:id/access' do
+    it 'lets a developer change it and shows it' do
+      developer = create(:user, role: 'developer')
+
+      patch access_path(executive), params: { access: { scope_kind: 'countries' } },
+                                    headers: auth_headers(developer), as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(data['scope_kind']).to eq('own' => 'countries', 'tier' => 'campaigns', 'editable' => true)
+      expect(data.dig('user', 'scope_kind')).to eq('countries')
+    end
+
+    it 'is refused for a Super User and does not offer it' do
+      get access_path(executive), headers: auth_headers(super_user)
+      expect(data['scope_kind']).to include('editable' => false)
+
+      patch access_path(executive), params: { access: { scope_kind: 'all' } },
+                                    headers: auth_headers(super_user), as: :json
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it 'refuses a scope kind that is not text' do
+      patch access_path(executive), params: { access: { scope_kind: %w[all] } },
+                                    headers: auth_headers(create(:user, role: 'developer')), as: :json
+
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('access.scope_kind')
+    end
+  end
 end

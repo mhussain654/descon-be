@@ -12711,7 +12711,9 @@ paths:
         `set_at`). `editable` on a module says whether the caller may change it (they hold manage
         on it, or are a developer); `editable` at the top whether they may change anything
         (needs `manage_team_access`). `options` lists the countries (for a countries scope) or
-        campaigns (for a campaigns scope) the caller may give. Needs `view_team_access`.
+        campaigns (for a campaigns scope) the caller may give. `scope_kind` gives the person's own
+        kind (`own`, null for their tier's), the tier's, and whether the caller may change it
+        (developers only). Needs `view_team_access`.
       security:
         - bearerAuth: []
       parameters:
@@ -12740,6 +12742,7 @@ paths:
                         countries: []
                         campaigns: []
                       editable: true
+                      scope_kind: { own: null, tier: campaigns, editable: false }
                       modules:
                         - code: documents
                           name: Documents
@@ -12785,7 +12788,11 @@ paths:
         countries scope) and `campaign_ids` (for a campaigns scope) are the full set wanted from
         those the caller may give (`options` on GET); countries or campaigns the person holds
         outside that set are kept. Leave a key out to leave it as it is. A level takes effect on
-        the person's next request. Needs `manage_team_access` (team assignments write).
+        the person's next request. Lowering a level also lowers the levels the person gave others,
+        down to their new level, while cascade removal is on (audited with reason
+        `cascade_removal`). `scope_kind` (developers only, else 403): `all`, `countries`,
+        `campaigns`, or null for the tier's kind; audited as `staff_scope_kind_changed`. Needs
+        `manage_team_access` (team assignments write).
       security:
         - bearerAuth: []
       parameters:
@@ -12812,6 +12819,9 @@ paths:
                     campaign_ids:
                       type: array
                       items: { type: string, format: uuid }
+                    scope_kind:
+                      type: [string, 'null']
+                      enum: [all, countries, campaigns, null]
                   additionalProperties: false
               required: [access]
             examples:
@@ -12864,6 +12874,425 @@ paths:
                     meta:
                       request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
                       timestamp: '2026-12-10T10:00:00Z'
+  /api/v1/admin/access_control:
+    get:
+      summary: The developer's access control page
+      description: >-
+        Everything the page shows: tiers (highest first, switched-off ones last; `locked` marks
+        the developer tier, which cannot be changed; `active_staff_count` counts active and invited
+        staff), modules in their order (`locked` marks developer tools, which stays on at manage),
+        each tier's default level per module (`defaults`, only modules the tier holds), and the
+        access rules. Developer accounts only (`manage_access_control` and the developer tier), even
+        if developer tools were handed to someone else; everyone else gets 403. Every write below
+        answers with this same shape.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The page's data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                snapshot:
+                  value:
+                    data:
+                      tiers:
+                        - code: developer
+                          name: Developer
+                          name_en: null
+                          name_ur: null
+                          rank: 100
+                          scope_kind: all
+                          active: true
+                          system_defined: true
+                          locked: true
+                          active_staff_count: 2
+                        - code: executive
+                          name: Executive
+                          name_en: null
+                          name_ur: null
+                          rank: 40
+                          scope_kind: campaigns
+                          active: true
+                          system_defined: true
+                          locked: false
+                          active_staff_count: 14
+                      modules:
+                        - code: documents
+                          name: Documents
+                          position: 10
+                          allowed_levels: [read, write, manage]
+                          active: true
+                          locked: false
+                      defaults:
+                        developer: { documents: manage }
+                        executive: { documents: write }
+                      rules:
+                        cascade_removal: true
+                        min_active_super_users: 2
+                        active_super_users: 3
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+  /api/v1/admin/staff_tiers:
+    post:
+      summary: Add a staff tier
+      description: >-
+        `code` (lower-case letters, digits and underscores), an English name, a rank from 1 to just
+        below the developer tier and not held by another active tier, and a scope kind (default
+        `campaigns`). The tier starts with no default levels. Audited as `staff_tier_created`.
+        Developer accounts only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tier:
+                  type: object
+                  properties:
+                    code: { type: string, pattern: '^[a-z0-9_]+$' }
+                    name_en: { type: string, maxLength: 60 }
+                    name_ur: { type: string, maxLength: 60 }
+                    rank: { type: integer, minimum: 1, maximum: 99 }
+                    scope_kind: { type: string, enum: [all, countries, campaigns] }
+                  required: [code, name_en, rank]
+              required: [tier]
+            examples:
+              teamLead:
+                value:
+                  tier: { code: team_lead, name_en: Team lead, name_ur: ٹیم لیڈ, rank: 50, scope_kind: countries }
+      responses:
+        '201':
+          description: The page's data with the new tier, shaped as on GET /api/v1/admin/access_control
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+        '422':
+          description: >-
+            No English name (`tier.name_en`), a rank out of range or held by another active tier
+            (`tier.rank`), or an invalid code
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                rankTaken:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: tier.rank
+                        message: Another active tier already has this rank.
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+  /api/v1/admin/staff_tiers/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Change a staff tier
+      description: >-
+        Names (a name given here replaces the built-in one), rank, scope kind and whether the tier
+        is in use. The developer tier cannot be changed. A tier still held by active or invited
+        staff cannot be switched off. Audited as `staff_tier_changed` with only what changed.
+        Developer accounts only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tier:
+                  type: object
+                  properties:
+                    name_en: { type: [string, 'null'], maxLength: 60 }
+                    name_ur: { type: [string, 'null'], maxLength: 60 }
+                    rank: { type: integer, minimum: 1, maximum: 99 }
+                    scope_kind: { type: string, enum: [all, countries, campaigns] }
+                    active: { type: boolean }
+              required: [tier]
+            examples:
+              rename:
+                value:
+                  tier: { name_en: Officer, rank: 45 }
+      responses:
+        '200':
+          description: The page's data after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+        '404':
+          description: No such tier
+        '422':
+          description: >-
+            The developer tier (`tier`), a rank out of range or taken (`tier.rank`), or switching
+            off a tier still in use (`tier.active`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                inUse:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: tier.active
+                        message: This tier still has active staff. Move them to another tier first.
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+  /api/v1/admin/staff_tiers/{staff_tier_code}/default_levels:
+    parameters:
+      - name: staff_tier_code
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Set a tier's default levels
+      description: >-
+        A level per module code; `none` or null leaves the tier with no access on that module.
+        Each change is audited as `role_default_level_changed`. A lowered default also lowers the
+        levels the tier's staff gave others, while cascade removal is on. The developer tier keeps
+        manage everywhere. Developer accounts only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                default_levels:
+                  type: object
+                  properties:
+                    levels:
+                      type: object
+                      additionalProperties:
+                        type: [string, 'null']
+                        enum: [none, read, write, delete, manage, null]
+                  required: [levels]
+              required: [default_levels]
+            examples:
+              executive:
+                value:
+                  default_levels: { levels: { payments: read, documents: null } }
+      responses:
+        '200':
+          description: The page's data after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+        '404':
+          description: No such tier
+        '422':
+          description: >-
+            The developer tier (`tier`), a malformed body (`default_levels.levels`), or an unknown
+            module or a level it does not offer (`defaults.<code>`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                notOffered:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: defaults.audit_log
+                        message: Validation failed
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+  /api/v1/admin/access_modules/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Change a module's levels or whether it is in use
+      description: >-
+        `allowed_levels` (at least one) and `active`. Taking a level away lowers anyone who held it
+        to the next level the module still offers, and the levels they gave others while cascade
+        removal is on. A switched-off module gives nobody access; levels on it are kept for when
+        it is switched back on. Developer tools stays on, at manage. Audited as
+        `access_module_changed`. Developer accounts only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                access_module:
+                  type: object
+                  properties:
+                    allowed_levels:
+                      type: array
+                      minItems: 1
+                      items: { type: string, enum: [read, write, delete, manage] }
+                    active: { type: boolean }
+              required: [access_module]
+            examples:
+              readOrManage:
+                value:
+                  access_module: { allowed_levels: [read, manage] }
+      responses:
+        '200':
+          description: The page's data after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+        '404':
+          description: No such module
+        '422':
+          description: >-
+            No levels or an unknown one (`access_module.allowed_levels`), or switching developer
+            tools off (`access_module`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                developerTools:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: access_module
+                        message: Developer tools cannot be switched off.
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+  /api/v1/admin/access_control_setting:
+    patch:
+      summary: Change the access rules
+      description: >-
+        `cascade_removal`: lowering someone also lowers the levels they gave others, down to their
+        new level. `min_active_super_users` (1 to 20): demoting or suspending a Super User is
+        refused when it would leave fewer active ones. Audited as `access_rule_changed`. Developer
+        accounts only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                access_control_setting:
+                  type: object
+                  properties:
+                    cascade_removal: { type: boolean }
+                    min_active_super_users: { type: integer, minimum: 1, maximum: 20 }
+              required: [access_control_setting]
+            examples:
+              rules:
+                value:
+                  access_control_setting: { cascade_removal: true, min_active_super_users: 2 }
+      responses:
+        '200':
+          description: The page's data after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+        '422':
+          description: A minimum outside 1 to 20
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /api/v1/admin/staff_roles:
+    get:
+      summary: The tiers the caller may give
+      description: >-
+        Active tiers at or below the caller's own rank, highest first, never the developer tier;
+        tiers a developer added come with their own names. For the role choice on the Users page.
+        Needs `manage_staff_users`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The tiers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                tiers:
+                  value:
+                    data:
+                      - { code: super_user, name: Super User, rank: 80, scope_kind: all }
+                      - { code: business_unit_admin, name: Business Unit Admin, rank: 60, scope_kind: countries }
+                      - { code: team_lead, name: Team lead, rank: 50, scope_kind: countries }
+                      - { code: executive, name: Executive, rank: 40, scope_kind: campaigns }
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Lacks manage_staff_users
   /api/v1/admin/job_logs:
     get:
       summary: Browse background job runs and failures
@@ -18047,7 +18476,7 @@ paths:
   /api/v1/users/{id}:
     patch:
       summary: Update a staff user
-      description: Updates only allowlisted security-sensitive staff attributes. Role changes and suspensions take effect immediately and revoke the affected staff user's active sessions.
+      description: Updates only allowlisted security-sensitive staff attributes. Role changes and suspensions take effect immediately and revoke the affected staff user's active sessions. Demoting or suspending a Super User is refused (422) when it would leave fewer active Super Users than the access rules' minimum (`min_active_super_users`, 2 by default). A role change also lowers the levels the person gave others, down to their new tier's, while cascade removal is on.
       parameters:
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'

@@ -243,14 +243,37 @@ User assigns them before the release goes live (see the release checklist).
      they assign campaigns to Executives in their countries but don't change levels. Super
      Users change levels on every module they manage (not the audit log or system logs, which
      they only read).
-   - Not yet: cascade removal and the minimum number of Super Users (rules 4 and 6) arrive with
-     the rules switches in ticket 4. Changing someone's scope kind or tier stays on the staff
-     users page / ticket 4.
-4. **Developer access control page.**
-   - Tiers: name, rank, scope kind, add a tier.
-   - Tier default grid.
-   - Modules: allowed levels, active.
-   - Rules switches.
+   - Cascade removal, the minimum number of Super Users and changing someone's scope kind came
+     with ticket 4.
+4. **Developer access control page.** Done on `feature/access-control-foundation` (backend) and
+   `feature/staff-tier-roles` (web).
+   - `GET /admin/access_control` (tiers, modules, defaults, rules in one read);
+     `POST /admin/staff_tiers`, `PATCH /admin/staff_tiers/:code`,
+     `PATCH /admin/staff_tiers/:code/default_levels`, `PATCH /admin/access_modules/:code`,
+     `PATCH /admin/access_control_setting`. Every write answers with the whole page.
+   - Who: developer accounts only (`manage_access_control`, developer tools manage, **and** the
+     developer tier). Handing developer tools to a Super User does not open this page: these
+     settings decide everyone's access, the Super User tier's own included.
+   - Tiers (`Access::TierService`): English and Urdu names (`roles.name_en` / `name_ur`, which win
+     over the built-in translation), rank 1–99 and unique among active tiers (partial unique
+     index), scope kind, in use. The developer tier is fixed. A tier still held by active or
+     invited staff cannot be switched off. A new tier starts with no access.
+   - Tier defaults (`Access::TierDefaultsService`): the grid; the developer column stays at manage.
+   - Modules (`Access::ModuleSettingsService`): levels offered and in use. Developer tools stays on
+     at manage. Levels on a switched-off module are kept for when it is switched back on.
+   - Rules: `AccessControlSetting` (single row) with `cascade_removal` (default on) and
+     `min_active_super_users` (default 2, 1–20). The old "last active Super User" check now uses
+     the minimum (`Users::SuperUserMinimum`).
+   - Cascade removal (`Access::CascadeRemoval`, rule 4): when someone's level drops — a Team access
+     change, a tier change on the Users page, a lowered tier default, or a level taken off a
+     module — what they handed on drops to their new level, on down the chain. Each lowered level
+     is audited as `staff_access_level_changed` with reason `cascade_removal`. Levels only:
+     countries and campaigns a person gave are not taken back.
+   - Developers change a person's scope kind on the Team access page (`staff_scope_kind_changed`).
+   - `GET /admin/staff_roles`: the tiers the caller may give, so the Users page offers tiers a
+     developer added, by their own names.
+   - Audited: `staff_tier_created`, `staff_tier_changed`, `role_default_level_changed`,
+     `access_module_changed`, `access_rule_changed`.
 5. **Move policies and web checks to modules.**
    - `hasPermission(code)` becomes `can(module, level)` in the web app (menu, route guard,
      components).
@@ -275,6 +298,10 @@ User assigns them before the release goes live (see the release checklist).
 - Ticket 2 ships switched off (`access_scoping_enabled` in App Settings). Enter each
   Business Unit Admin's countries and each Executive's campaigns on the Team access page
   (ticket 3), then switch it on; switch it off at once if someone's scope is wrong.
+- Ticket 4 needs migration `AddAccessControlSettingsAndTierNames`. From then on demoting or
+  suspending a Super User is refused while it would leave fewer than 2 active ones (the old rule
+  was 1). If production has fewer than 3 Super Users, either add one or lower the minimum on the
+  access control page first.
 
 ## Open points
 

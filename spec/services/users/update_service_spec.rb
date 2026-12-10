@@ -11,6 +11,7 @@ RSpec.describe Users::UpdateService do
     RefreshToken.delete_all
     Session.delete_all
     UserModuleLevel.delete_all
+    AccessControlSetting.delete_all
     User.delete_all
     ensure_staff_authorization_reference_data!
     example.run
@@ -20,6 +21,7 @@ RSpec.describe Users::UpdateService do
     RefreshToken.delete_all
     Session.delete_all
     UserModuleLevel.delete_all
+    AccessControlSetting.delete_all
     User.delete_all
   end
 
@@ -92,7 +94,7 @@ RSpec.describe Users::UpdateService do
 
     expect do
       call(actor:, user: actor, attributes: { staff_state: 'suspended' })
-    end.to raise_error(ValidationError, I18n.t('api.errors.last_active_admin'))
+    end.to raise_error(ValidationError, I18n.t('api.errors.min_active_super_users', count: 2))
   end
 
   it 'rejects demoting the final active admin' do
@@ -100,10 +102,31 @@ RSpec.describe Users::UpdateService do
 
     expect do
       call(actor:, user: actor, attributes: { role: 'executive' })
-    end.to raise_error(ValidationError, I18n.t('api.errors.last_active_admin'))
+    end.to raise_error(ValidationError, I18n.t('api.errors.min_active_super_users', count: 2))
+  end
+
+  it 'refuses demoting a Super User when it would leave fewer than the minimum' do
+    actor, other = create_list(:user, 2, role: 'super_user')
+
+    expect do
+      call(actor:, user: other, attributes: { role: 'executive' })
+    end.to raise_error(ValidationError, I18n.t('api.errors.min_active_super_users', count: 2))
+  end
+
+  it 'allows it when the minimum is lowered, and lowers what the demoted person handed on' do
+    AccessControlSetting.current.update!(min_active_super_users: 1)
+    actor, other = create_list(:user, 2, role: 'super_user')
+    payments = AccessModule.find_by!(code: 'payments')
+    grantee = create(:user, role: 'executive')
+    grantee.module_levels.create!(access_module: payments, level: 'manage', granted_by: other)
+
+    call(actor:, user: other, attributes: { role: 'executive' })
+
+    expect(grantee.module_levels.find_by!(access_module: payments).level).to eq('none')
   end
 
   it 'prevents concurrent requests from bypassing the last-admin invariant' do
+    AccessControlSetting.current.update!(min_active_super_users: 1)
     admin_a = create(:user, role: 'super_user', email: 'admin-a@example.com')
     admin_b = create(:user, role: 'super_user', email: 'admin-b@example.com')
     outcomes = Queue.new

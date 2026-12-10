@@ -10,9 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "access_control_settings", force: :cascade do |t|
+    t.boolean "singleton_guard", default: true, null: false
+    t.boolean "cascade_removal", default: true, null: false
+    t.integer "min_active_super_users", default: 2, null: false
+    t.bigint "updated_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["singleton_guard"], name: "index_access_control_settings_on_singleton_guard", unique: true
+    t.index ["updated_by_id"], name: "index_access_control_settings_on_updated_by_id"
+    t.check_constraint "min_active_super_users >= 1 AND min_active_super_users <= 20", name: "access_control_settings_min_super_users"
+    t.check_constraint "singleton_guard", name: "access_control_settings_singleton"
+  end
 
   create_table "access_modules", force: :cascade do |t|
     t.string "code", null: false
@@ -1403,7 +1416,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.datetime "updated_at", null: false
     t.string "scope_kind", default: "all", null: false
     t.integer "rank", default: 0, null: false
+    t.string "name_en"
+    t.string "name_ur"
     t.index ["code"], name: "index_roles_on_code", unique: true
+    t.index ["rank"], name: "index_roles_on_rank_when_active", unique: true, where: "(active AND (rank > 0))"
     t.check_constraint "code::text ~ '^[a-z0-9_]+$'::text", name: "roles_code_format"
     t.check_constraint "rank >= 0", name: "roles_rank_not_negative"
     t.check_constraint "scope_kind::text = ANY (ARRAY['all'::character varying::text, 'countries'::character varying::text, 'campaigns'::character varying::text])", name: "roles_scope_kind"
@@ -1683,6 +1699,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
     t.check_constraint "code::text ~ '^[a-z0-9_]+$'::text", name: "workflow_stages_code_format"
   end
 
+  add_foreign_key "access_control_settings", "users", column: "updated_by_id"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "ai_call_operational_settings", "users", column: "updated_by_id"

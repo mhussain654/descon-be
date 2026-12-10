@@ -148,6 +148,15 @@ Rails.application.routes.draw do
         resources :team_members, only: :index do
           resource :access, only: %i[show update], controller: :team_member_accesses
         end
+        # The developer's access control page: tiers, their default levels, modules and rules.
+        resource :access_control, only: :show
+        resources :staff_tiers, only: %i[create update], param: :code do
+          resource :default_levels, only: :update, controller: :staff_tier_default_levels
+        end
+        resources :access_modules, only: :update, param: :code
+        resource :access_control_setting, only: :update
+        # The tiers the signed-in staff member may give on the Users page.
+        resources :staff_roles, only: :index
         resources :job_logs, only: :index
         namespace :authentication_logs do
           resources :candidates, only: %i[index show] do

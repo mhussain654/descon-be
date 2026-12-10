@@ -106,4 +106,44 @@ RSpec.describe Access::GrantService do
         .to raise_error(ValidationError) { |error| expect(error.field).to eq('access.country_codes') }
     end
   end
+
+  describe 'scope kind' do
+    def developer = @developer ||= create(:user, role: 'developer')
+
+    it 'lets a developer switch someone to countries, then back to their tier’s kind, auditing each' do
+      grant(actor: developer, scope_kind: 'countries', country_codes: [qatar.code])
+
+      expect(executive.reload.scope_kind).to eq('countries')
+      expect(executive.country_scopes.map(&:country)).to eq([qatar])
+
+      grant(actor: developer, scope_kind: nil)
+      expect(executive.reload.scope_kind).to be_nil
+      expect(AuditEvent.where(action_code: 'staff_scope_kind_changed').order(:id).pluck(:metadata).pluck('after'))
+        .to eq([{ 'scope_kind' => 'countries' }, { 'scope_kind' => nil }])
+    end
+
+    it 'is a developer’s alone' do
+      expect { grant(scope_kind: 'all') }
+        .to raise_error(ForbiddenError, I18n.t('api.errors.scope_kind_developer_only'))
+    end
+
+    it 'refuses an unknown kind' do
+      expect { grant(actor: developer, scope_kind: 'planet') }
+        .to raise_error(ValidationError) { |error| expect(error.field).to eq('access.scope_kind') }
+    end
+  end
+
+  describe 'cascade removal' do
+    it 'lowers what the person handed on when their own level drops' do
+      admin = create(:user, role: 'business_unit_admin')
+      grant(user: admin, levels: { 'documents' => 'manage' })
+      handed_on = create(:user, role: 'executive').module_levels
+                                                  .create!(access_module: AccessModule.find_by!(code: 'documents'),
+                                                           level: 'manage', granted_by: admin)
+
+      grant(user: admin, levels: { 'documents' => 'read' })
+
+      expect(handed_on.reload.level).to eq('read')
+    end
+  end
 end
