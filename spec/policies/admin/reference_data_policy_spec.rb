@@ -21,13 +21,11 @@ RSpec.describe Admin::ReferenceDataPolicy do
     expect(described_class.new(actor, :reference_data).index?).to be(false)
   end
 
-  it 'allows managing reference data only with the reference data module (the developer and Super Users)' do
+  it 'allows managing reference data only with the reference data module (the developer, by default)' do
     rules = %i[create? update? retire? manage? restore? destroy?]
-    %w[developer admin].each do |role|
-      policy = described_class.new(create_staff_persona(role), :reference_data)
-      rules.each { |rule| expect(policy.public_send(rule)).to be(true) }
-    end
-    %w[mps hr].each do |role|
+    policy = described_class.new(create_staff_persona('developer'), :reference_data)
+    rules.each { |rule| expect(policy.public_send(rule)).to be(true) }
+    %w[admin mps hr].each do |role|
       expect(described_class.new(create_staff_persona(role), :reference_data)).not_to be_create
       expect(described_class.new(create_staff_persona(role), :reference_data)).not_to be_manage
     end

@@ -14,16 +14,14 @@ RSpec.describe Admin::WorkflowStageCallScriptPolicy do
   end
 
   describe '#index? and #update?' do
-    it 'allows the developer and Super Users, who hold the settings module' do
-      %w[developer admin].each do |role|
-        actor = create_staff_persona(role)
-        expect(described_class.new(actor, WorkflowStageCallScript).index?).to be(true)
-        expect(described_class.new(actor, WorkflowStageCallScript).update?).to be(true)
-      end
+    it 'allows the developer, who holds developer tools' do
+      actor = create_staff_persona('developer')
+      expect(described_class.new(actor, WorkflowStageCallScript).index?).to be(true)
+      expect(described_class.new(actor, WorkflowStageCallScript).update?).to be(true)
     end
 
-    it 'denies every tier without the settings module' do
-      %w[hr mps finance management].each do |role|
+    it 'denies every other tier, Super Users included, until a developer hands developer tools on' do
+      %w[admin hr mps finance management].each do |role|
         actor = create_staff_persona(role)
         expect(described_class.new(actor, WorkflowStageCallScript).index?).to be(false)
       end

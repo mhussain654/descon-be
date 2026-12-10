@@ -4,19 +4,20 @@ require 'rails_helper'
 
 RSpec.describe Access::RoleDefaults do
   describe '.levels_for' do
-    it 'starts a Super User at the top of every business module, without developer tools' do
+    it 'starts a Super User at the top of the business modules, without the ones a developer keeps' do
       levels = described_class.levels_for('super_user')
 
-      expect(levels.values_at('candidates', 'global_announcements', 'audit_log', 'system_logs'))
-        .to eq(%w[manage manage read read])
-      expect(levels.keys).not_to include('developer_tools')
+      expect(levels.values_at('candidates', 'settings', 'backups')).to eq(%w[manage manage read])
+      expect(levels.keys).not_to include('calls_and_sms', 'contact_sms', 'global_announcements', 'audit_log',
+                                         'reference_data', 'system_logs', 'developer_tools')
     end
 
     it 'starts a Business Unit Admin on its own work at write, without settings or global announcements' do
       levels = described_class.levels_for('business_unit_admin')
 
       expect(levels.values_at('documents', 'document_approval', 'payments')).to eq(%w[write write read])
-      expect(levels.keys).not_to include('settings', 'global_announcements', 'workflow_corrections')
+      expect(levels.values_at('contact_sms', 'audit_log')).to eq(%w[write read])
+      expect(levels.keys).not_to include('settings', 'global_announcements', 'workflow_corrections', 'calls_and_sms')
     end
 
     it 'starts an Executive without calls, SMS, approvals, payments or bulk downloads' do

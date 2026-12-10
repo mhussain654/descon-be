@@ -34,7 +34,7 @@ RSpec.describe 'API V1 Admin Access control', type: :request do
       expect(module_json('developer_tools')).to include('locked' => true, 'allowed_levels' => %w[manage])
       expect(data.dig('defaults', 'executive')).to include('documents' => 'write')
       expect(data.dig('defaults', 'executive')).not_to have_key('payments')
-      expect(data['rules']).to eq('cascade_removal' => true, 'min_active_super_users' => 2, 'active_super_users' => 0)
+      expect(data['rules']).to eq('cascade_removal' => true, 'min_active_super_users' => 1, 'active_super_users' => 0)
     end
 
     it 'is forbidden to a Super User' do
@@ -138,7 +138,7 @@ RSpec.describe 'API V1 Admin Access control', type: :request do
       expect(response).to have_http_status(:ok)
       expect(data['rules']).to include('cascade_removal' => false, 'min_active_super_users' => 3)
       event = AuditEvent.find_by!(action_code: 'access_rule_changed')
-      expect(event.metadata).to include('before' => { 'cascade_removal' => true, 'min_active_super_users' => 2 },
+      expect(event.metadata).to include('before' => { 'cascade_removal' => true, 'min_active_super_users' => 1 },
                                         'after' => { 'cascade_removal' => false, 'min_active_super_users' => 3 })
     end
 

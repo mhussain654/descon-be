@@ -34,7 +34,7 @@ RSpec.describe 'API V1 Admin AI Calls', type: :request do
 
   describe 'GET /api/v1/admin/ai_calls' do
     it 'defaults to the awaiting-review queue' do
-      admin = create(:user, role: 'super_user')
+      admin = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
       awaiting = needs_review_call
       resolved_call
 
@@ -47,7 +47,7 @@ RSpec.describe 'API V1 Admin AI Calls', type: :request do
     end
 
     it 'lists every call when filter[awaiting_review]=false' do
-      admin = create(:user, role: 'super_user')
+      admin = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
       awaiting = needs_review_call
       resolved = resolved_call
 
@@ -74,7 +74,7 @@ RSpec.describe 'API V1 Admin AI Calls', type: :request do
 
   describe 'GET /api/v1/admin/ai_calls/:id' do
     it 'returns the call detail, including summary and review state' do
-      admin = create(:user, role: 'super_user')
+      admin = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
       call_record = resolved_call
       call_record.update!(summary: 'Candidate confirmed receipt of documents.')
 
@@ -99,7 +99,7 @@ RSpec.describe 'API V1 Admin AI Calls', type: :request do
     end
 
     it 'returns 404 for an unknown call' do
-      admin = create(:user, role: 'super_user')
+      admin = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
 
       get '/api/v1/admin/ai_calls/unknown-id', headers: auth_headers(admin)
 

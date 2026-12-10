@@ -3,9 +3,10 @@
 module Admin
   module TeamAccess
     # One staff member's access as the Team access page shows it, from the
-    # viewer's side: each module's level and where it comes from (their tier's
-    # default, or a level set for them and by whom), the countries or campaigns
-    # they cover, and what the viewer may change.
+    # viewer's side: their level on each module the viewer can use themselves
+    # and where it comes from (their tier's default, or a level set for them
+    # and by whom), the countries or campaigns they cover, and what the viewer
+    # may change.
     class AccessSerializer
       def initialize(user, viewer:)
         @user = user
@@ -18,7 +19,7 @@ module Admin
           user: MemberSerializer.new(@user).as_json,
           editable: @can_update,
           scope_kind: scope_kind_json,
-          modules: AccessModule.active.order(:position).map { |access_module| module_json(access_module) },
+          modules: visible_modules.map { |access_module| module_json(access_module) },
           options: options_json
         }
       end
@@ -30,6 +31,12 @@ module Admin
       def scope_kind_json
         { own: @user.scope_kind, tier: @user.staff_role&.scope_kind || 'all',
           editable: @can_update && @delegation.developer? }
+      end
+
+      # Only the modules the viewer holds some access on: no one is shown a part
+      # of the app they cannot use themselves.
+      def visible_modules
+        AccessModule.active.order(:position).select { |access_module| @delegation.sees_module?(access_module.code) }
       end
 
       def module_json(access_module)

@@ -210,7 +210,9 @@ en:
       scope_not_grantable: "Choose only countries or campaigns you cover yourself."
       scope_kind_mismatch: "This person's access is not set by countries or campaigns of this kind."
       scope_kind_developer_only: "Only a developer can change which kind of scope someone has."
-      min_active_super_users: "At least %{count} Super Users must stay active."
+      min_active_super_users:
+        one: "At least one Super User must stay active."
+        other: "At least %{count} Super Users must stay active."
       developer_tier_locked: "The developer tier cannot be changed."
       tier_in_use: "This tier still has active staff. Move them to another tier first."
       rank_taken: "Another active tier already has this rank."

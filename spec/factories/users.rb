@@ -52,7 +52,7 @@ FactoryBot.define do
       module_levels_by_code do
         %i[campaigns team_assignments candidates candidate_import identity_fields workflow_status documents
            document_approval bulk_downloads bulk_communications communication_history]
-          .index_with('read').merge(calls_and_sms: 'none')
+          .index_with('read').merge(calls_and_sms: 'none', contact_sms: 'none')
       end
     end
 

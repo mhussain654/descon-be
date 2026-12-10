@@ -8,9 +8,9 @@ RSpec.describe Admin::CandidateAiCallPolicy do
   end
 
   describe '#index? and #create?' do
-    it 'allows staff with write on calls and SMS (Super Users and Business Unit Admins)' do
+    it 'allows staff given write on calls and SMS' do
       %w[admin mps].each do |role|
-        actor = create_staff_persona(role)
+        actor = create_staff_persona(role, module_levels_by_code: { calls_and_sms: 'write' })
         expect(described_class.new(actor, CandidateAiCall).index?).to be(true)
         expect(described_class.new(actor, CandidateAiCall).create?).to be(true)
       end
@@ -37,7 +37,7 @@ RSpec.describe Admin::CandidateAiCallPolicy do
 
   describe '#show? and #review?' do
     it 'allows staff with trigger_ai_calls' do
-      actor = create(:user, role: 'super_user')
+      actor = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
       call_record = create(:candidate_ai_call)
 
       expect(described_class.new(actor, call_record).show?).to be(true)
@@ -55,7 +55,7 @@ RSpec.describe Admin::CandidateAiCallPolicy do
 
   describe '::Scope' do
     it 'resolves the full scope for a permitted actor and none for a denied one' do
-      admin = create(:user, role: 'super_user')
+      admin = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
       finance = create(:user, :finance)
       create(:candidate_ai_call)
 

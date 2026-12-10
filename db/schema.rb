@@ -10,14 +10,14 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
   create_table "access_control_settings", force: :cascade do |t|
     t.boolean "singleton_guard", default: true, null: false
     t.boolean "cascade_removal", default: true, null: false
-    t.integer "min_active_super_users", default: 2, null: false
+    t.integer "min_active_super_users", default: 1, null: false
     t.bigint "updated_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
@@ -1648,7 +1648,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_110000) do
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
     t.string "reset_password_token"
-    t.string "role", default: "hr", null: false
+    t.string "role", default: "executive", null: false
     t.string "staff_state", default: "active", null: false
     t.string "unlock_token"
     t.datetime "updated_at", null: false

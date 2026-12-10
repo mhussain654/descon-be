@@ -19,7 +19,8 @@ RSpec.describe Admin::RobocallVoicePolicy do
   end
 
   it 'lets a Business Unit Admin pick a call type but not change the library (a settings change)' do
-    policy = described_class.new(create(:user, role: 'business_unit_admin'), RobocallVoice)
+    admin = create(:user, role: 'business_unit_admin', module_levels_by_code: { calls_and_sms: 'write' })
+    policy = described_class.new(admin, RobocallVoice)
 
     expect([policy.index?, policy.create?, policy.update?]).to eq([true, false, false])
   end

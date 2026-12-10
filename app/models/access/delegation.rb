@@ -4,7 +4,8 @@ module Access
   # What one staff member may hand down on the Team access page (the
   # delegation rules in docs/staff-access-control-plan.md):
   # - they change only people ranked below them, never themselves;
-  # - they set a module's level only where they hold manage on it;
+  # - they see only the modules they hold some access on, and set a module's
+  #   level only where they hold manage on it;
   # - they give countries and campaigns only inside their own scope;
   # - a staff member who covers only some countries or campaigns sees, among
   #   the people below them, those who share part of their scope or have none
@@ -27,6 +28,9 @@ module Access
     def manages?(user) = user.present? && team.exists?(id: user.id)
 
     def grants_level_on?(module_code) = developer? || access.at_least?(module_code, Level::MANAGE)
+
+    # A module the person has no access to is hidden from them, not just locked.
+    def sees_module?(module_code) = developer? || access.level(module_code) != Level::NONE
 
     # Countries this person may give or take away.
     def grantable_countries

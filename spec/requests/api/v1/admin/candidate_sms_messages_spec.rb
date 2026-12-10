@@ -14,6 +14,9 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
     response.parsed_body.dig('data', 'access_token')
   end
 
+  # Calls and SMS is no tier's default, so the sender is given it.
+  def sms_sender = create(:user, role: 'business_unit_admin', module_levels_by_code: { calls_and_sms: 'write' })
+
   def headers_for(user, idempotency_key: SecureRandom.uuid)
     { 'Authorization' => "Bearer #{login_as(user)}", 'Content-Type' => 'application/json',
       'Idempotency-Key' => idempotency_key }.compact
@@ -27,7 +30,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
       CandidateSmsDelivery.create!(candidate:, candidate_assignment: assignment, message_code: 'registered',
                                    dedupe_key: 'registered:1', locale: 'ur', status: 'sent')
 
-      get path, headers: headers_for(create(:user, role: 'business_unit_admin'))
+      get path, headers: headers_for(sms_sender)
 
       expect(response).to have_http_status(:ok)
       data = response.parsed_body.fetch('data')
@@ -52,7 +55,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
       CandidateSmsDelivery.create!(candidate:, candidate_assignment: assignment, message_code: 'kit_reminder',
                                    dedupe_key: 'kit_reminder:1', locale: 'ur', status: 'sent')
 
-      get path, headers: headers_for(create(:user, role: 'business_unit_admin')).merge('X-Locale' => 'ur')
+      get path, headers: headers_for(sms_sender).merge('X-Locale' => 'ur')
 
       data = response.parsed_body.fetch('data')
       expect(data['messages'].find { |row| row['message_code'] == 'kit_reminder' })
@@ -74,7 +77,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
   end
 
   describe 'POST /api/v1/admin/candidates/:candidate_id/sms_messages' do
-    let(:staff) { create(:user, role: 'super_user') }
+    let(:staff) { create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' }) }
     let(:body) do
       { sms_message: { message_code: 'visa_issued', locale: 'ur', variables: { country: 'قطر' } } }.to_json
     end

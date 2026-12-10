@@ -94,7 +94,7 @@ RSpec.describe Users::UpdateService do
 
     expect do
       call(actor:, user: actor, attributes: { staff_state: 'suspended' })
-    end.to raise_error(ValidationError, I18n.t('api.errors.min_active_super_users', count: 2))
+    end.to raise_error(ValidationError, I18n.t('api.errors.min_active_super_users', count: 1))
   end
 
   it 'rejects demoting the final active admin' do
@@ -102,10 +102,11 @@ RSpec.describe Users::UpdateService do
 
     expect do
       call(actor:, user: actor, attributes: { role: 'executive' })
-    end.to raise_error(ValidationError, I18n.t('api.errors.min_active_super_users', count: 2))
+    end.to raise_error(ValidationError, I18n.t('api.errors.min_active_super_users', count: 1))
   end
 
   it 'refuses demoting a Super User when it would leave fewer than the minimum' do
+    AccessControlSetting.current.update!(min_active_super_users: 2)
     actor, other = create_list(:user, 2, role: 'super_user')
 
     expect do
@@ -113,8 +114,7 @@ RSpec.describe Users::UpdateService do
     end.to raise_error(ValidationError, I18n.t('api.errors.min_active_super_users', count: 2))
   end
 
-  it 'allows it when the minimum is lowered, and lowers what the demoted person handed on' do
-    AccessControlSetting.current.update!(min_active_super_users: 1)
+  it 'allows it while one Super User stays, and lowers what the demoted person handed on' do
     actor, other = create_list(:user, 2, role: 'super_user')
     payments = AccessModule.find_by!(code: 'payments')
     grantee = create(:user, role: 'executive')
@@ -126,7 +126,6 @@ RSpec.describe Users::UpdateService do
   end
 
   it 'prevents concurrent requests from bypassing the last-admin invariant' do
-    AccessControlSetting.current.update!(min_active_super_users: 1)
     admin_a = create(:user, role: 'super_user', email: 'admin-a@example.com')
     admin_b = create(:user, role: 'super_user', email: 'admin-b@example.com')
     outcomes = Queue.new

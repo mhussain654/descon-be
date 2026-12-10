@@ -8,9 +8,9 @@ RSpec.describe AuditEventPolicy do
   end
 
   describe '#index?' do
-    it 'allows only staff with read on the audit log module (every tier above Executive, by default)' do
-      allowed_actors = %w[developer admin mps management].map { |role| create_staff_persona(role) }
-      denied_actors = %w[hr finance].map { |role| create_staff_persona(role) }
+    it 'allows only staff with read on the audit log module (developers and Business Unit Admins, by default)' do
+      allowed_actors = %w[developer mps management].map { |role| create_staff_persona(role) }
+      denied_actors = %w[admin hr finance].map { |role| create_staff_persona(role) }
 
       expect(allowed_actors).to all(satisfy { |actor| described_class.new(actor, AuditEvent).index? })
       expect(denied_actors).to all(satisfy { |actor| described_class.new(actor, AuditEvent).index? == false })

@@ -9,7 +9,7 @@ class AccessModule < ApplicationRecord
   include HasLocalizedName
 
   # The default level for each tier role, from the agreed access grid
-  # (docs/staff-access-control-plan.md). Developers hold the highest level
+  # (docs/staff-access-control-plan.md, revised 2026-12-10). Developers hold the highest level
   # every module offers. A level a module does not offer counts as the next
   # lower one it does.
   SYSTEM_MODULES = [
@@ -39,26 +39,29 @@ class AccessModule < ApplicationRecord
       defaults: { super_user: 'manage', business_unit_admin: 'write' } },
     { code: 'payments', allowed_levels: %w[read write manage],
       defaults: { super_user: 'manage', business_unit_admin: 'read' } },
-    { code: 'calls_and_sms', allowed_levels: %w[write manage],
-      defaults: { super_user: 'manage', business_unit_admin: 'write' } },
+    { code: 'calls_and_sms', allowed_levels: %w[write manage], defaults: {} },
     { code: 'bulk_communications', allowed_levels: %w[read write manage],
       defaults: { super_user: 'manage', business_unit_admin: 'write' } },
-    { code: 'global_announcements', allowed_levels: %w[read write manage],
-      defaults: { super_user: 'manage' } },
+    # Texting the contact book: people who never signed up to the app.
+    { code: 'contact_sms', allowed_levels: %w[write manage],
+      defaults: { business_unit_admin: 'write' } },
+    # App notifications: sending announcements (write) and the notification switches (manage).
+    { code: 'global_announcements', allowed_levels: %w[read write manage], defaults: {} },
     { code: 'communication_history', allowed_levels: %w[read write manage],
       defaults: { super_user: 'manage', business_unit_admin: 'write', executive: 'write' } },
     { code: 'reports', allowed_levels: %w[read manage],
       defaults: { super_user: 'manage', business_unit_admin: 'read', executive: 'read' } },
     { code: 'audit_log', allowed_levels: %w[read],
-      defaults: { super_user: 'read', business_unit_admin: 'read' } },
+      defaults: { business_unit_admin: 'read' } },
     { code: 'settings', allowed_levels: %w[read write manage],
       defaults: { super_user: 'manage' } },
-    { code: 'reference_data', allowed_levels: %w[read write delete manage],
-      defaults: { super_user: 'manage' } },
-    { code: 'system_logs', allowed_levels: %w[read manage],
+    { code: 'reference_data', allowed_levels: %w[read write delete manage], defaults: {} },
+    { code: 'system_logs', allowed_levels: %w[read manage], defaults: {} },
+    # Browsing and downloading database backups: read is all there is.
+    { code: 'backups', allowed_levels: %w[read],
       defaults: { super_user: 'read' } },
-    # Feature switches, call limits and staff-sent sign-in codes: the
-    # developer's unless a developer hands them on.
+    # Feature switches, call limits, bulk and automatic call settings and
+    # staff-sent sign-in codes: the developer's unless a developer hands them on.
     { code: 'developer_tools', allowed_levels: %w[manage], defaults: {} }
   ].freeze
 

@@ -128,15 +128,17 @@ M = manage, D = delete, W = write, R = read, — = none. Developer has M on ever
 | document_approval | M | W | — |
 | bulk_downloads | M | W | — |
 | payments | M | R | — |
-| calls_and_sms | M | W | — |
+| calls_and_sms | — | — | — |
 | bulk_communications | M | W | — |
-| global_announcements | M | — | — |
+| contact_sms | — | W | — |
+| global_announcements | — | — | — |
 | communication_history | M | W | W |
 | reports | M | R | R |
-| audit_log | R | R | — |
+| audit_log | — | R | — |
 | settings | M | — | — |
-| reference_data | M | — | — |
-| system_logs | R | — | — |
+| reference_data | — | — | — |
+| system_logs | — | — | — |
+| backups | R | — | — |
 
 The levels each module allows:
 - audit_log: read only.
@@ -181,7 +183,7 @@ User assigns them before the release goes live (see the release checklist).
    - `User#permission?` answers through module levels via `Access::PermissionMap` (code →
      module and level). The profile still sends permission codes, so web screens keep working.
    - New `developer_tools` module (manage only, developer by default) for the technical switches:
-     App Settings, call limits, staff-sent sign-in codes.
+     App Settings, call limits, bulk and automatic call settings, staff-sent sign-in codes.
    - The role-permissions screen and endpoint are gone (nothing reads `role_permissions` now).
      Access is edited in tickets 3 and 4.
    - The web app knows the new role codes and labels (English and Urdu).
@@ -262,7 +264,7 @@ User assigns them before the release goes live (see the release checklist).
    - Modules (`Access::ModuleSettingsService`): levels offered and in use. Developer tools stays on
      at manage. Levels on a switched-off module are kept for when it is switched back on.
    - Rules: `AccessControlSetting` (single row) with `cascade_removal` (default on) and
-     `min_active_super_users` (default 2, 1–20). The old "last active Super User" check now uses
+     `min_active_super_users` (default 1, 1–20). The old "last active Super User" check now uses
      the minimum (`Users::SuperUserMinimum`).
    - Cascade removal (`Access::CascadeRemoval`, rule 4): when someone's level drops — a Team access
      change, a tier change on the Users page, a lowered tier default, or a level taken off a
@@ -298,10 +300,27 @@ User assigns them before the release goes live (see the release checklist).
 - Ticket 2 ships switched off (`access_scoping_enabled` in App Settings). Enter each
   Business Unit Admin's countries and each Executive's campaigns on the Team access page
   (ticket 3), then switch it on; switch it off at once if someone's scope is wrong.
-- Ticket 4 needs migration `AddAccessControlSettingsAndTierNames`. From then on demoting or
-  suspending a Super User is refused while it would leave fewer than 2 active ones (the old rule
-  was 1). If production has fewer than 3 Super Users, either add one or lower the minimum on the
-  access control page first.
+- Ticket 4 needs migrations `AddAccessControlSettingsAndTierNames`,
+  `RemoveRetiredStaffRoles` and `LowerDefaultMinimumActiveSuperUsers`. The old roles (admin, hr,
+  finance, management, mps) are deleted once nobody holds them; the migration refuses to run
+  otherwise. The minimum number of active Super Users starts at 1, because the client runs with
+  one Super User; a developer can raise it on the Rules tab.
+- Migration `SplitContactSmsAndBackupsAccessModules` gives Contact SMS (from bulk_communications)
+  and Backups (from system_logs) their own modules, copying each role's and person's level so
+  nobody gains or loses access. The notification on/off switches move from settings write to
+  global_announcements manage (shown as "App notifications"); both default to Super Users only.
+  Bulk and automatic call settings move from settings write to developer_tools, so Super Users
+  no longer see those two Settings tabs until a developer hands them on.
+- Migration `NarrowTierDefaultLevels` applies the defaults revised on 2026-12-10 (grid above):
+  Super Users lose calls and SMS, contact SMS, app notifications, audit log, reference data and
+  system logs; Business Unit Admins lose calls and SMS. A developer can give them back per
+  role on the Default levels tab or per person on Team access.
+- Production staff after the release (tier move first: both current admins become Super Users):
+  1. The developer account stays developer.
+  2. On Users, change the second admin from Super User to Business Unit Admin; then on Team
+     access give them Saudi Arabia.
+  3. On Users, invite the new Business Unit Admin; then on Team access give them Saudi Arabia.
+  4. Switch scoping on in App Settings so the countries take effect.
 
 ## Open points
 

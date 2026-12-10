@@ -7,8 +7,8 @@ module Access
   # levels, which a developer can change per role or per person.
   #
   # Technical switches that were the developer's alone (feature switches, call
-  # limits, staff-sent sign-in codes) live on developer_tools, which no tier
-  # holds by default.
+  # limits, bulk and automatic call settings, staff-sent sign-in codes) live on
+  # developer_tools, which no tier holds by default.
   module PermissionMap
     LEVEL_BY_CODE = {
       'manage_staff_users' => %w[staff_users write],
@@ -34,7 +34,7 @@ module Access
       'trigger_ai_calls' => %w[calls_and_sms write],
       'send_candidate_sms' => %w[calls_and_sms write],
       'send_bulk_sms' => %w[bulk_communications write],
-      'send_contact_sms' => %w[bulk_communications write],
+      'send_contact_sms' => %w[contact_sms write],
       'manage_app_notifications' => %w[global_announcements write],
       'view_communications' => %w[communication_history read],
       'manage_communications' => %w[communication_history write],
@@ -43,19 +43,20 @@ module Access
       'view_management_dashboard' => %w[dashboard read],
       'view_reports' => %w[reports read],
       'view_audit_events' => %w[audit_log read],
-      'manage_ai_call_scripts' => %w[settings write],
-      'access_communications_menu' => %w[settings write],
       'manage_training_settings' => %w[settings write],
       'manage_support_settings' => %w[settings write],
-      'manage_app_notification_settings' => %w[settings write],
+      'manage_app_notification_settings' => %w[global_announcements manage],
       'manage_reference_data' => %w[reference_data write],
       'view_job_logs' => %w[system_logs read],
       'view_authentication_logs' => %w[system_logs read],
-      'manage_backups' => %w[system_logs read],
+      'manage_backups' => %w[backups read],
       'manage_app_settings' => %w[developer_tools manage],
       # Tiers, tier defaults, modules and the access rules; the policy also requires the developer tier.
       'manage_access_control' => %w[developer_tools manage],
       'manage_ai_call_settings' => %w[developer_tools manage],
+      # Bulk and automatic call settings (call types, stage call scripts).
+      'manage_ai_call_scripts' => %w[developer_tools manage],
+      'access_communications_menu' => %w[developer_tools manage],
       'send_candidate_otp' => %w[developer_tools manage]
     }.freeze
 

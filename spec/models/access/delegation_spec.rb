@@ -66,6 +66,16 @@ RSpec.describe Access::Delegation do
     end
   end
 
+  describe '#sees_module?' do
+    it 'needs some access on the module, unless a developer' do
+      expect(described_class.new(super_user).sees_module?('backups')).to be(true)
+      expect(described_class.new(super_user).sees_module?('audit_log')).to be(false)
+      expect(described_class.new(super_user).sees_module?('developer_tools')).to be(false)
+      expect(described_class.new(qatar_admin).sees_module?('settings')).to be(false)
+      expect(described_class.new(developer).sees_module?('developer_tools')).to be(true)
+    end
+  end
+
   describe 'what may be given' do
     it 'is everything for staff covering all countries' do
       expect(described_class.new(super_user).grantable_countries).to include(qatar, oman)

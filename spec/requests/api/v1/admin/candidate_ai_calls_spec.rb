@@ -59,7 +59,7 @@ RSpec.describe 'API V1 Admin Candidate AI Calls', type: :request do
   end
 
   describe 'POST /api/v1/admin/candidates/:candidate_id/ai_calls' do
-    let(:admin) { create(:user, role: 'super_user') }
+    let(:admin) { create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' }) }
     let(:candidate) { create(:candidate) }
 
     before { create(:candidate_assignment, candidate:) }
@@ -158,7 +158,7 @@ RSpec.describe 'API V1 Admin Candidate AI Calls', type: :request do
   end
 
   describe 'GET /api/v1/admin/candidates/:candidate_id/ai_calls' do
-    let(:admin) { create(:user, role: 'super_user') }
+    let(:admin) { create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' }) }
     let(:candidate) { create(:candidate) }
     let(:assignment) { create(:candidate_assignment, candidate:) }
 

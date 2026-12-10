@@ -12706,7 +12706,9 @@ paths:
     get:
       summary: One team member's access
       description: >-
-        Each active module with the person's level, their tier's default (`tier_level`) and
+        Each active module the caller holds some access on themselves (developers see every
+        module; a module the caller cannot use is left out, not just locked) with the person's
+        level, their tier's default (`tier_level`) and
         where the level comes from: `tier`, or `personal` (set for them, with `set_by` and
         `set_at`). `editable` on a module says whether the caller may change it (they hold manage
         on it, or are a developer); `editable` at the top whether they may change anything
@@ -12934,7 +12936,7 @@ paths:
                         executive: { documents: write }
                       rules:
                         cascade_removal: true
-                        min_active_super_users: 2
+                        min_active_super_users: 1
                         active_super_users: 3
                     meta:
                       request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
@@ -18476,7 +18478,7 @@ paths:
   /api/v1/users/{id}:
     patch:
       summary: Update a staff user
-      description: Updates only allowlisted security-sensitive staff attributes. Role changes and suspensions take effect immediately and revoke the affected staff user's active sessions. Demoting or suspending a Super User is refused (422) when it would leave fewer active Super Users than the access rules' minimum (`min_active_super_users`, 2 by default). A role change also lowers the levels the person gave others, down to their new tier's, while cascade removal is on.
+      description: Updates only allowlisted security-sensitive staff attributes. Role changes and suspensions take effect immediately and revoke the affected staff user's active sessions. Demoting or suspending a Super User is refused (422) when it would leave fewer active Super Users than the access rules' minimum (`min_active_super_users`, 1 by default). A role change also lowers the levels the person gave others, down to their new tier's, while cascade removal is on.
       parameters:
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'

@@ -104,7 +104,7 @@ RSpec.describe User, type: :model do
   end
 
   it 'has no staff rank without a role' do
-    expect(described_class.new.role_level).to eq(0)
+    expect(described_class.new(role: nil).role_level).to eq(0)
   end
 
   it 'syncs staff_state from the active flag when callers suspend a user directly' do

@@ -66,9 +66,31 @@ RSpec.describe 'API V1 Admin Team access', type: :request do
       expect(modules['payments']).to include('tier_level' => 'none', 'level' => 'read', 'source' => 'personal',
                                              'set_by' => { 'id' => super_user.public_id, 'role' => 'super_user',
                                                            'name' => 'Sara Super' })
-      expect(modules['audit_log']['editable']).to be(false)
+      expect(modules['backups']['editable']).to be(false)
       expect(data['options']['countries']).to eq([])
       expect(data['options']['campaigns'].pluck('id')).to include(qatar_campaign.public_id)
+    end
+
+    it 'leaves out the modules the viewer cannot use, but shows a developer every module' do
+      get access_path(executive), headers: auth_headers(super_user)
+
+      codes = data['modules'].pluck('code')
+      expect(codes).to include('documents', 'backups')
+      expect(codes).not_to include('audit_log', 'global_announcements', 'developer_tools')
+
+      get access_path(executive), headers: auth_headers(create(:user, role: Role::DEVELOPER))
+
+      expect(data['modules'].pluck('code')).to include('developer_tools')
+    end
+
+    it 'hides from a Business Unit Admin what their own role does not reach' do
+      admin = create(:user, role: Role::BUSINESS_UNIT_ADMIN)
+
+      get access_path(executive), headers: auth_headers(admin)
+
+      codes = data['modules'].pluck('code')
+      expect(codes).to include('documents', 'candidates')
+      expect(codes).not_to include('global_announcements', 'settings', 'workflow_corrections', 'developer_tools')
     end
 
     it 'returns 404 for someone outside the team' do

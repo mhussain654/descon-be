@@ -229,7 +229,7 @@ RSpec.describe 'API V1 Users Management', type: :request do
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.parsed_body.dig('errors', 0,
-                                      'message')).to eq(I18n.t('api.errors.min_active_super_users', count: 2))
+                                      'message')).to eq(I18n.t('api.errors.min_active_super_users', count: 1))
     end
 
     it 'rejects demoting the final active admin' do

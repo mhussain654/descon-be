@@ -26,7 +26,8 @@ RSpec.describe Access::PermissionMap do
   end
 
   it 'keeps the technical switches with developer tools, which no tier starts with' do
-    %w[manage_app_settings manage_ai_call_settings send_candidate_otp].each do |code|
+    %w[manage_app_settings manage_ai_call_settings manage_ai_call_scripts access_communications_menu
+       send_candidate_otp].each do |code|
       expect(described_class.module_level_for(code)).to eq(%w[developer_tools manage])
     end
     expect(modules.fetch('developer_tools').fetch(:defaults)).to be_empty

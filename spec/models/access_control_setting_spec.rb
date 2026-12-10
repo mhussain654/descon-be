@@ -7,7 +7,7 @@ RSpec.describe AccessControlSetting do
     it 'creates the row with cascade removal on and a minimum of two Super Users' do
       setting = described_class.current
 
-      expect(setting).to have_attributes(cascade_removal: true, min_active_super_users: 2)
+      expect(setting).to have_attributes(cascade_removal: true, min_active_super_users: 1)
       expect(described_class.current).to eq(setting)
     end
 

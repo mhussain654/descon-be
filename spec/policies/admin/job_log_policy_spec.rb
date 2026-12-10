@@ -6,13 +6,12 @@ RSpec.describe Admin::JobLogPolicy do
   before { ensure_staff_authorization_reference_data! }
 
   describe '#index?' do
-    it 'allows the developer and Super Users, who hold the system logs module' do
+    it 'allows the developer, who holds the system logs module by default' do
       expect(described_class.new(create(:user, role: 'developer'), SolidQueue::Job).index?).to be(true)
-      expect(described_class.new(create(:user, role: 'super_user'), SolidQueue::Job).index?).to be(true)
     end
 
-    it 'denies every tier without the system logs module' do
-      %w[hr mps finance management].each do |role|
+    it 'denies every tier without the system logs module, Super Users included' do
+      %w[admin hr mps finance management].each do |role|
         expect(described_class.new(create_staff_persona(role), SolidQueue::Job).index?).to be(false)
       end
     end
