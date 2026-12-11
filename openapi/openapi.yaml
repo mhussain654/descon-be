@@ -184,6 +184,14 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    staffRefreshCookie:
+      type: apiKey
+      in: cookie
+      name: descon_staff_refresh
+      description: >-
+        The staff refresh token. Set by login and refresh as an HttpOnly, SameSite=Strict
+        session cookie limited to the /api/v1/auth path (Secure in production); never in a
+        response body, so page scripts cannot read it. Every tab of the browser shares it.
   schemas:
     AdminOnboardingFee:
       type: object
@@ -411,16 +419,6 @@ components:
             password:
               type: string
       required: [auth]
-    RefreshRequest:
-      type: object
-      properties:
-        auth:
-          type: object
-          required: [refresh_token]
-          properties:
-            refresh_token:
-              type: string
-      required: [auth]
     UserProfile:
       type: object
       properties:
@@ -597,8 +595,6 @@ components:
       properties:
         access_token:
           type: string
-        refresh_token:
-          type: string
         token_type:
           type: string
           example: Bearer
@@ -611,7 +607,7 @@ components:
               type: string
         user:
           $ref: '#/components/schemas/UserProfile'
-      required: [access_token, refresh_token, token_type, expires_in, session, user]
+      required: [access_token, token_type, expires_in, session, user]
     CandidateOtpRequestRequest:
       type: object
       properties:
@@ -4171,6 +4167,10 @@ paths:
   /api/v1/auth/login:
     post:
       summary: Authenticate a staff user
+      description: >-
+        Returns the access token in the body and sets the refresh token as the
+        `descon_staff_refresh` cookie (see the staffRefreshCookie security scheme). A request
+        whose Origin header names a site other than the app is refused with 403.
       parameters:
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'
@@ -4202,7 +4202,6 @@ paths:
                   value:
                     data:
                       access_token: token
-                      refresh_token: refresh
                       token_type: Bearer
                       expires_in: 900
                       message: Login succeeded.
@@ -4221,7 +4220,6 @@ paths:
                   value:
                     data:
                       access_token: token
-                      refresh_token: refresh
                       token_type: Bearer
                       expires_in: 900
                       message: لاگ اِن کامیاب رہا۔
@@ -4360,15 +4358,18 @@ paths:
   /api/v1/auth/refresh:
     post:
       summary: Rotate a refresh token
+      description: >-
+        Takes the refresh token from the `descon_staff_refresh` cookie (no request body),
+        returns a new access token and sets the rotated cookie. A cookie the server no longer
+        accepts is cleared. A token another tab replaced within the last 10 seconds gets 409
+        `refresh_token_superseded` and the session stays signed in: retry with the cookie the
+        browser now holds. Reusing an older replaced token ends the session. A request whose
+        Origin header names another site is refused with 403.
+      security:
+        - staffRefreshCookie: []
       parameters:
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshRequest'
       responses:
         '200':
           description: Token rotated
@@ -4386,7 +4387,6 @@ paths:
                   value:
                     data:
                       access_token: token
-                      refresh_token: rotated_refresh
                       token_type: Bearer
                       expires_in: 900
                       message: Session refreshed.
@@ -4404,7 +4404,6 @@ paths:
                   value:
                     data:
                       access_token: token
-                      refresh_token: rotated_refresh
                       token_type: Bearer
                       expires_in: 900
                       message: سیشن تازہ کر دیا گیا ہے۔
@@ -4455,6 +4454,44 @@ paths:
                         message: Session revoked.
                     request_id: 70457c01-59a8-46fd-a488-04d2d89c0dc4
                     timestamp: '2026-08-23T09:00:05Z'
+        '403':
+          description: Request from another site, or an inactive account
+          headers:
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguageHeader'
+            Vary:
+              $ref: '#/components/headers/VaryLanguageHeaders'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                untrustedOrigin:
+                  value:
+                    errors:
+                      - code: forbidden
+                        message: This request did not come from the MPS Connect app.
+                    request_id: 70457c01-59a8-46fd-a488-04d2d89c0dc4
+                    timestamp: '2026-08-23T09:00:05Z'
+        '409':
+          description: The token was replaced a moment ago by another tab; retry
+          headers:
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguageHeader'
+            Vary:
+              $ref: '#/components/headers/VaryLanguageHeaders'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                superseded:
+                  value:
+                    errors:
+                      - code: refresh_token_superseded
+                        message: Your sign-in was just renewed in another tab. Try again.
+                    request_id: 70457c01-59a8-46fd-a488-04d2d89c0dc4
+                    timestamp: '2026-08-23T09:00:05Z'
         '429':
           description: Rate limited
           headers:
@@ -4475,6 +4512,9 @@ paths:
   /api/v1/auth/logout:
     delete:
       summary: Revoke the current session
+      description: >-
+        Revokes the session named by the bearer token and always clears the
+        `descon_staff_refresh` cookie, even when the token turns out invalid.
       parameters:
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'
@@ -12713,7 +12753,8 @@ paths:
         `set_at`). `editable` on a module says whether the caller may change it (they hold manage
         on it, or are a developer); `editable` at the top whether they may change anything
         (needs `manage_team_access`). `options` lists the countries (for a countries scope) or
-        campaigns (for a campaigns scope) the caller may give. `scope_kind` gives the person's own
+        campaigns (for a campaigns scope) the caller may give; a caller who may change the scope
+        kind gets both lists, to choose the new kind's before saving. `scope_kind` gives the person's own
         kind (`own`, null for their tier's), the tier's, and whether the caller may change it
         (developers only). Needs `view_team_access`.
       security:
@@ -12793,7 +12834,9 @@ paths:
         the person's next request. Lowering a level also lowers the levels the person gave others,
         down to their new level, while cascade removal is on (audited with reason
         `cascade_removal`). `scope_kind` (developers only, else 403): `all`, `countries`,
-        `campaigns`, or null for the tier's kind; audited as `staff_scope_kind_changed`. Needs
+        `campaigns`, or null for the tier's kind; audited as `staff_scope_kind_changed`. It is
+        applied first, so `country_codes` or `campaign_ids` for the new kind can go in the same
+        request. Needs
         `manage_team_access` (team assignments write).
       security:
         - bearerAuth: []

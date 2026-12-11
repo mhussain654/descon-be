@@ -33,6 +33,8 @@ en:
       service_unavailable: "Service is temporarily unavailable."
       internal_server_error: "An unexpected error occurred."
       invalid_refresh_token: "Invalid or expired refresh token."
+      refresh_token_superseded: "Your sign-in was just renewed in another tab. Try again."
+      untrusted_origin: "This request did not come from the MPS Connect app."
       missing_file: "Attach a file to continue."
       invalid_requirement: "Select a valid document requirement."
       unsupported_file_type: "Upload a PDF, JPEG, or PNG file."

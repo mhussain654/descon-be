@@ -16,6 +16,16 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
   allow do
     origins(*trusted_frontend_origins)
 
+    # Staff sign-in sends its HttpOnly refresh cookie (StaffRefreshCookie). Needed where the
+    # web app runs on another origin than the API, as in local development; production
+    # serves both from one origin.
+    resource '/api/v1/auth/*',
+             headers: :any,
+             methods: %i[post delete options],
+             credentials: true,
+             expose: %w[X-Request-Id],
+             max_age: 600
+
     resource '*',
              headers: :any,
              methods: %i[get post put patch delete options head],

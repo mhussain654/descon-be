@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 module Authentication
+  # A staff sign-in or refresh: the access token and who it is for. The refresh token is
+  # never in the body; it is set as an HttpOnly cookie (StaffRefreshCookie).
   class SessionSerializer
     def initialize(payload, message: nil)
       @payload = payload
@@ -10,7 +12,6 @@ module Authentication
     def as_json(*)
       {
         access_token: @payload.fetch(:access_token),
-        refresh_token: @payload.fetch(:refresh_token),
         token_type: 'Bearer',
         expires_in: Authentication::TokenIssuer::ACCESS_TOKEN_TTL.to_i,
         message: @message,

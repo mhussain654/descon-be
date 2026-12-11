@@ -36,7 +36,7 @@ module Rack
     ) do |request|
       next unless request.post? && request.path == '/api/v1/auth/refresh'
 
-      refresh_token = request.params.dig('auth', 'refresh_token').to_s
+      refresh_token = request.cookies[StaffRefreshCookie::COOKIE_NAME].to_s
       next if refresh_token.blank?
 
       Digest::SHA256.hexdigest(refresh_token)

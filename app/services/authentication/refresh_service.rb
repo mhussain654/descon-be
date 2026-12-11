@@ -2,6 +2,20 @@
 
 module Authentication
   class RefreshService < ApplicationService
+    # A token replaced this recently is a second tab that sent the old cookie in the same
+    # moment, not a stolen copy: it is refused without ending the session, and the client
+    # retries with the cookie the browser now holds.
+    ROTATION_GRACE = 10.seconds
+    FAILURE_ERRORS = {
+      superseded_token: RefreshTokenSupersededError, inactive_account: InactiveAccountError,
+      revoked_session: RevokedSessionError
+    }.freeze
+    FAILURE_LOG_REASONS = {
+      inactive_account: 'inactive_account', revoked_session: 'session_revoked',
+      expired_refresh_token: 'expired_refresh_token', revoked_refresh_token: 'revoked_refresh_token',
+      invalid_refresh_token: 'invalid_refresh_token'
+    }.freeze
+
     private attr_reader :request_context
 
     def initialize(refresh_token:, user_agent:, ip_address:, request_id:)
@@ -10,6 +24,8 @@ module Authentication
     end
 
     def call
+      raise InvalidRefreshTokenError if @refresh_token.blank?
+
       token_record = RefreshToken.find_by(token_digest: token_digest(@refresh_token))
       return invalid_refresh_token! unless token_record
 
@@ -48,11 +64,7 @@ module Authentication
     end
 
     def transaction_failure_result(token_record, session, user)
-      if token_record.rotated?
-        session.revoke!
-        log_event('refresh_token_reuse_detected', user: session.user, session:)
-        return :reused_token
-      end
+      return rotated_token_result(token_record, session) if token_record.rotated?
 
       unless user.active_staff_account?
         session.revoke!
@@ -85,32 +97,29 @@ module Authentication
       result
     end
 
+    # A token replaced within the grace window is another tab's simultaneous request; any
+    # other reuse of a replaced token is treated as theft and ends the session.
+    def rotated_token_result(token_record, session)
+      return :superseded_token if token_record.rotated_at > ROTATION_GRACE.ago && !session.revoked?
+
+      session.revoke!
+      log_event('refresh_token_reuse_detected', user: session.user, session:)
+      :reused_token
+    end
+
     def token_record_failure(token_record)
       return :expired_refresh_token if token_record.expired?
 
       token_record.revoked? ? :revoked_refresh_token : :invalid_refresh_token
     end
 
+    # Logs the reason a refresh failed (reuse is logged where it is found) and raises its error.
     def handle_result(result, user:, session:)
-      case result
-      when :reused_token
-        raise InvalidRefreshTokenError
-      when :inactive_account
-        log_event('refresh_failed', user:, session:, metadata: { reason: 'inactive_account' })
-        raise InactiveAccountError
-      when :revoked_session
-        log_event('refresh_failed', user:, session:, metadata: { reason: 'session_revoked' })
-        raise RevokedSessionError
-      when :expired_refresh_token
-        log_event('refresh_failed', user:, session:, metadata: { reason: 'expired_refresh_token' })
-        raise InvalidRefreshTokenError
-      when :revoked_refresh_token
-        log_event('refresh_failed', user:, session:, metadata: { reason: 'revoked_refresh_token' })
-        raise InvalidRefreshTokenError
-      when :invalid_refresh_token
-        log_event('refresh_failed', user:, session:, metadata: { reason: 'invalid_refresh_token' })
-        raise InvalidRefreshTokenError
-      end
+      return unless result.is_a?(Symbol)
+
+      reason = FAILURE_LOG_REASONS[result]
+      log_event('refresh_failed', user:, session:, metadata: { reason: }) if reason
+      raise FAILURE_ERRORS.fetch(result, InvalidRefreshTokenError)
     end
 
     def log_event(event_code, user: nil, session: nil, metadata: {})

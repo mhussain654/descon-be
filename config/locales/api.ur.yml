@@ -32,6 +32,8 @@ ur:
       service_unavailable: "سروس عارضی طور پر دستیاب نہیں ہے۔"
       internal_server_error: "ایک غیر متوقع خرابی پیش آگئی ہے۔"
       invalid_refresh_token: "ریفریش ٹوکن درست نہیں ہے یا اس کی میعاد ختم ہو چکی ہے۔"
+      refresh_token_superseded: "آپ کا سائن اِن ابھی کسی دوسرے ٹیب میں تازہ ہوا ہے۔ دوبارہ کوشش کریں۔"
+      untrusted_origin: "یہ درخواست MPS Connect ایپ سے نہیں آئی۔"
       missing_file: "جاری رکھنے کے لیے فائل منسلک کریں۔"
       invalid_requirement: "درست دستاویز کی شرط منتخب کریں۔"
       unsupported_file_type: "PDF، JPEG، یا PNG فائل اپ لوڈ کریں۔"

@@ -30,7 +30,7 @@ module Admin
       # the viewer may change it (developers only).
       def scope_kind_json
         { own: @user.scope_kind, tier: @user.staff_role&.scope_kind || 'all',
-          editable: @can_update && @delegation.developer? }
+          editable: scope_kind_editable? }
       end
 
       # Only the modules the viewer holds some access on: no one is shown a part
@@ -56,12 +56,19 @@ module Admin
                              allowed_levels: access_module.allowed_levels)
       end
 
-      # What the viewer may give: the countries or campaigns for this person's scope kind.
+      # What the viewer may give: the countries or campaigns for this person's
+      # scope kind, or both to a viewer who may change the kind, so the page can
+      # offer the new kind's choices before saving.
       def options_json
-        kind = @can_update ? @user.effective_access.scope_kind : nil
-        { countries: kind == 'countries' ? country_options : [],
-          campaigns: kind == 'campaigns' ? campaign_options : [] }
+        return { countries: [], campaigns: [] } unless @can_update
+
+        kind = @user.effective_access.scope_kind
+        both = scope_kind_editable?
+        { countries: both || kind == 'countries' ? country_options : [],
+          campaigns: both || kind == 'campaigns' ? campaign_options : [] }
       end
+
+      def scope_kind_editable? = @can_update && @delegation.developer?
 
       def country_options = @delegation.grantable_countries.order(:name_en).map { |country| CountryJson.call(country) }
 

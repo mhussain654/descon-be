@@ -171,6 +171,23 @@ RSpec.describe 'API V1 Admin Team access', type: :request do
       expect(data.dig('user', 'scope_kind')).to eq('countries')
     end
 
+    it 'offers a developer both kinds of choice, and takes the new kind with its countries in one save' do
+      developer = create(:user, role: 'developer')
+      qatar_campaign
+      headers = auth_headers(developer)
+
+      get access_path(executive), headers: headers
+      expect(data['options']['countries'].pluck('code')).to include(qatar.code)
+      expect(data['options']['campaigns'].pluck('id')).to include(qatar_campaign.public_id)
+
+      patch access_path(executive), params: { access: { scope_kind: 'countries', country_codes: [qatar.code] } },
+                                    headers: headers, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(data.dig('user', 'scope_kind')).to eq('countries')
+      expect(executive.reload.country_scopes.map(&:country)).to eq([qatar])
+    end
+
     it 'is refused for a Super User and does not offer it' do
       get access_path(executive), headers: auth_headers(super_user)
       expect(data['scope_kind']).to include('editable' => false)
