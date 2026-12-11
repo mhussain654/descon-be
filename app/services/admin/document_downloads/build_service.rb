@@ -38,7 +38,8 @@ module Admin
       end
 
       def writer
-        ArchiveWriter.new(candidates:, document_set: @download.document_set)
+        ArchiveWriter.new(candidates:, document_set: @download.document_set,
+                          document_type_codes: @download.document_type_codes)
       end
 
       # In the order they were listed; anyone since removed is left out.

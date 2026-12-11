@@ -53,12 +53,16 @@ module Api
         end
 
         def create_downloads!
-          choice = ::Admin::DocumentDownloads::CreateService::Choice.new(
-            candidates: chosen_candidates, document_set: create_params[:document_set].to_s,
-            candidate_set: create_params[:candidate_set].presence || 'with_documents', filter_codes:, craft_name:
-          )
           ::Admin::DocumentDownloads::CreateService.call(actor: current_user, campaign: campaign_selection.campaign,
                                                          choice:, request_id: request.request_id)
+        end
+
+        def choice
+          ::Admin::DocumentDownloads::CreateService::Choice.new(
+            candidates: chosen_candidates, document_set: create_params[:document_set].to_s,
+            candidate_set: create_params[:candidate_set].presence || 'with_documents', filter_codes:, craft_name:,
+            document_type_codes: create_params[:document_type_codes]
+          )
         end
 
         # Ticked candidates in the page's list, or everyone its search and filters match.
@@ -89,7 +93,8 @@ module Api
 
         def create_params
           @create_params ||= params.expect(document_download: [:document_set, :candidate_set, :search,
-                                                               { candidate_ids: [], filter: {} }])
+                                                               { candidate_ids: [], filter: {},
+                                                                 document_type_codes: [] }])
         end
 
         def history

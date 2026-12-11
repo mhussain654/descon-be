@@ -31,7 +31,8 @@ module Admin
           requested_by: @actor, campaign: @download.campaign, document_set: @download.document_set,
           candidate_set: @download.candidate_set, craft_name: @download.craft_name,
           candidate_ids: @download.candidate_ids, candidate_count: @download.candidate_count,
-          estimated_byte_size: @download.estimated_byte_size, filter_codes: @download.filter_codes
+          estimated_byte_size: @download.estimated_byte_size, filter_codes: @download.filter_codes,
+          document_type_codes: @download.document_type_codes
         ).tap { |copy| record_audit!(copy) }
       end
 
@@ -39,7 +40,7 @@ module Admin
         AuditEvent.create!(
           actor: @actor, entity_type: 'CandidateDocumentDownload', entity_id: copy.id,
           action_code: 'candidate_documents_download_retried', request_id: @request_id, occurred_at: Time.current,
-          metadata: copy.slice(:candidate_count, :document_set, :candidate_set, :filter_codes)
+          metadata: copy.slice(:candidate_count, :document_set, :candidate_set, :filter_codes, :document_type_codes)
                         .merge('retry_of_id' => @download.id)
         )
       end

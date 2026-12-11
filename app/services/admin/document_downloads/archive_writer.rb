@@ -7,13 +7,15 @@ module Admin
     # Writes candidates' documents into a ZIP at `path`: a folder per candidate
     # (FolderName), empty when they have nothing in the set, and a file per
     # uploaded part named after its document, e.g. `Passport - page 1.jpg`.
+    # `document_type_codes`, when given, keeps only those document types.
     # Yields after each candidate; returns the file count.
     class ArchiveWriter
       PART_LABELS = { 'front' => 'front', 'back' => 'back', 'page_1' => 'page 1', 'page_2' => 'page 2' }.freeze
 
-      def initialize(candidates:, document_set:)
+      def initialize(candidates:, document_set:, document_type_codes: [])
         @candidates = candidates
         @document_set = document_set
+        @document_type_codes = document_type_codes
         @file_count = 0
       end
 
@@ -50,7 +52,7 @@ module Admin
       end
 
       def documents(assignment)
-        DocumentScope.call(@document_set).where(candidate_assignment: assignment)
+        DocumentScope.call(@document_set, @document_type_codes).where(candidate_assignment: assignment)
                      .includes(:document_type, files: { file_attachment: :blob }).order(:id)
       end
 

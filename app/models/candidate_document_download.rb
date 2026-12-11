@@ -9,6 +9,8 @@
 class CandidateDocumentDownload < ApplicationRecord
   # `all`: every submitted document not rejected; `verified`: only verified ones.
   DOCUMENT_SETS = %w[all verified].freeze
+  # `document_type_codes` (DocumentType codes) narrows either set to those
+  # types; empty means every type.
   # `with_documents`: only candidates with a file in the set; `everyone`: an
   # empty folder for each candidate without one.
   CANDIDATE_SETS = %w[with_documents everyone].freeze
