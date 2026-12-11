@@ -128,8 +128,9 @@ pushed, but is in neither the candidate's list nor the unread count.
 
 ## Push notifications
 
-Android only (the app is not on the Apple App Store). Sent through Amazon SNS to
-Firebase Cloud Messaging.
+Android and iPhone. Sent through Amazon SNS: to Firebase Cloud Messaging for Android
+phones and to Apple's push service (APNs) for iPhones. Each phone registers with its
+platform (`android` or `ios`); a platform without its SNS application set gets nothing.
 
 - The app registers its token with `PUT /api/v1/candidate/push_device` after sign-in
   and consent, once the candidate has allowed notifications. The entry belongs to that
@@ -143,7 +144,10 @@ Firebase Cloud Messaging.
   the switch is off. A busy or unreachable SNS is retried a few times; a phone whose
   app was removed is forgotten.
 
-### In the app (Android)
+### In the app
+
+iPhones work the same way, except that iOS asks its own question only once: after a
+refusal the candidate can allow notifications only in the phone's settings.
 
 - While the switch is on, the app first explains what it will send, then shows
   Android's permission question (see the pop-up below). Notifications allowed later
@@ -181,7 +185,11 @@ notification list (`meta.push_prompt`).
 ### Server setup
 
 - `SNS_ANDROID_PLATFORM_APPLICATION_ARN`: the SNS platform application for Firebase.
-  Blank sends nothing.
+  Blank sends nothing to Android phones.
+- `SNS_IOS_PLATFORM_APPLICATION_ARN`: the SNS platform application for Apple (APNs), made
+  in the SNS console with the push key (`.p8`), its Key ID, the Team ID and the bundle ID
+  `com.descon.mpsconnect` (the iPhone app's ID; Android's is `com.mps.connect`). Use the APNS type (not APNS_SANDBOX): TestFlight and App Store builds
+  use Apple's production service. Blank sends nothing to iPhones.
 - AWS credentials or an instance role allowed to `sns:CreatePlatformEndpoint`,
   `sns:Publish` to its endpoints and, to re-enable a phone that was disabled,
   `sns:SetEndpointAttributes`.

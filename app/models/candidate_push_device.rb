@@ -4,7 +4,7 @@
 # (PushNotifications::DeliveryService). A phone has one entry: registering its
 # token again moves it to the session that registered it.
 class CandidatePushDevice < ApplicationRecord
-  PLATFORMS = %w[android].freeze
+  PLATFORMS = %w[android ios].freeze
 
   belongs_to :candidate_session
 

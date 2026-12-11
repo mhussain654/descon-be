@@ -18,11 +18,11 @@ RSpec.describe PushNotifications::DeliveryService do
     client.stub_responses(:create_platform_endpoint, endpoint_arn: "#{arn}/endpoint-1")
   end
 
-  def phone(token: 'token-1', owner: candidate, revoked: false, expired: false)
+  def phone(token: 'token-1', owner: candidate, revoked: false, expired: false, platform: 'android')
     session = create(:candidate_session, candidate: owner, revoked_at: (Time.current if revoked))
     create(:candidate_refresh_token, candidate_session: session,
                                      **(expired ? { expires_at: 1.minute.ago } : {}))
-    CandidatePushDevice.create!(candidate_session: session, token:, platform: 'android')
+    CandidatePushDevice.create!(candidate_session: session, token:, platform:)
   end
 
   def notification(message_code: 'verified', key: SecureRandom.uuid)
@@ -73,6 +73,45 @@ RSpec.describe PushNotifications::DeliveryService do
     expect(message['data']).to eq('notification_id' => record.public_id, 'target' => 'status')
     expect(device.reload.endpoint_arn).to eq("#{arn}/endpoint-1")
     expect(record.reload.pushed_at).to be_present
+  end
+
+  context 'with an iPhone' do
+    def ios_arn = 'arn:aws:sns:ap-southeast-1:123456789012:app/APNS/test-ios'
+
+    def endpoint_requests
+      client.api_requests.select { |request| request[:operation_name] == :create_platform_endpoint }.pluck(:params)
+    end
+
+    it 'sends Apple’s format through the iPhone application, with the data where the app reads it' do
+      with_env('SNS_IOS_PLATFORM_APPLICATION_ARN' => ios_arn) do
+        phone(platform: 'ios')
+        record = notification
+
+        deliver(record)
+
+        expect(endpoint_requests.first[:platform_application_arn]).to eq(ios_arn)
+        apns = JSON.parse(JSON.parse(published.first[:message]).fetch('APNS'))
+        words = CandidateNotifications::Content.call(notification: record, locale: 'ur')
+        expect(apns['aps']).to eq('alert' => { 'title' => words[:title], 'body' => words[:body] }, 'sound' => 'default')
+        expect(apns['body']).to eq('notification_id' => record.public_id, 'target' => 'status')
+      end
+    end
+
+    it 'sends nothing to an iPhone on a server without the iPhone application, and still to Android' do
+      phone(platform: 'ios')
+      phone(token: 'token-2', platform: 'android')
+
+      deliver(notification)
+
+      expect(endpoint_requests.pluck(:platform_application_arn)).to eq([arn])
+      expect(published.size).to eq(1)
+    end
+
+    it 'still queues pushes on a server with only the iPhone application' do
+      with_env('SNS_ANDROID_PLATFORM_APPLICATION_ARN' => '', 'SNS_IOS_PLATFORM_APPLICATION_ARN' => ios_arn) do
+        expect { notification }.to have_enqueued_job(PushNotifications::DeliveryJob)
+      end
+    end
   end
 
   it 'uses the language each phone’s app is shown in over the saved one' do

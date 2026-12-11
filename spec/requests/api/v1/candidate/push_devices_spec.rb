@@ -23,6 +23,13 @@ RSpec.describe 'Candidate push device', type: :request do
                                                         platform: 'android')
   end
 
+  it 'saves an iPhone with its Apple token' do
+    register(token: 'apns-token-1', platform: 'ios')
+
+    expect(response).to have_http_status(:no_content)
+    expect(CandidatePushDevice.sole).to have_attributes(token: 'apns-token-1', platform: 'ios')
+  end
+
   it 'keeps the language the app is shown in, ignoring one it has no wording for' do
     put '/api/v1/candidate/push_device',
         params: { push_device: { token: 'fcm-token-1', platform: 'android', locale: 'ur' } }, headers: headers
