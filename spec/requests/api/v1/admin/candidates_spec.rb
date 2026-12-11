@@ -34,6 +34,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     CandidateConsent.delete_all
     Candidate.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     example.run
   ensure
@@ -59,6 +60,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     CandidateConsent.delete_all
     Candidate.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 
@@ -70,12 +72,6 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
   def candidate_token_for(candidate)
     candidate_session = create(:candidate_session, candidate:)
     CandidateAuthentication::TokenIssuer.call(candidate:, candidate_session:)
-  end
-
-  def strip_permission!(role_code, permission_code)
-    RolePermission.joins(:role, :permission)
-                  .find_by!(roles: { code: role_code }, permissions: { code: permission_code })
-                  .destroy!
   end
 
   def workflow_stage(code)
@@ -94,7 +90,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
 
   describe 'GET /api/v1/admin/candidates' do
     it 'includes a zero-filled per-status summary in meta, scoped by every filter except status' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
       country = create(:country)
       matching = create(:candidate, status_code: 'fee_paid')
       create(:candidate_assignment, candidate: matching, country:)
@@ -111,7 +107,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'filters by boarding pass among candidates with a recorded flight and counts both groups' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
       uploaded = create(:candidate, full_name: 'Uploaded Candidate')
       create(:candidate_flight_detail, candidate_assignment: create(:candidate_assignment, candidate: uploaded),
                                        boarding_pass_uploaded_at: Time.current)
@@ -134,7 +130,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'narrows to one import batch by registered date in Pakistan time, with country' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
       country = create(:country)
       registered = lambda do |name, at, assignment_country = country|
         candidate = create(:candidate, full_name: name, created_at: at)
@@ -160,8 +156,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'forbids a staff member without view_candidates/manage_candidates' do
-      finance = create(:user, role: 'finance')
-      strip_permission!('finance', 'view_candidates')
+      finance = create_staff_without('view_candidates', 'finance')
 
       get '/api/v1/admin/candidates', headers: { 'Authorization' => "Bearer #{access_token_for(finance)}" }
 
@@ -171,7 +166,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
 
   describe 'POST /api/v1/admin/candidates' do
     it 'creates a candidate and its initial assignment, auto-advancing to documents_pending' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
 
       post '/api/v1/admin/candidates',
            params: { candidate: create_candidate_params },
@@ -189,7 +184,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'persists and returns normalized next-of-kin profile fields' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       params = create_candidate_params(
         next_of_kin_name: 'Ayesha Ali',
         next_of_kin_relationship: 'Sister',
@@ -215,7 +210,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'replays an identical retry under the same idempotency key without creating a second candidate' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       token = access_token_for(actor)
       params = { candidate: create_candidate_params }
 
@@ -231,7 +226,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'is forbidden for a staff member without manage_candidates' do
-      actor = create(:user, role: 'mps')
+      actor = create_staff_without('manage_candidates', 'mps')
 
       post '/api/v1/admin/candidates',
            params: { candidate: create_candidate_params },
@@ -243,7 +238,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects a duplicate CNIC clearly' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       create(:candidate, cnic: '42101-1234567-1')
 
       post '/api/v1/admin/candidates',
@@ -258,7 +253,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects a duplicate mobile number clearly' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       create(:candidate, mobile_number: '+923009998888')
 
       post '/api/v1/admin/candidates',
@@ -273,7 +268,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects a duplicate passport number clearly' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       create(:candidate, passport_number: 'AB123456')
 
       post '/api/v1/admin/candidates',
@@ -288,7 +283,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects a registration number already used in the same campaign, but not in another one' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       campaign = create(:campaign, country: Country.order(:id).first)
       create(:candidate_assignment, candidate: create(:candidate), campaign:, registration_number: 500_001,
                                     current_workflow_stage: create(:workflow_stage, :registered))
@@ -305,7 +300,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'creates a candidate without a registration number, and refuses one that is not a whole number' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       headers = { 'Authorization' => "Bearer #{access_token_for(actor)}" }
 
       post '/api/v1/admin/candidates', params: { candidate: create_candidate_params(registration_number: 'DES-1') },
@@ -320,7 +315,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'maps an unknown project code to the correct field' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
 
       post '/api/v1/admin/candidates',
            params: { candidate: create_candidate_params(project_code: 'not_a_real_project') },
@@ -333,7 +328,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'requires the full name' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
 
       post '/api/v1/admin/candidates',
            params: { candidate: create_candidate_params(full_name: '') },
@@ -345,7 +340,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'localizes the duplicate CNIC message to Urdu' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       create(:candidate, cnic: '42101-1234567-1')
 
       post '/api/v1/admin/candidates',
@@ -363,7 +358,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
 
   describe 'GET /api/v1/admin/candidates/:id' do
     it 'returns the full unmasked candidate detail with private no-store headers' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       candidate = create(:candidate, passport_number: 'AB123456', email: 'candidate@example.com')
       assignment = create(:candidate_assignment, candidate:,
                                                  current_workflow_stage: create(:workflow_stage, :registered))
@@ -382,8 +377,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'is not found, not forbidden, for a role lacking view/manage_candidates (excluded by policy scope first)' do
-      strip_permission!('finance', 'view_candidates')
-      actor = create(:user, role: 'finance')
+      actor = create_staff_without('view_candidates')
       candidate = create(:candidate)
 
       get "/api/v1/admin/candidates/#{candidate.public_id}",
@@ -393,7 +387,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'returns not found for an unknown candidate id' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
 
       get "/api/v1/admin/candidates/#{SecureRandom.uuid}",
           headers: { 'Authorization' => "Bearer #{access_token_for(actor)}" }
@@ -434,7 +428,8 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
 
       patch "/api/v1/admin/candidates/#{candidate.public_id}",
             params: { candidate: { cnic: '42101-3333333-2', full_name: 'Changed Name' } },
-            headers: { 'Authorization' => "Bearer #{access_token_for(create(:user, role: 'admin'))}" }
+            headers: { 'Authorization' => "Bearer #{access_token_for(create_staff_without('edit_candidate_cnic',
+                                                                                          'admin'))}" }
 
       expect(response).to have_http_status(:forbidden)
       expect(candidate.reload).to have_attributes(cnic: '42101-1111111-2', full_name: candidate.full_name)
@@ -463,7 +458,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'updates a complete next-of-kin contact set' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:)
 
@@ -482,7 +477,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'sets, changes and clears the registration number at any stage, unique across the organisation' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, campaign: create(:campaign), registration_number: nil,
                                     current_workflow_stage: WorkflowStage.find_by!(code: 'registered'))
@@ -507,7 +502,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'creates the waiting fee voucher once staff add the registration number at Fee Pending' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       fee_pending = WorkflowStage.find_by!(code: 'fee_pending')
       assignment = create(:candidate_assignment, candidate:, registration_number: nil,
@@ -525,7 +520,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it "adds, corrects and clears the candidate's email" do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate, email: 'old@example.com')
       create(:candidate_assignment, candidate:)
       headers = { 'Authorization' => "Bearer #{access_token_for(actor)}" }
@@ -543,7 +538,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'refuses a malformed email on the email field' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:)
 
@@ -558,7 +553,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it "updates the candidate's own profile fields" do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
 
@@ -574,7 +569,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'records each changed field with its old and new value, masking identity numbers' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate, full_name: 'Old Name', passport_number: 'AB1234567')
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
       old_mobile = candidate.mobile_number
@@ -595,7 +590,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'clears the passport number when sent blank' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate, passport_number: 'AB123456')
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
 
@@ -608,7 +603,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects blanking the required full_name' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
 
@@ -621,7 +616,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects an invalid mobile number' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
 
@@ -634,7 +629,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects an unsupported preferred_locale' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
 
@@ -647,7 +642,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'maps an unknown country/project/craft code to the correct field while still at documents_pending' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('documents_pending'))
 
@@ -660,7 +655,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects a malformed expected_updated_at as a validation error, not a stale conflict' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
 
@@ -673,7 +668,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects a duplicate passport number on update' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       create(:candidate, passport_number: 'CD999999')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
@@ -687,7 +682,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects a duplicate mobile number on update' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       create(:candidate, mobile_number: '+923007776666')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
@@ -703,7 +698,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'allows editing project/country/craft while the assignment has not moved past documents_pending' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('documents_pending'))
       new_project = create(:project)
@@ -718,7 +713,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'locks project/country/craft once a document has been uploaded' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('documents_uploaded'))
       new_craft = create(:craft)
@@ -734,7 +729,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'exposes fields_editable: false on GET once a document is uploaded, so the frontend need not infer the lock' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('documents_uploaded'))
 
@@ -746,7 +741,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'rejects a stale update when expected_updated_at does not match the current state' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
 
@@ -759,7 +754,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'accepts a matching expected_updated_at' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       assignment = create(:candidate_assignment, candidate:,
                                                  current_workflow_stage: create(:workflow_stage, :registered))
@@ -774,7 +769,7 @@ RSpec.describe 'API V1 Admin Candidates', type: :request do
     end
 
     it 'is forbidden for a staff member without manage_candidates' do
-      actor = create(:user, role: 'mps')
+      actor = create_staff_without('manage_candidates', 'mps')
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:, current_workflow_stage: create(:workflow_stage, :registered))
 

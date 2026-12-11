@@ -18,7 +18,7 @@ RSpec.describe 'API V1 MPS Dashboard', type: :request do
 
   describe 'GET /api/v1/admin/mps_dashboard' do
     it 'allows an mps staff member to view the dashboard summary' do
-      mps = create(:user, role: 'mps')
+      mps = create(:user, role: 'business_unit_admin')
 
       get '/api/v1/admin/mps_dashboard', headers: auth_headers(mps)
 
@@ -34,7 +34,7 @@ RSpec.describe 'API V1 MPS Dashboard', type: :request do
     end
 
     it 'returns scoped delayed candidates with backend stage age and priority' do
-      mps = create(:user, role: 'mps')
+      mps = create(:user, role: 'business_unit_admin')
       country = create(:country)
       assignment = create(:candidate_assignment, country:, created_at: 20.days.ago)
       create(:candidate_assignment, created_at: 30.days.ago)
@@ -49,7 +49,7 @@ RSpec.describe 'API V1 MPS Dashboard', type: :request do
     end
 
     it 'accepts a granularity param for the trend section' do
-      mps = create(:user, role: 'mps')
+      mps = create(:user, role: 'business_unit_admin')
 
       get '/api/v1/admin/mps_dashboard', params: { granularity: 'daily' }, headers: auth_headers(mps)
 
@@ -57,7 +57,7 @@ RSpec.describe 'API V1 MPS Dashboard', type: :request do
     end
 
     it 'rejects an unsupported granularity' do
-      mps = create(:user, role: 'mps')
+      mps = create(:user, role: 'business_unit_admin')
 
       get '/api/v1/admin/mps_dashboard', params: { granularity: 'yearly' }, headers: auth_headers(mps)
 
@@ -65,7 +65,7 @@ RSpec.describe 'API V1 MPS Dashboard', type: :request do
     end
 
     it 'scopes the dashboard to filter[country_code]/project_code/craft_code' do
-      mps = create(:user, role: 'mps')
+      mps = create(:user, role: 'business_unit_admin')
       country = create(:country)
       create(:candidate_assignment, country:)
       create(:candidate_assignment)
@@ -78,7 +78,7 @@ RSpec.describe 'API V1 MPS Dashboard', type: :request do
     end
 
     it 'returns invalid_query_parameter for an unknown filter code' do
-      mps = create(:user, role: 'mps')
+      mps = create(:user, role: 'business_unit_admin')
 
       get '/api/v1/admin/mps_dashboard', params: { filter: { country_code: 'not_a_real_country' } },
                                          headers: auth_headers(mps)
@@ -87,8 +87,8 @@ RSpec.describe 'API V1 MPS Dashboard', type: :request do
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('invalid_query_parameter')
     end
 
-    it 'forbids a staff member without view_mps_dashboard (e.g. hr)' do
-      hr = create(:user, role: 'hr')
+    it 'forbids a staff member without view_mps_dashboard' do
+      hr = create_staff_without('view_mps_dashboard')
 
       get '/api/v1/admin/mps_dashboard', headers: auth_headers(hr)
 

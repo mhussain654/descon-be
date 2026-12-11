@@ -23,7 +23,7 @@ RSpec.describe 'API V1 User Invitations', type: :request do
   def invite_user!
     perform_enqueued_jobs do
       post '/api/v1/users',
-           params: { user: { name: 'New Staff', email: 'accepted.staff@example.com', role: 'hr' } },
+           params: { user: { name: 'New Staff', email: 'accepted.staff@example.com', role: 'executive' } },
            headers: { 'Authorization' => "Bearer #{admin_access_token}" }
     end
 
@@ -31,7 +31,7 @@ RSpec.describe 'API V1 User Invitations', type: :request do
   end
 
   def admin_access_token
-    admin = create(:user, role: 'admin', password: 'Password123!')
+    admin = create(:user, role: 'super_user', password: 'Password123!')
     post '/api/v1/auth/login', params: { auth: { email: admin.email, password: 'Password123!' } }
     response.parsed_body.dig('data', 'access_token')
   end

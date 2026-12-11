@@ -8,7 +8,7 @@ RSpec.describe Admin::CandidateSmsSenderPolicy do
   describe '#update?' do
     it 'allows every staff role' do
       %w[developer admin hr mps finance management].each do |role|
-        expect(described_class.new(create(:user, role:), Candidate).update?).to be(true), role
+        expect(described_class.new(create_staff_persona(role), Candidate).update?).to be(true), role
       end
     end
 

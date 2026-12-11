@@ -27,7 +27,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
 
   describe 'GET /api/v1/admin/payments' do
     it 'allows a finance staff member (manage_payments) to list payments with the candidate identity' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       payment = payment_for(full_name: 'Zainab Bibi')
 
       get '/api/v1/admin/payments', headers: auth_headers(finance)
@@ -41,7 +41,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'allows a management staff member (view_payments) to list payments too' do
-      management = create(:user, role: 'management')
+      management = create(:user, :management)
       payment_for
 
       get '/api/v1/admin/payments', headers: auth_headers(management)
@@ -51,7 +51,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'forbids a staff member with neither view_payments nor manage_payments' do
-      hr = create(:user, role: 'hr')
+      hr = create(:user, role: 'executive')
 
       get '/api/v1/admin/payments', headers: auth_headers(hr)
 
@@ -66,7 +66,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'filters by status and reports applied_filters' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       paid = payment_for(status_code: 'paid', paid_at: Time.current)
       payment_for(status_code: 'checkout_pending', external_reference: nil)
 
@@ -77,7 +77,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it "narrows to one import batch's payments by the candidate's registered date and country" do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       batch = payment_for(full_name: 'Batch Payer')
       batch.candidate_assignment.candidate.update!(created_at: Time.utc(2026, 11, 20, 6, 0))
       later = payment_for(full_name: 'Later Batch')
@@ -96,7 +96,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'includes a zero-filled payment-status summary in meta' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       payment_for(status_code: 'paid')
       payment_for(status_code: 'failed')
 
@@ -113,7 +113,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'filters by the day the fee was paid (Pakistan time) and totals the paid fees under the filters' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       travel_to Time.utc(2026, 11, 23, 7, 0) do # 12:00 on 23 Nov in Pakistan
         early = payment_for(full_name: 'Paid After Midnight', paid_at: Time.utc(2026, 11, 22, 19, 30)) # 00:30 PKT
         noon = payment_for(full_name: 'Paid At Noon', amount: 26_860, kuickpay_fee_amount: 60,
@@ -134,7 +134,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'totals every paid fee when no paid date is chosen, and none when nothing matches' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       payment_for(status_code: 'paid')
       payment_for(status_code: 'failed', paid_at: nil)
 
@@ -150,7 +150,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it "totals the fees still pending, apart from KuickPay's voucher charges, and shows each payment's split" do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       open_voucher = payment_for(status_code: 'checkout_pending', paid_at: nil, amount: 30_060, kuickpay_fee_amount: 60)
       payment_for(full_name: 'Second Pending', status_code: 'checkout_pending', paid_at: nil, amount: 30_000)
       payment_for(status_code: 'paid')
@@ -168,7 +168,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'rejects a malformed or reversed paid date range' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       headers = auth_headers(finance)
 
       get '/api/v1/admin/payments', params: { filter: { paid_from: '23/11/2026' } }, headers: headers
@@ -182,7 +182,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'searches by candidate name' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       match = payment_for(full_name: 'Distinctive Name')
       payment_for(full_name: 'Someone Else')
 
@@ -192,7 +192,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'rejects an unsupported filter with a validation error' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
 
       get '/api/v1/admin/payments', params: { filter: { bogus: 'x' } }, headers: auth_headers(finance)
 
@@ -201,7 +201,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'paginates results' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       3.times { payment_for }
 
       get '/api/v1/admin/payments', params: { page: { number: 1, size: 2 } }, headers: auth_headers(finance)
@@ -213,7 +213,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
 
   describe 'GET /api/v1/admin/payments/:id' do
     it "returns the payment's full detail including safe events and reconciliation findings" do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       payment = payment_for
       create(:payment_event, payment:, event_type: 'payment_succeeded',
                              payload: { 'secret_signature' => 'do-not-leak' })
@@ -236,7 +236,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it "includes the voucher's Kuickpay ID and KuickPay's reference numbers, and finds it by the reference" do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       payment = payment_for(provider_code: 'kuickpay_voucher', voucher_number: '1042000000042',
                             kuickpay_reference_number: '261105039065',
                             kuickpay_company_reference_number: '10420261105039065')
@@ -254,7 +254,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'returns not_found for an unknown payment id' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
 
       get '/api/v1/admin/payments/does-not-exist', headers: auth_headers(finance)
 
@@ -263,7 +263,7 @@ RSpec.describe 'API V1 Admin Payments', type: :request do
     end
 
     it 'forbids a staff member without view_payments/manage_payments' do
-      hr = create(:user, role: 'hr')
+      hr = create(:user, role: 'executive')
       payment = payment_for
 
       get "/api/v1/admin/payments/#{payment.public_id}", headers: auth_headers(hr)

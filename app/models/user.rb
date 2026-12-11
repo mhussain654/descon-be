@@ -1,21 +1,13 @@
 # frozen_string_literal: true
 
-# A staff account (admin, HR, MPS, finance, or management) that authenticates via Devise and
-# acts on candidates, documents, payments, workflow, and communications, gated by its role's
-# permissions and its own invited/active/suspended lifecycle state.
+# A staff account (developer, Super User, Business Unit Admin or Executive) that authenticates
+# via Devise and acts on candidates, documents, payments, workflow and communications, gated by
+# its module levels (Access::EffectiveAccess) and its own invited/active/suspended state.
 class User < ApplicationRecord
   NAME_MAX_LENGTH = 100
 
   devise :database_authenticatable, :recoverable, :lockable, :validatable
 
-  STAFF_ROLE_CODES = %w[admin hr mps finance management developer].freeze
-  # The developer role is set only from the Rails console; admin can never assign it.
-  ASSIGNABLE_ROLE_CODES = (STAFF_ROLE_CODES - %w[developer]).freeze
-  # Staff hierarchy: developer above admin, admin above the functional roles
-  # (peers). Staff see and manage accounts at or below their own level -- a
-  # functional role only its own role.
-  ROLE_LEVELS = { 'developer' => 3, 'admin' => 2 }.freeze
-  FUNCTIONAL_ROLE_LEVEL = 1
   STAFF_STATES = %w[invited active suspended].freeze
   INVITATION_TTL = 72.hours
 
@@ -25,6 +17,12 @@ class User < ApplicationRecord
   belongs_to :selected_campaign, class_name: 'Campaign', optional: true
 
   has_one_attached :profile_photo
+
+  # Tiered access (Access::EffectiveAccess): the user's own module levels and
+  # the countries or campaigns their data is limited to.
+  has_many :module_levels, class_name: 'UserModuleLevel', dependent: :destroy
+  has_many :country_scopes, class_name: 'UserCountryScope', dependent: :destroy
+  has_many :campaign_scopes, class_name: 'UserCampaignScope', dependent: :destroy
 
   has_many :sessions, dependent: :destroy
   has_many :created_candidates, class_name: 'Candidate', foreign_key: :created_by_id, inverse_of: :created_by,
@@ -68,13 +66,13 @@ class User < ApplicationRecord
   validates :active, inclusion: { in: [true, false] }
   validates :public_id, presence: true, uniqueness: true
   validates :email, uniqueness: { case_sensitive: false }
-  validates :role, presence: true, inclusion: { in: STAFF_ROLE_CODES }
+  validates :role, presence: true
+  validate :role_names_a_staff_role
   validates :staff_state, presence: true, inclusion: { in: STAFF_STATES }
   validates :name, length: { maximum: NAME_MAX_LENGTH }
+  validates :scope_kind, inclusion: { in: Role::SCOPE_KINDS }, allow_nil: true
   # Spaces squeezed; a blank name is no name yet.
   normalizes :name, with: ->(name) { name.squish.presence }
-
-  delegate :permissions, to: :staff_role
 
   # Normalizes an email address for comparison/storage: trims whitespace and lowercases it.
   def self.normalize_email_value(email) = email.to_s.strip.downcase
@@ -85,11 +83,8 @@ class User < ApplicationRecord
     super && active_staff_account?
   end
 
-  # True if this user's role is admin.
-  def admin? = role?('admin')
-
-  # True if this user's role is one of the recognized staff role codes.
-  def staff? = STAFF_ROLE_CODES.include?(role)
+  # True if this user holds one of the staff roles.
+  def staff? = staff_role.present?
 
   # True if this user is allowed to act at all: their staff account is active and their
   # assigned staff role is itself active (not disabled by an admin).
@@ -106,29 +101,21 @@ class User < ApplicationRecord
   # True if this user's staff account has been suspended.
   def suspended? = staff_state == 'suspended'
 
-  # True if this user's role is hr.
-  def hr? = role?('hr')
+  # What this user can do and where, loaded once per instance (reload clears it).
+  def effective_access = @effective_access ||= Access::EffectiveAccess.new(self)
 
-  # True if this user's role is mps.
-  def mps? = role?('mps')
-
-  # True if this user's role is finance.
-  def finance? = role?('finance')
-
-  # True if this user's role is management.
-  def management? = role?('management')
-
-  # True if the user is authorized overall and their role has the given permission code active.
+  # True if the user's module levels grant the permission code (Access::PermissionMap).
   def permission?(permission_code)
-    authorization_active? && permissions.where(active: true).exists?(code: permission_code.to_s)
+    module_code, level = Access::PermissionMap.module_level_for(permission_code)
+    module_code.present? && effective_access.at_least?(module_code, level)
   end
 
-  # The sorted list of active permission codes granted to this user via their role, or an
-  # empty list if the user isn't currently authorized.
-  def effective_permission_codes
-    return [] unless authorization_active?
+  # The sorted permission codes the user's module levels grant; none while not authorized.
+  def effective_permission_codes = Access::PermissionMap.codes.select { |code| permission?(code) }.sort
 
-    permissions.where(active: true).distinct.order(:code).pluck(:code)
+  def reload(*)
+    @effective_access = nil
+    super
   end
 
   # True if this user has a pending invitation that hasn't expired yet.
@@ -136,19 +123,16 @@ class User < ApplicationRecord
     invited? && invitation_token_digest.present? && invitation_expires_at.present? && invitation_expires_at.future?
   end
 
-  def role_level = ROLE_LEVELS.fetch(role, FUNCTIONAL_ROLE_LEVEL)
+  def role_level = staff_role&.rank || 0
 
-  # The staff roles this user may see in the staff list and give to others.
-  def visible_staff_role_codes
-    return [role] if role_level == FUNCTIONAL_ROLE_LEVEL
-
-    STAFF_ROLE_CODES.select { |code| ROLE_LEVELS.fetch(code, FUNCTIONAL_ROLE_LEVEL) <= role_level }
-  end
+  # The staff roles this user may see in the staff list and give to others:
+  # their own and every role ranked below it.
+  def visible_staff_role_codes = Role.codes_up_to_rank(role_level)
 
   private
 
   # True if this user has a staff role assigned and that role itself is active.
-  def active_staff_role? = staff? && staff_role&.active?
+  def active_staff_role? = staff_role&.active? || false
 
   # Devise hook: skips the password-required check for invited users who haven't set a
   # password yet, otherwise defers to Devise's default behavior.
@@ -158,12 +142,15 @@ class User < ApplicationRecord
     super
   end
 
-  # True if this user's role column matches the given role code.
-  def role?(role_code) = role == role_code
-
   # Callback: assigns a public-facing UUID identifier when the user is first created.
   def assign_public_id
     self.public_id ||= SecureRandom.uuid
+  end
+
+  # Validation: the role must name an existing staff role. The error stays on
+  # role, the field the API takes.
+  def role_names_a_staff_role
+    errors.add(:role, :inclusion) if role.present? && staff_role.nil?
   end
 
   # Callback: normalizes the email address before validation.

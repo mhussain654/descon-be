@@ -6,7 +6,9 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
   before { ensure_staff_authorization_reference_data! }
 
   let(:developer) { create(:user, role: 'developer') }
-  let(:admin) { create(:user, role: 'admin') }
+  # Sending to every candidate is global (global_announcements), which a
+  # Business Unit Admin lacks by default; the switch is a setting.
+  let(:admin) { create(:user, role: 'business_unit_admin') }
   let(:candidate) { create(:candidate) }
   let!(:assignment) { create(:candidate_assignment, candidate:) }
 
@@ -71,7 +73,7 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
       expect(AppFeatureSetting.current.in_app_notifications_enabled).to be(false)
     end
 
-    it 'is refused to other staff, admin included' do
+    it 'is refused to other staff, a Business Unit Admin included' do
       switch(true, admin)
 
       expect(response).to have_http_status(:forbidden)
@@ -79,7 +81,7 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
     end
 
     it 'separates reading for message composition from changing notification settings' do
-      admin.staff_role.permissions << Permission.find_by!(code: 'manage_app_notifications')
+      grant_permission!(admin.role, 'manage_app_notifications')
 
       get '/api/v1/admin/app_notification_setting', headers: headers(admin)
       expect(response).to have_http_status(:ok)
@@ -87,7 +89,7 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
       switch(true, admin)
       expect(response).to have_http_status(:forbidden)
 
-      admin.staff_role.permissions << Permission.find_by!(code: 'manage_app_notification_settings')
+      grant_permission!(admin.role, 'manage_app_notification_settings')
       switch(true, admin)
       expect(response).to have_http_status(:ok)
       expect(AppFeatureSetting.current.in_app_notifications_enabled).to be(true)
@@ -151,7 +153,7 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it 'is refused to other staff, admin included' do
+    it 'is refused to other staff, a Business Unit Admin included' do
       recipients(sent_to_two, admin)
 
       expect(response).to have_http_status(:forbidden)
@@ -342,7 +344,7 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
       expect(CandidateNotification.count).to eq(0)
     end
 
-    it 'is refused to other staff, admin included' do
+    it 'is refused to other staff, a Business Unit Admin included' do
       send_message(admin)
 
       expect(response).to have_http_status(:forbidden)
@@ -350,7 +352,7 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
     end
 
     it 'opens to a role once a developer grants it the permission' do
-      Role.find_by!(code: 'admin').permissions << Permission.find_by!(code: 'manage_app_notifications')
+      grant_permission!('business_unit_admin', 'manage_app_notifications')
 
       send_message(admin)
 
@@ -508,7 +510,7 @@ RSpec.describe 'API V1 Admin app notifications', type: :request do
       expect(response).to have_http_status(:bad_request)
     end
 
-    it 'is refused to other staff, admin included' do
+    it 'is refused to other staff, a Business Unit Admin included' do
       list(admin)
 
       expect(response).to have_http_status(:forbidden)

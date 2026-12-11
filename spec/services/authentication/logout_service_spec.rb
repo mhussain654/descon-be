@@ -9,12 +9,14 @@ RSpec.describe Authentication::LogoutService do
     AuthenticationEvent.delete_all
     RefreshToken.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     example.run
   ensure
     AuthenticationEvent.delete_all
     RefreshToken.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 

@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
+# Rank and scope only on creation: a developer may change them afterwards.
 Role::SYSTEM_ROLES.each do |role_attributes|
   role = Role.find_or_initialize_by(code: role_attributes.fetch(:code))
+  role.assign_attributes(role_attributes.slice(:rank, :scope_kind)) if role.new_record?
   role.assign_attributes(system_defined: true, active: true)
   role.save!
 end
@@ -13,61 +15,25 @@ Permission::SYSTEM_PERMISSIONS.each do |permission_attributes|
 end
 
 role_ids_by_code = Role.pluck(:code, :id).to_h
-permission_ids_by_code = Permission.pluck(:code, :id).to_h
 
-{
-  'admin' => Permission::SYSTEM_PERMISSIONS.map { |permission| permission.fetch(:code) } -
-    Permission::DEVELOPER_ONLY_PERMISSIONS,
-  'developer' => Permission::SYSTEM_PERMISSIONS.map { |permission| permission.fetch(:code) },
-  'hr' => %w[
-    manage_candidates
-    manage_candidate_documents
-    manage_communications
-    trigger_ai_calls
-    send_candidate_sms
-    manage_ai_call_scripts
-    view_candidate_assignments
-    view_workflow
-  ],
-  'mps' => %w[
-    view_candidates
-    manage_candidate_assignments
-    manage_candidate_documents
-    manage_workflow
-    manage_communications
-    trigger_ai_calls
-    send_candidate_sms
-    manage_ai_call_scripts
-    view_mps_dashboard
-    view_reports
-  ],
-  'finance' => %w[
-    view_candidates
-    view_candidate_assignments
-    view_candidate_documents
-    view_workflow
-    manage_payments
-  ],
-  'management' => %w[
-    view_candidates
-    view_candidate_assignments
-    view_candidate_documents
-    view_workflow
-    view_payments
-    view_communications
-    view_management_dashboard
-    view_reports
-  ]
-}.each do |role_code, permission_codes|
-  # Only a role with no permissions yet (a fresh database) gets these defaults:
-  # developers edit role permissions in admin (Reference data), and a later
-  # seed run must not add back one they removed. New permissions reach
-  # existing roles through their own migrations.
+# Tiered access: the modules, and each role's starting level on them (see
+# Access::RoleDefaults). Only a role with no levels yet
+# gets the defaults, so a later seed run never undoes a developer's changes.
+AccessModule::SYSTEM_MODULES.each_with_index do |module_attributes, index|
+  AccessModule.find_or_create_by!(code: module_attributes.fetch(:code)) do |access_module|
+    access_module.assign_attributes(position: index + 1, allowed_levels: module_attributes.fetch(:allowed_levels),
+                                    active: true, system_defined: true)
+  end
+end
+
+access_module_ids_by_code = AccessModule.pluck(:code, :id).to_h
+Role::SYSTEM_ROLES.each do |role_attributes|
+  role_code = role_attributes.fetch(:code)
   role_id = role_ids_by_code.fetch(role_code)
-  next if RolePermission.exists?(role_id:)
+  next if RoleModuleLevel.exists?(role_id:)
 
-  permission_codes.each do |permission_code|
-    RolePermission.create!(role_id:, permission_id: permission_ids_by_code.fetch(permission_code))
+  Access::RoleDefaults.levels_for(role_code).each do |module_code, level|
+    RoleModuleLevel.create!(role_id:, access_module_id: access_module_ids_by_code.fetch(module_code), level:)
   end
 end
 
@@ -287,7 +253,7 @@ DocumentChecklists::Seeder.call
 if Rails.env.development? && ENV.fetch('SEED_DEMO_DATA', 'false') == 'true'
   seed_user = User.find_or_create_by!(email: 'seed-data@descon.local') do |user|
     user.password = SecureRandom.hex(32)
-    user.role = 'admin'
+    user.role = Role::SUPER_USER
     user.active = true
   end
 
@@ -316,11 +282,11 @@ end
 
 # The Google Play / App Store reviewer's demo candidate (StoreReview::Account),
 # so it comes back after a data reset. Needs the store_review credentials and an
-# active staff administrator or developer to record as its creator (the
+# active Super User or developer to record as its creator (the
 # earliest one); on a fresh database, create that account and run db:seed
 # again. Does nothing once the candidate exists. Developers count too because
 # the pre-launch cleanup (prelaunch_reset:run) keeps only developer accounts.
-store_review_creator = User.where(role: %w[admin developer], active: true).order(:created_at).first
+store_review_creator = User.where(role: [Role::SUPER_USER, Role::DEVELOPER], active: true).order(:created_at).first
 if StoreReview::Account.enabled? && store_review_creator
   StoreReview::CreateCandidateService.call(created_by: store_review_creator)
 end

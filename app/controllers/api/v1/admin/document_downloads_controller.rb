@@ -93,7 +93,7 @@ module Api
         end
 
         def history
-          campaign_selection.apply_to_campaign_records(downloads)
+          campaign_selection.apply_to_campaign_records(downloads, owner: :requested_by)
         end
 
         def download = downloads.find_by!(public_id: params.expect(:id))

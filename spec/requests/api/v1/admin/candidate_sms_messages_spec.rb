@@ -14,6 +14,9 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
     response.parsed_body.dig('data', 'access_token')
   end
 
+  # Calls and SMS is no tier's default, so the sender is given it.
+  def sms_sender = create(:user, role: 'business_unit_admin', module_levels_by_code: { calls_and_sms: 'write' })
+
   def headers_for(user, idempotency_key: SecureRandom.uuid)
     { 'Authorization' => "Bearer #{login_as(user)}", 'Content-Type' => 'application/json',
       'Idempotency-Key' => idempotency_key }.compact
@@ -27,7 +30,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
       CandidateSmsDelivery.create!(candidate:, candidate_assignment: assignment, message_code: 'registered',
                                    dedupe_key: 'registered:1', locale: 'ur', status: 'sent')
 
-      get path, headers: headers_for(create(:user, role: 'hr'))
+      get path, headers: headers_for(sms_sender)
 
       expect(response).to have_http_status(:ok)
       data = response.parsed_body.fetch('data')
@@ -52,7 +55,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
       CandidateSmsDelivery.create!(candidate:, candidate_assignment: assignment, message_code: 'kit_reminder',
                                    dedupe_key: 'kit_reminder:1', locale: 'ur', status: 'sent')
 
-      get path, headers: headers_for(create(:user, role: 'hr')).merge('X-Locale' => 'ur')
+      get path, headers: headers_for(sms_sender).merge('X-Locale' => 'ur')
 
       data = response.parsed_body.fetch('data')
       expect(data['messages'].find { |row| row['message_code'] == 'kit_reminder' })
@@ -61,7 +64,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
     end
 
     it 'forbids a role without send_candidate_sms' do
-      get path, headers: headers_for(create(:user, role: 'finance'))
+      get path, headers: headers_for(create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -74,7 +77,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
   end
 
   describe 'POST /api/v1/admin/candidates/:candidate_id/sms_messages' do
-    let(:staff) { create(:user, role: 'admin') }
+    let(:staff) { create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' }) }
     let(:body) do
       { sms_message: { message_code: 'visa_issued', locale: 'ur', variables: { country: 'قطر' } } }.to_json
     end
@@ -87,7 +90,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
       expect(response).to have_http_status(:created)
       expect(response.parsed_body.fetch('data')).to include(
         'message_code' => 'visa_issued', 'locale' => 'ur', 'status' => 'pending',
-        'sent_by' => { 'id' => staff.public_id, 'role' => 'admin', 'name' => staff.name }
+        'sent_by' => { 'id' => staff.public_id, 'role' => 'super_user', 'name' => staff.name }
       )
       expect(CandidateSmsDelivery.sole.variables).to eq('country' => 'قطر')
     end
@@ -114,7 +117,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Messages', type: :request do
     end
 
     it 'forbids a role without send_candidate_sms' do
-      post path, params: body, headers: headers_for(create(:user, role: 'management'))
+      post path, params: body, headers: headers_for(create_staff_without('send_candidate_sms', 'mps'))
 
       expect(response).to have_http_status(:forbidden)
       expect(CandidateSmsDelivery.count).to eq(0)

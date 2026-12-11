@@ -6,7 +6,7 @@ RSpec.describe Maintenance::PrelaunchDataReset do
   before { ensure_staff_authorization_reference_data! }
 
   let!(:developer) { create(:user, role: 'developer') }
-  let(:admin) { create(:user, role: 'admin') }
+  let(:admin) { create(:user, role: 'super_user') }
   let(:confirmation) { described_class::CONFIRMATION }
 
   def create_training_video(owner)

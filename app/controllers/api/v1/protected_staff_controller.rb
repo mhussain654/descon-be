@@ -16,6 +16,12 @@ module Api
         @campaign_selection ||= ::Admin::CampaignSelection.new(current_user)
       end
 
+      # The countries or campaigns the signed-in staff member covers, for
+      # lookups by id that no policy scope narrows (Access::DataScope).
+      def data_scope
+        @data_scope ||= ::Access::DataScope.new(current_user)
+      end
+
       # Fails the request if the action didn't call authorize (and, for index actions, policy_scope).
       def verify_staff_pundit_usage!
         verify_authorized

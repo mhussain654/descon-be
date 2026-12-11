@@ -9,7 +9,7 @@ RSpec.describe Admin::SupportSettingPolicy do
 
   describe '#show? and #update?' do
     it 'allows only admin (manage_support_settings is admin-only by default)' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       expect(described_class.new(admin, SupportSetting).show?).to be(true)
       expect(described_class.new(admin, SupportSetting).update?).to be(true)
@@ -17,7 +17,7 @@ RSpec.describe Admin::SupportSettingPolicy do
 
     it 'denies every non-admin role' do
       %w[hr mps finance management].each do |role|
-        actor = create(:user, role:)
+        actor = create_staff_persona(role)
         expect(described_class.new(actor, SupportSetting).show?).to be(false)
         expect(described_class.new(actor, SupportSetting).update?).to be(false)
       end

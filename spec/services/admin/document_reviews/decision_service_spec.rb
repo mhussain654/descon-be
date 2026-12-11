@@ -23,6 +23,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
     CandidateAssignment.delete_all
     CandidateConsent.delete_all
     Candidate.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     example.run
   ensure
@@ -43,6 +44,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
     CandidateAssignment.delete_all
     CandidateConsent.delete_all
     Candidate.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 
@@ -118,7 +120,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
   # rubocop:enable Metrics/AbcSize, Metrics/MethodLength
 
   it 'verifies a pending current document atomically and returns updated submission summary' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     document = reviewable_document
 
     result = described_class.call(actor:, decision: 'verified', document:, request_id: 'review-verify-1')
@@ -136,14 +138,15 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
     switch_on_notifications!('document_approved')
     document = reviewable_document
 
-    described_class.call(actor: create(:user, role: 'admin'), decision: 'verified', document:, request_id: 'notify-1')
+    described_class.call(actor: create(:user, role: 'super_user'), decision: 'verified', document:,
+                         request_id: 'notify-1')
 
     expect(CandidateNotification.find_by!(message_code: 'document_approved').variables)
       .to eq('document' => { 'en' => document.document_type.name_en, 'ur' => document.document_type.name_ur })
   end
 
   it 'lets staff approve a document the system rejected as not an ID, and audits the override' do
-    actor = create(:user, role: 'hr')
+    actor = create(:user, role: 'executive')
     document = reviewable_document
     document.update!(status_code: 'rejected', rejected_automatically: true, verified_at: Time.current,
                      rejection_reason: 'This does not look like your passport.')
@@ -161,12 +164,14 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
     document.update!(status_code: 'rejected', verified_by: create(:user), verified_at: Time.current,
                      rejection_reason: 'Wrong document uploaded.')
 
-    expect { described_class.call(actor: create(:user, role: 'hr'), decision: 'verified', document:, request_id: 'x') }
+    expect do
+      described_class.call(actor: create(:user, role: 'executive'), decision: 'verified', document:, request_id: 'x')
+    end
       .to raise_error(DocumentAlreadyReviewedError)
   end
 
   it 'applies HR-confirmed issued_on/expires_on when verifying' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     document = reviewable_document
 
     result = described_class.call(
@@ -179,7 +184,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
   end
 
   it 'never applies issued_on/expires_on when rejecting' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     document = reviewable_document
 
     described_class.call(
@@ -192,7 +197,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
   end
 
   it 'leaves issued_on/expires_on untouched when not supplied' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     document = reviewable_document
 
     described_class.call(actor:, decision: 'verified', document:, request_id: 'review-verify-ocr-2')
@@ -202,7 +207,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
   end
 
   it 'rejects with a normalized reason and blocks missing or invalid reasons' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     document = reviewable_document
 
     result = described_class.call(
@@ -232,7 +237,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
     document = reviewable_document
     document.candidate_assignment.candidate.update!(preferred_locale: 'ur')
 
-    described_class.call(actor: create(:user, role: 'admin'), decision: 'rejected', document:,
+    described_class.call(actor: create(:user, role: 'super_user'), decision: 'rejected', document:,
                          rejection_reason: 'Document is unreadable.', request_id: 'review-reject-sms')
 
     expect(CandidateSmsDelivery.sole).to have_attributes(
@@ -242,14 +247,14 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
   end
 
   it 'sends no SMS when a document is verified' do
-    described_class.call(actor: create(:user, role: 'admin'), decision: 'verified', document: reviewable_document,
+    described_class.call(actor: create(:user, role: 'super_user'), decision: 'verified', document: reviewable_document,
                          request_id: 'review-verify-sms')
 
     expect(CandidateSmsDelivery.where(message_code: 'document_rejected')).to be_empty
   end
 
   it 'raises when the document is not pending review or was already reviewed' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     uploaded_document = reviewable_document.tap { |document| document.update!(status_code: 'uploaded') }
     verified_document = reviewable_document.tap do |document|
       document.update!(status_code: 'verified', verified_by: actor, verified_at: Time.current)
@@ -265,7 +270,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
   end
 
   it 'rolls back the review decision when audit creation fails' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     document = reviewable_document
 
     allow(AuditEvent).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(AuditEvent.new))
@@ -280,7 +285,7 @@ RSpec.describe Admin::DocumentReviews::DecisionService do
   end
 
   it 'allows only one concurrent decision to succeed' do
-    actor = create(:user, role: 'admin')
+    actor = create(:user, role: 'super_user')
     document = reviewable_document
     outcomes = Queue.new
 

@@ -9,7 +9,7 @@ class AuditEventPolicy < ApplicationPolicy
     def resolve
       return scope.none unless permission_granted?('view_audit_events')
 
-      scope
+      data_scope.candidate_records(scope)
     end
   end
 end

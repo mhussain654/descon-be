@@ -15,7 +15,7 @@ module Users
     def call
       DeveloperRoleGuard.ensure_assignable!(@attributes.fetch(:role), actor: @actor)
       require_name!
-      raise ForbiddenError if direct? && @actor&.role != 'developer'
+      raise ForbiddenError if direct? && @actor&.role != Role::DEVELOPER
 
       user = create_user_with_audit!
       InvitationDeliveryJob.perform_later(user.id) unless direct?

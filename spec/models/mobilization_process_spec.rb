@@ -27,7 +27,7 @@ RSpec.describe MobilizationProcess, type: :model do
     second = described_class.create!(code: first.code, version: 2, country:)
     second.stages.create!(workflow_stage: stage('registered'), position: 1, action_type: 'none')
 
-    second.publish!(by: create(:user, role: 'admin'))
+    second.publish!(by: create(:user, role: 'super_user'))
 
     expect(first.reload.status).to eq('retired')
     expect(first.effective_until).to be_present

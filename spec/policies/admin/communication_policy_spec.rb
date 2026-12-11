@@ -10,13 +10,13 @@ RSpec.describe Admin::CommunicationPolicy do
   describe '#index?' do
     it 'allows every active staff role: the log is a read-only report' do
       %w[developer admin management hr mps finance].each do |role|
-        expect(described_class.new(create(:user, role:), Communication).index?).to be(true)
+        expect(described_class.new(create_staff_persona(role), Communication).index?).to be(true)
       end
       expect(described_class.new(nil, Communication).index?).to be(false)
     end
 
     it 'denies an inactive staff member' do
-      inactive_admin = create(:user, role: 'admin', active: false)
+      inactive_admin = create(:user, role: 'super_user', active: false)
 
       expect(described_class.new(inactive_admin, Communication).index?).to be(false)
     end
@@ -24,8 +24,8 @@ RSpec.describe Admin::CommunicationPolicy do
 
   describe '::Scope' do
     it 'resolves the full scope for active staff and none for an inactive one' do
-      finance = create(:user, role: 'finance')
-      inactive_admin = create(:user, role: 'admin', active: false)
+      finance = create(:user, :finance)
+      inactive_admin = create(:user, role: 'super_user', active: false)
       create(:communication)
 
       expect(described_class::Scope.new(finance, Communication.all).resolve.count).to eq(1)

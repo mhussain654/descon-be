@@ -14,7 +14,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Sender', type: :request do
       'Content-Type' => 'application/json' }
   end
 
-  def change_sender(sender, user: create(:user, role: 'hr'))
+  def change_sender(sender, user: create(:user, role: 'executive'))
     patch path, params: { sms_sender: { sender: } }.to_json, headers: headers_for(user)
   end
 
@@ -30,7 +30,7 @@ RSpec.describe 'API V1 Admin Candidate SMS Sender', type: :request do
     it 'moves the candidate back to the brand name' do
       candidate.update!(sms_sender: 'short_code')
 
-      change_sender('masking', user: create(:user, role: 'admin'))
+      change_sender('masking', user: create(:user, role: 'super_user'))
 
       expect(response).to have_http_status(:ok)
       expect(candidate.reload.sms_sender).to eq('masking')
@@ -53,10 +53,10 @@ RSpec.describe 'API V1 Admin Candidate SMS Sender', type: :request do
     end
 
     it 'returns 404 to staff whose role cannot open candidates' do
-      finance = Role.find_by!(code: 'finance')
-      RolePermission.where(role_id: finance.id).delete_all
+      finance = Role.find_by!(code: 'executive')
+      RoleModuleLevel.where(role_id: finance.id).delete_all
 
-      change_sender('short_code', user: create(:user, role: 'finance'))
+      change_sender('short_code', user: create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:not_found)
       expect(candidate.reload.sms_sender).to eq('masking')

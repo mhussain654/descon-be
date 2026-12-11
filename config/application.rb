@@ -64,6 +64,8 @@ module DesconBackend
       generator.fixture_replacement :factory_bot, dir: 'spec/factories'
     end
 
+    # API mode leaves cookies out; staff sign-in keeps its refresh token in one (StaffRefreshCookie).
+    config.middleware.use ActionDispatch::Cookies
     config.middleware.use Rack::Attack
     config.middleware.use SecurityHeadersMiddleware
     config.middleware.use RequestBodySizeLimiter,

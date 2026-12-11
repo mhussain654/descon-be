@@ -10,6 +10,7 @@ RSpec.describe Authentication::RefreshService do
     AuditEvent.delete_all
     RefreshToken.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     example.run
   ensure
@@ -17,6 +18,7 @@ RSpec.describe Authentication::RefreshService do
     AuditEvent.delete_all
     RefreshToken.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 
@@ -32,7 +34,7 @@ RSpec.describe Authentication::RefreshService do
       )
     end
 
-    it 'allows only one concurrent success for the same refresh token' do
+    it 'allows only one concurrent success, and asks the other caller to retry without ending the session' do
       user = create(:user, password: 'Password123!')
       session = create(:session, user:)
       raw_token = Authentication::RefreshTokenIssuer.call(session:)
@@ -42,7 +44,7 @@ RSpec.describe Authentication::RefreshService do
         ActiveRecord::Base.connection_pool.with_connection do
           result = refresh(raw_token)
           outcomes << [:success, result.fetch(:refresh_token)]
-        rescue InvalidRefreshTokenError => e
+        rescue RefreshTokenSupersededError, InvalidRefreshTokenError => e
           outcomes << [:error, e.code]
         end
       end
@@ -52,9 +54,27 @@ RSpec.describe Authentication::RefreshService do
       results = Array.new(2) { outcomes.pop }
 
       expect(results.count { |type, _| type == :success }).to eq(1)
-      expect(results.count { |type, code| type == :error && code == 'invalid_refresh_token' }).to eq(1)
+      expect(results.count { |type, code| type == :error && code == 'refresh_token_superseded' }).to eq(1)
+      expect(session.reload).not_to be_revoked
+      expect(AuthenticationEvent.where(event_code: 'refresh_token_reuse_detected').count).to eq(0)
+    end
+
+    it 'treats reuse after the grace window as theft and ends the session' do
+      session = create(:session, user: create(:user, password: 'Password123!'))
+      raw_token = Authentication::RefreshTokenIssuer.call(session:)
+      refresh(raw_token)
+
+      travel(described_class::ROTATION_GRACE + 1.second) do
+        expect { refresh(raw_token) }.to raise_error(InvalidRefreshTokenError)
+      end
+
       expect(session.reload).to be_revoked
       expect(AuthenticationEvent.where(event_code: 'refresh_token_reuse_detected').count).to eq(1)
+    end
+
+    it 'rejects a missing token without looking it up' do
+      expect { refresh('') }.to raise_error(InvalidRefreshTokenError)
+      expect(AuthenticationEvent.count).to eq(0)
     end
 
     it 'rolls back rotation if replacement-token persistence fails' do

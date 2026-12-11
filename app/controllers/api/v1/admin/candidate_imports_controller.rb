@@ -102,9 +102,10 @@ module Api
           params.expect(candidate_import: %i[file campaign_id])
         end
 
-        # The active campaign the import's candidates go into; required.
+        # The active campaign the import's candidates go into; required, and one
+        # the staff member covers (Access::DataScope).
         def chosen_campaign
-          ::Campaign.active.find_by(public_id: import_params[:campaign_id].to_s) ||
+          data_scope.campaigns(::Campaign.active).find_by(public_id: import_params[:campaign_id].to_s) ||
             raise(ValidationError.new(field: 'candidate_import.campaign_id',
                                       message: I18n.t('api.errors.unknown_campaign')))
         end
@@ -122,7 +123,7 @@ module Api
 
         # The staff member's imports in their working campaign, with each import's campaign and importer preloaded.
         def history_scope
-          campaign_selection.apply_to_campaign_records(import_batches_scope.includes(:campaign, :actor))
+          campaign_selection.apply_to_campaign_records(import_batches_scope.includes(:campaign, :actor), owner: :actor)
         end
 
         # Scopes import batches to what the current staff member is authorized to see.

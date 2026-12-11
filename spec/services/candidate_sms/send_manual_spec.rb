@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe CandidateSms::SendManual do
   include ActiveJob::TestHelper
 
-  let(:actor) { create(:user, role: 'hr') }
+  let(:actor) { create(:user, role: 'executive') }
   let(:candidate) { create(:candidate, full_name: 'Daim Javed') }
   let!(:assignment) { create(:candidate_assignment, candidate:) }
 

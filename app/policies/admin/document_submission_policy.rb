@@ -14,7 +14,7 @@ module Admin
       def resolve
         return scope.none unless permission_granted?('manage_candidate_documents')
 
-        scope.all
+        data_scope.assignment_records(scope.all)
       end
     end
   end

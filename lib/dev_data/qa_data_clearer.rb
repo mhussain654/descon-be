@@ -126,7 +126,19 @@ module DevData
       AuthenticationEvent.where(user_id: qa_user_ids).or(AuthenticationEvent.where(session_id: session_ids)).delete_all
       RefreshToken.where(session_id: session_ids).delete_all
       Session.where(id: session_ids).delete_all
+      clear_staff_access
       User.where(id: qa_user_ids).delete_all
+    end
+
+    # Levels, countries and campaigns given to or by a qa- user on the Team access page, and
+    # the audit rows those changes (and any other action by a qa- user) wrote. A grant a qa-
+    # user made to a real account keeps its row, with the granter left blank.
+    def clear_staff_access
+      [UserModuleLevel, UserCountryScope, UserCampaignScope].each do |model|
+        model.where(user_id: qa_user_ids).delete_all
+        model.where(granted_by_id: qa_user_ids).update_all(granted_by_id: nil) # rubocop:disable Rails/SkipsModelValidations
+      end
+      AuditEvent.where(actor_id: qa_user_ids).delete_all
     end
 
     def qa_user_ids

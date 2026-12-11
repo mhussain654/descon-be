@@ -59,7 +59,7 @@ RSpec.describe 'API V1 Admin Candidate AI Calls', type: :request do
   end
 
   describe 'POST /api/v1/admin/candidates/:candidate_id/ai_calls' do
-    let(:admin) { create(:user, role: 'admin') }
+    let(:admin) { create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' }) }
     let(:candidate) { create(:candidate) }
 
     before { create(:candidate_assignment, candidate:) }
@@ -135,7 +135,7 @@ RSpec.describe 'API V1 Admin Candidate AI Calls', type: :request do
     end
 
     it 'forbids a staff member without trigger_ai_calls' do
-      post_call(candidate, create(:user, role: 'finance'))
+      post_call(candidate, create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -158,7 +158,7 @@ RSpec.describe 'API V1 Admin Candidate AI Calls', type: :request do
   end
 
   describe 'GET /api/v1/admin/candidates/:candidate_id/ai_calls' do
-    let(:admin) { create(:user, role: 'admin') }
+    let(:admin) { create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' }) }
     let(:candidate) { create(:candidate) }
     let(:assignment) { create(:candidate_assignment, candidate:) }
 
@@ -206,7 +206,7 @@ RSpec.describe 'API V1 Admin Candidate AI Calls', type: :request do
     end
 
     it 'forbids a staff member without trigger_ai_calls' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
 
       get "/api/v1/admin/candidates/#{candidate.public_id}/ai_calls", headers: auth_headers(finance)
 

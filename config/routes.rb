@@ -83,7 +83,6 @@ Rails.application.routes.draw do
           post :restoration, on: :member
         end
         resources :campaigns, only: %i[index create]
-        resources :role_permissions, only: %i[index update], param: :role_code
         resources :document_requirements, only: %i[index create update]
         resources :workflow_stages, only: %i[index update], param: :code
         resources :mobilization_processes, only: :index
@@ -146,6 +145,18 @@ Rails.application.routes.draw do
           resource :extraction, only: :show, controller: :candidate_document_extractions
         end
         resources :audit_events, only: :index
+        resources :team_members, only: :index do
+          resource :access, only: %i[show update], controller: :team_member_accesses
+        end
+        # The developer's access control page: tiers, their default levels, modules and rules.
+        resource :access_control, only: :show
+        resources :staff_tiers, only: %i[create update], param: :code do
+          resource :default_levels, only: :update, controller: :staff_tier_default_levels
+        end
+        resources :access_modules, only: :update, param: :code
+        resource :access_control_setting, only: :update
+        # The tiers the signed-in staff member may give on the Users page.
+        resources :staff_roles, only: :index
         resources :job_logs, only: :index
         namespace :authentication_logs do
           resources :candidates, only: %i[index show] do

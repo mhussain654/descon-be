@@ -23,7 +23,7 @@ RSpec.describe 'API V1 Admin Candidate Bank Details', type: :request do
       assignment = create(:candidate_assignment, candidate:)
       create(:candidate_bank_detail, candidate_assignment: assignment, account_number: 'PK36SCBL0000001123456702')
 
-      management = create(:user, role: 'management')
+      management = create(:user, :management)
       get "/api/v1/admin/candidates/#{candidate.public_id}/bank_details",
           headers: { 'Authorization' => "Bearer #{access_token_for(management)}", 'X-Locale' => 'ur' }
 
@@ -33,7 +33,7 @@ RSpec.describe 'API V1 Admin Candidate Bank Details', type: :request do
       expect(response.parsed_body.dig('data', 'account_number')).not_to eq('PK36SCBL0000001123456702')
       expect(AuditEvent.where(action_code: 'candidate_bank_detail_viewed_unmasked')).to be_empty
 
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       get "/api/v1/admin/candidates/#{candidate.public_id}/bank_details",
           headers: { 'Authorization' => "Bearer #{access_token_for(finance)}" }
 
@@ -45,7 +45,7 @@ RSpec.describe 'API V1 Admin Candidate Bank Details', type: :request do
     it 'rejects unauthorized roles, candidate tokens, and unknown current records safely' do
       candidate = create(:candidate)
       create(:candidate_assignment, candidate:)
-      hr_user = create(:user, role: 'hr')
+      hr_user = create(:user, role: 'executive')
 
       get "/api/v1/admin/candidates/#{candidate.public_id}/bank_details",
           headers: { 'Authorization' => "Bearer #{access_token_for(hr_user)}" }
@@ -55,7 +55,7 @@ RSpec.describe 'API V1 Admin Candidate Bank Details', type: :request do
           headers: { 'Authorization' => "Bearer #{candidate_token_for(candidate)}" }
       expect(response).to have_http_status(:unauthorized)
 
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       get "/api/v1/admin/candidates/#{candidate.public_id}/bank_details",
           headers: { 'Authorization' => "Bearer #{access_token_for(finance)}" }
       expect(response).to have_http_status(:not_found)
@@ -68,7 +68,7 @@ RSpec.describe 'API V1 Admin Candidate Bank Details', type: :request do
       candidate = create(:candidate)
       assignment = create(:candidate_assignment, candidate:)
       create(:candidate_bank_detail, candidate_assignment: assignment)
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
 
       post "/api/v1/admin/candidates/#{candidate.public_id}/bank_details/proof_access",
            headers: { 'Authorization' => "Bearer #{access_token_for(finance)}" }
@@ -90,7 +90,7 @@ RSpec.describe 'API V1 Admin Candidate Bank Details', type: :request do
       candidate = create(:candidate)
       assignment = create(:candidate_assignment, candidate:)
       bank_detail = create(:candidate_bank_detail, candidate_assignment: assignment)
-      management = create(:user, role: 'management')
+      management = create(:user, :management)
 
       post "/api/v1/admin/candidates/#{candidate.public_id}/bank_details/proof_access",
            headers: { 'Authorization' => "Bearer #{access_token_for(management)}", 'X-Locale' => 'ur' }
@@ -99,7 +99,7 @@ RSpec.describe 'API V1 Admin Candidate Bank Details', type: :request do
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('bank_detail_proof_access_forbidden')
       expect(response.headers['Content-Language']).to eq('ur')
 
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       bank_detail.proof.purge
 
       post "/api/v1/admin/candidates/#{candidate.public_id}/bank_details/proof_access",

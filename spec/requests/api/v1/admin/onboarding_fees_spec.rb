@@ -8,7 +8,7 @@ RSpec.describe 'API V1 Admin Onboarding Fees', type: :request do
     ensure_canonical_workflow_stages!
   end
 
-  let(:admin) { create(:user, role: 'admin') }
+  let(:admin) { create(:user, role: 'super_user') }
   let(:candidate) { create(:candidate) }
   let(:assignment) { create(:candidate_assignment, candidate:) }
 
@@ -29,7 +29,8 @@ RSpec.describe 'API V1 Admin Onboarding Fees', type: :request do
     OnboardingFeeSetting.current.update!(amount: '26800')
     assignment
 
-    get "/api/v1/admin/candidates/#{candidate.public_id}/fee", headers: headers(create(:user, role: 'management'))
+    get "/api/v1/admin/candidates/#{candidate.public_id}/fee",
+        headers: headers(create(:user, role: 'business_unit_admin'))
 
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body.fetch('data')).to include(
@@ -50,7 +51,7 @@ RSpec.describe 'API V1 Admin Onboarding Fees', type: :request do
   end
 
   it 'forbids candidate fee reads without payment-view permission' do
-    get "/api/v1/admin/candidates/#{candidate.public_id}/fee", headers: headers(create(:user, role: 'hr'))
+    get "/api/v1/admin/candidates/#{candidate.public_id}/fee", headers: headers(create(:user, role: 'executive'))
 
     expect(response).to have_http_status(:forbidden)
     expect(response.parsed_body.dig('errors', 0, 'code')).to eq('forbidden')
@@ -195,14 +196,14 @@ RSpec.describe 'API V1 Admin Onboarding Fees', type: :request do
   end
 
   it 'requires payment-management permission even for staff who can edit candidates' do
-    update_fee('26000', user: create(:user, role: 'hr'))
+    update_fee('26000', user: create(:user, role: 'executive'))
 
     expect(response).to have_http_status(:forbidden)
     expect(assignment.reload.onboarding_fee_amount).to be_nil
   end
 
   it 'allows management to read but not update the default' do
-    user = create(:user, role: 'management')
+    user = create(:user, role: 'business_unit_admin')
     auth = headers(user)
     get '/api/v1/admin/onboarding_fee_setting', headers: auth
     expect(response).to have_http_status(:ok)

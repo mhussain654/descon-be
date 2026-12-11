@@ -6,13 +6,13 @@ RSpec.describe Admin::AuthenticationLogPolicy do
   before { ensure_staff_authorization_reference_data! }
 
   describe '#index?' do
-    it 'allows only the developer (view_authentication_logs is developer-only)' do
+    it 'allows the developer, who holds the system logs module by default' do
       expect(described_class.new(create(:user, role: 'developer'), Candidate).index?).to be(true)
     end
 
-    it 'denies every other role, including admin' do
+    it 'denies every tier without the system logs module, Super Users included' do
       %w[admin hr mps finance management].each do |role|
-        expect(described_class.new(create(:user, role:), Candidate).index?).to be(false)
+        expect(described_class.new(create_staff_persona(role), Candidate).index?).to be(false)
       end
     end
 
@@ -24,13 +24,13 @@ RSpec.describe Admin::AuthenticationLogPolicy do
   describe '#show?' do
     it 'follows index?' do
       expect(described_class.new(create(:user, role: 'developer'), Candidate).show?).to be(true)
-      expect(described_class.new(create(:user, role: 'admin'), Candidate).show?).to be(false)
+      expect(described_class.new(create(:user, role: 'business_unit_admin'), Candidate).show?).to be(false)
     end
   end
 
   describe described_class::Scope do
     it 'returns no rows to anyone without view_authentication_logs' do
-      scope = described_class.new(create(:user, role: 'admin'), Candidate.all).resolve
+      scope = described_class.new(create(:user, role: 'business_unit_admin'), Candidate.all).resolve
 
       expect(scope.to_sql).to eq(Candidate.none.to_sql)
     end

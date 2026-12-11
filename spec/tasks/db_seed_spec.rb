@@ -36,7 +36,7 @@ RSpec.describe 'db:seed rake task' do
     end
 
     it 'creates the reviewer candidate at Enrolled once a staff administrator exists' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       2.times do
         Rake::Task['db:seed'].reenable

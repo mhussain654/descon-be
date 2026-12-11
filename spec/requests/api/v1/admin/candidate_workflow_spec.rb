@@ -35,6 +35,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     CandidateConsent.delete_all
     Candidate.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     example.run
   ensure
@@ -62,6 +63,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     CandidateConsent.delete_all
     Candidate.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 
@@ -110,7 +112,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     document_type = requirement_for(assignment:, code:)
     create_verified_bank_detail(assignment:)
     create(:candidate_document, candidate_assignment: assignment, document_type:, status_code: 'verified',
-                                verified_by: create(:user, role: 'admin'), verified_at: Time.current, issued_on:)
+                                verified_by: create(:user, role: 'super_user'), verified_at: Time.current, issued_on:)
   end
 
   # rubocop:disable Metrics/MethodLength
@@ -165,7 +167,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'returns the current workflow state and candidate-safe history for authorized staff readers' do
-    actor = create(:user, role: 'hr')
+    actor = create(:user, role: 'executive')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('documents_pending'))
     create(
@@ -173,7 +175,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
       candidate_assignment: assignment,
       from_workflow_stage: workflow_stage('registered'),
       to_workflow_stage: workflow_stage('documents_pending'),
-      actor: create(:user, role: 'mps'),
+      actor: create(:user, role: 'business_unit_admin'),
       occurred_at: Time.zone.parse('2026-08-29T09:00:00Z'),
       metadata: { 'source' => 'manual' }
     )
@@ -194,8 +196,8 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'returns explicit next-stage authorization and prerequisite blocking details' do
-    hr = create(:user, role: 'hr')
-    mps = create(:user, role: 'mps')
+    hr = create_staff_without('manage_workflow')
+    mps = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('documents_pending'))
 
@@ -227,7 +229,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'reports the status of the current GAMCA / Wafid medical report, or null when none was uploaded' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('documents_pending'))
     fetch_report_status = lambda do
@@ -246,7 +248,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'returns no next transitions once the workflow is at terminal mobilized' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('mobilized'))
 
@@ -258,7 +260,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'performs an idempotent transition, replays duplicate keys, and does not keep failed idempotency rows' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('registered'))
     token = access_token_for(actor)
@@ -299,7 +301,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     candidate = create(:candidate)
     create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('documents_pending'))
 
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     transition_request(
       candidate:,
       token: access_token_for(actor),
@@ -315,7 +317,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     expect(response.parsed_body.dig('errors', 0, 'code')).to eq('workflow_transition_stale')
     expect(response.headers['Content-Language']).to eq('ur')
 
-    hr = create(:user, role: 'hr')
+    hr = create_staff_without('manage_workflow')
     transition_request(
       candidate:,
       token: access_token_for(hr),
@@ -324,7 +326,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     )
     expect(response).to have_http_status(:forbidden)
 
-    inactive_mps = create(:user, role: 'mps')
+    inactive_mps = create(:user, role: 'business_unit_admin')
     inactive_token = access_token_for(inactive_mps)
     inactive_mps.update!(active: false)
     transition_request(
@@ -346,7 +348,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'rejects unsupported evidence values and unexpected evidence keys' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     create(
       :candidate_assignment,
@@ -397,7 +399,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'requires visa decisions to use the dedicated endpoint' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     create(:candidate_assignment, candidate:)
 
@@ -426,7 +428,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'prevents concurrent or stale duplicate transitions from overwriting the winning state' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate)
     assignment = create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('registered'))
     token = access_token_for(actor)
@@ -456,7 +458,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'confirms qatar bu sharing with one durable event, replays identical retries, and rejects same-key drift' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = prepare_fee_paid_candidate
     token = access_token_for(actor)
     body = {
@@ -473,7 +475,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     )
     expect(response.parsed_body.dig('data', 'transition', 'reason_code')).to eq('qatar_bu_shared')
     expect(response.parsed_body.dig('data', 'transition', 'actor', 'id')).to eq(actor.public_id)
-    expect(response.parsed_body.dig('data', 'transition', 'actor', 'role')).to eq('mps')
+    expect(response.parsed_body.dig('data', 'transition', 'actor', 'role')).to eq('business_unit_admin')
     expect(CandidateWorkflowEvent.count).to eq(1)
     expect(CandidateStageHistory.where(candidate_assignment: assignment).count).to eq(1)
 
@@ -501,7 +503,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'revalidates qatar bu sharing eligibility and returns stable blocking reasons' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     token = access_token_for(actor)
 
     candidate_missing_document, _assignment_missing_document = prepare_fee_paid_candidate
@@ -566,7 +568,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'rejects qatar bu sharing for wrong stage, missing expected stage, unauthorized actors, and inactive staff' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'verified')
     create(:candidate_assignment, candidate:, current_workflow_stage: workflow_stage('verified'))
 
@@ -603,7 +605,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     )
     expect(response.parsed_body.dig('errors', 0, 'code')).to eq('validation_failed')
 
-    hr = create(:user, role: 'hr')
+    hr = create_staff_without('manage_workflow')
     transition_request(
       candidate: sharable_candidate,
       token: access_token_for(hr),
@@ -617,7 +619,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     )
     expect(response).to have_http_status(:forbidden)
 
-    management = create(:user, role: 'management')
+    management = create(:user, :management)
     transition_request(
       candidate: sharable_candidate,
       token: access_token_for(management),
@@ -631,7 +633,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
     )
     expect(response).to have_http_status(:forbidden)
 
-    inactive_mps = create(:user, role: 'mps')
+    inactive_mps = create(:user, role: 'business_unit_admin')
     inactive_token = access_token_for(inactive_mps)
     inactive_mps.update!(active: false)
     transition_request(
@@ -664,7 +666,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'protects qatar bu sharing against stale and concurrent confirmations and exposes actor only to staff history' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = prepare_fee_paid_candidate
     token = access_token_for(actor)
 
@@ -711,7 +713,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
         headers: { 'Authorization' => "Bearer #{token}" }
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body.dig('data', 'history', 0, 'actor', 'id')).to eq(actor.public_id)
-    expect(response.parsed_body.dig('data', 'history', 0, 'actor', 'role')).to eq('mps')
+    expect(response.parsed_body.dig('data', 'history', 0, 'actor', 'role')).to eq('business_unit_admin')
     expect(response.parsed_body.dig('data', 'history', 0, 'occurred_at')).to be_present
 
     get '/api/v1/candidate/workflow_history',
@@ -721,7 +723,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'rolls back qatar bu sharing when the durable event write fails' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = prepare_fee_paid_candidate
 
     allow(CandidateWorkflowEvent).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(CandidateWorkflowEvent.new))
@@ -747,7 +749,7 @@ RSpec.describe 'API V1 Admin Candidate Workflow', type: :request do
   end
 
   it 'keeps the timeline endpoint query shape bounded as history grows' do
-    actor = create(:user, role: 'management')
+    actor = create(:user, role: 'business_unit_admin')
     token = access_token_for(actor)
     sparse_candidate = create(:candidate)
     sparse_assignment = create(

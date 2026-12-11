@@ -6,17 +6,19 @@ RSpec.describe Admin::CandidateSmsMessagePolicy do
   before { ensure_staff_authorization_reference_data! }
 
   describe '#index? and #create?' do
-    it 'allows the roles that can contact a candidate' do
-      %w[developer admin hr mps].each do |role|
-        policy = described_class.new(create(:user, role:), CandidateSmsDelivery)
+    it 'allows the staff who hold calls and SMS: the developer, and anyone given it' do
+      [create_staff_persona('developer'),
+       create_staff_persona('admin', module_levels_by_code: { calls_and_sms: 'write' })].each do |actor|
+        policy = described_class.new(actor, CandidateSmsDelivery)
+        role = actor.role
 
         expect([policy.index?, policy.create?]).to eq([true, true]), role
       end
     end
 
-    it 'denies finance and management' do
-      %w[finance management].each do |role|
-        policy = described_class.new(create(:user, role:), CandidateSmsDelivery)
+    it 'denies staff without calls and SMS (every tier but developer, by default)' do
+      %w[admin mps hr finance management].each do |role|
+        policy = described_class.new(create_staff_persona(role), CandidateSmsDelivery)
 
         expect([policy.index?, policy.create?]).to eq([false, false]), role
       end

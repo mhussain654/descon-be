@@ -14,15 +14,15 @@ RSpec.describe Admin::WorkflowStageCallScriptPolicy do
   end
 
   describe '#index? and #update?' do
-    it 'allows only the developer: automatic calls are in the developer-only Communications menu' do
-      actor = create(:user, role: 'developer')
+    it 'allows the developer, who holds developer tools' do
+      actor = create_staff_persona('developer')
       expect(described_class.new(actor, WorkflowStageCallScript).index?).to be(true)
       expect(described_class.new(actor, WorkflowStageCallScript).update?).to be(true)
     end
 
-    it 'denies every other role' do
+    it 'denies every other tier, Super Users included, until a developer hands developer tools on' do
       %w[admin hr mps finance management].each do |role|
-        actor = create(:user, role:)
+        actor = create_staff_persona(role)
         expect(described_class.new(actor, WorkflowStageCallScript).index?).to be(false)
       end
     end
@@ -35,7 +35,7 @@ RSpec.describe Admin::WorkflowStageCallScriptPolicy do
   describe '::Scope' do
     it 'resolves the full scope for a permitted actor and none for a denied one' do
       admin = create(:user, role: 'developer')
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       create(:workflow_stage_call_script)
 
       expect(described_class::Scope.new(admin, WorkflowStageCallScript.all).resolve.count).to eq(1)

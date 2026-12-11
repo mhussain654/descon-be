@@ -21,26 +21,26 @@ RSpec.describe 'API V1 Admin Candidate Bank Detail Reviews', type: :request do
 
   describe 'POST /api/v1/admin/candidates/:candidate_id/bank_details/verification' do
     it 'verifies the bank details for staff who manage payments' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
 
       post "#{base_path}/verification", headers: headers_for(finance)
 
       expect(response).to have_http_status(:created)
       expect(response.parsed_body.fetch('data')).to include(
         'status' => 'verified', 'rejection_reason' => nil,
-        'reviewed_by' => { 'id' => finance.public_id, 'role' => 'finance', 'name' => finance.name }
+        'reviewed_by' => { 'id' => finance.public_id, 'role' => 'executive', 'name' => finance.name }
       )
     end
 
     it 'forbids staff who cannot see full bank details' do
-      post "#{base_path}/verification", headers: headers_for(create(:user, role: 'hr'))
+      post "#{base_path}/verification", headers: headers_for(create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:forbidden)
       expect(bank_detail.reload.status_code).to eq('submitted')
     end
 
     it 'requires an Idempotency-Key header' do
-      post "#{base_path}/verification", headers: headers_for(create(:user, role: 'admin'), idempotency_key: nil)
+      post "#{base_path}/verification", headers: headers_for(create(:user, role: 'super_user'), idempotency_key: nil)
 
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('missing_idempotency_key')
     end
@@ -49,7 +49,7 @@ RSpec.describe 'API V1 Admin Candidate Bank Detail Reviews', type: :request do
   describe 'POST /api/v1/admin/candidates/:candidate_id/bank_details/rejection' do
     it 'rejects with the reason' do
       post "#{base_path}/rejection", params: { rejection: { reason: 'The IBAN does not match the cheque.' } }.to_json,
-                                     headers: headers_for(create(:user, role: 'admin'))
+                                     headers: headers_for(create(:user, role: 'super_user'))
 
       expect(response).to have_http_status(:created)
       expect(response.parsed_body.fetch('data'))
@@ -58,7 +58,7 @@ RSpec.describe 'API V1 Admin Candidate Bank Detail Reviews', type: :request do
 
     it 'names the reason field when it is missing' do
       post "#{base_path}/rejection", params: { rejection: { reason: '' } }.to_json,
-                                     headers: headers_for(create(:user, role: 'admin'))
+                                     headers: headers_for(create(:user, role: 'super_user'))
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.parsed_body.dig('errors', 0, 'field')).to eq('rejection.reason')

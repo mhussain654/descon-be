@@ -6,7 +6,7 @@ FactoryBot.define do
     email { "test_user_#{SecureRandom.hex(6)}@example.com" }
     password { 'Password123!' }
     public_id { SecureRandom.uuid }
-    role { 'hr' }
+    role { Role::EXECUTIVE }
     active { true }
     staff_state { 'active' }
     invitation_token_digest { nil }
@@ -15,10 +15,44 @@ FactoryBot.define do
     invitation_accepted_at { nil }
     invited_by { nil }
 
+    # The person's own module levels, e.g. { payments: 'write' }: what a
+    # finance Executive or a read-only Business Unit Admin holds over their tier.
+    transient do
+      module_levels_by_code { {} }
+    end
+
+    after(:create) do |user, evaluator|
+      evaluator.module_levels_by_code.each do |module_code, level|
+        UserModuleLevel.create!(user:, access_module: AccessModule.find_by!(code: module_code.to_s), level:)
+      end
+    end
+
     after(:build) do |user|
       Role.find_or_create_by!(code: user.role) do |role|
-        role.system_defined = Role::SYSTEM_ROLES.any? { |role_attributes| role_attributes.fetch(:code) == user.role }
+        system_role = Role::SYSTEM_ROLES.find { |role_attributes| role_attributes.fetch(:code) == user.role }
+        role.assign_attributes(system_role&.slice(:rank, :scope_kind) || {})
+        role.system_defined = system_role.present?
         role.active = true
+      end
+    end
+
+    # What the old finance role became: an Executive who works on payments
+    # and only reads the rest (MoveStaffToTierRoles).
+    trait :finance do
+      role { Role::EXECUTIVE }
+      module_levels_by_code do
+        { candidates: 'read', workflow_status: 'read', documents: 'read', communication_history: 'read',
+          payments: 'write' }
+      end
+    end
+
+    # What the old management role became: a read-only Business Unit Admin.
+    trait :management do
+      role { Role::BUSINESS_UNIT_ADMIN }
+      module_levels_by_code do
+        %i[campaigns team_assignments candidates candidate_import identity_fields workflow_status documents
+           document_approval bulk_downloads bulk_communications communication_history]
+          .index_with('read').merge(calls_and_sms: 'none', contact_sms: 'none')
       end
     end
 

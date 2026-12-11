@@ -8,17 +8,17 @@ RSpec.describe Admin::CandidateAiCallPolicy do
   end
 
   describe '#index? and #create?' do
-    it 'allows staff with trigger_ai_calls (admin, hr, mps)' do
-      %w[admin hr mps].each do |role|
-        actor = create(:user, role:)
+    it 'allows staff given write on calls and SMS' do
+      %w[admin mps].each do |role|
+        actor = create_staff_persona(role, module_levels_by_code: { calls_and_sms: 'write' })
         expect(described_class.new(actor, CandidateAiCall).index?).to be(true)
         expect(described_class.new(actor, CandidateAiCall).create?).to be(true)
       end
     end
 
     it 'denies staff without trigger_ai_calls' do
-      %w[finance management].each do |role|
-        actor = create(:user, role:)
+      %w[hr finance management].each do |role|
+        actor = create_staff_persona(role)
         expect(described_class.new(actor, CandidateAiCall).index?).to be(false)
         expect(described_class.new(actor, CandidateAiCall).create?).to be(false)
       end
@@ -29,7 +29,7 @@ RSpec.describe Admin::CandidateAiCallPolicy do
     end
 
     it 'denies an inactive user' do
-      inactive_admin = create(:user, role: 'hr', active: false)
+      inactive_admin = create(:user, role: 'executive', active: false)
 
       expect(described_class.new(inactive_admin, CandidateAiCall).index?).to be(false)
     end
@@ -37,7 +37,7 @@ RSpec.describe Admin::CandidateAiCallPolicy do
 
   describe '#show? and #review?' do
     it 'allows staff with trigger_ai_calls' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
       call_record = create(:candidate_ai_call)
 
       expect(described_class.new(actor, call_record).show?).to be(true)
@@ -45,7 +45,7 @@ RSpec.describe Admin::CandidateAiCallPolicy do
     end
 
     it 'denies staff without trigger_ai_calls' do
-      actor = create(:user, role: 'finance')
+      actor = create(:user, role: 'executive')
       call_record = create(:candidate_ai_call)
 
       expect(described_class.new(actor, call_record).show?).to be(false)
@@ -55,8 +55,8 @@ RSpec.describe Admin::CandidateAiCallPolicy do
 
   describe '::Scope' do
     it 'resolves the full scope for a permitted actor and none for a denied one' do
-      admin = create(:user, role: 'admin')
-      finance = create(:user, role: 'finance')
+      admin = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
+      finance = create(:user, :finance)
       create(:candidate_ai_call)
 
       expect(described_class::Scope.new(admin, CandidateAiCall.all).resolve.count).to eq(1)

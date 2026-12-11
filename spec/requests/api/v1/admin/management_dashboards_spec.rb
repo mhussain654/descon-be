@@ -18,7 +18,7 @@ RSpec.describe 'API V1 Management Dashboard', type: :request do
 
   describe 'GET /api/v1/admin/management_dashboard' do
     it 'allows a management staff member to view the dashboard summary' do
-      management = create(:user, role: 'management')
+      management = create(:user, :management)
 
       get '/api/v1/admin/management_dashboard', headers: auth_headers(management)
 
@@ -30,17 +30,17 @@ RSpec.describe 'API V1 Management Dashboard', type: :request do
     end
 
     it 'rejects an unsupported granularity' do
-      management = create(:user, role: 'management')
+      management = create(:user, :management)
 
       get '/api/v1/admin/management_dashboard', params: { granularity: 'yearly' }, headers: auth_headers(management)
 
       expect(response).to have_http_status(:bad_request)
     end
 
-    it 'forbids a staff member without view_management_dashboard (e.g. mps)' do
-      mps = create(:user, role: 'mps')
+    it 'forbids a staff member without view_management_dashboard' do
+      actor = create_staff_without('view_management_dashboard')
 
-      get '/api/v1/admin/management_dashboard', headers: auth_headers(mps)
+      get '/api/v1/admin/management_dashboard', headers: auth_headers(actor)
 
       expect(response).to have_http_status(:forbidden)
     end

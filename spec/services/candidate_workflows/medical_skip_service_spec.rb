@@ -11,7 +11,7 @@ RSpec.describe CandidateWorkflows::MedicalSkipService do
     ensure_canonical_workflow_stages!
   end
 
-  let(:staff) { create(:user, role: 'mps') }
+  let(:staff) { create(:user, role: 'business_unit_admin') }
 
   def stage(code) = WorkflowStage.find_by!(code:)
 
@@ -102,6 +102,6 @@ RSpec.describe CandidateWorkflows::MedicalSkipService do
     candidate, = candidate_at('verified')
 
     expect { skip(candidate, reason: ' ') }.to raise_error(ValidationError)
-    expect { skip(candidate, actor: create(:user, role: 'finance')) }.to raise_error(ForbiddenError)
+    expect { skip(candidate, actor: create_staff_without('manage_workflow')) }.to raise_error(ForbiddenError)
   end
 end

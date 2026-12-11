@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe Admin::Candidates::Imports::PreflightService do
   before { ensure_candidate_import_reference_data! }
 
-  let(:actor) { create(:user, role: 'hr') }
+  let(:actor) { create(:user, role: 'executive') }
 
   def upload(rows)
     content = CSV.generate do |csv|

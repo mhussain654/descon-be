@@ -37,7 +37,7 @@ RSpec.describe 'API V1 Admin Workflow Stage Call Scripts', type: :request do
     end
 
     it 'forbids a staff member without manage_ai_call_scripts' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
 
       get '/api/v1/admin/workflow_stage_call_scripts', headers: auth_headers(finance)
 
@@ -114,7 +114,7 @@ RSpec.describe 'API V1 Admin Workflow Stage Call Scripts', type: :request do
     end
 
     it 'forbids a staff member without manage_ai_call_scripts' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       create(:workflow_stage_call_script, workflow_stage_code: 'verified')
 
       patch '/api/v1/admin/workflow_stage_call_scripts/verified',

@@ -26,7 +26,7 @@ RSpec.describe 'API V1 Admin Candidate Medical Results', type: :request do
   end
 
   it 'records an unfit result into the medical stage, re-decides it fit, and lists both for staff' do
-    token = access_token_for(create(:user, role: 'mps'))
+    token = access_token_for(create(:user, role: 'business_unit_admin'))
 
     record(candidate, token, 'medical-1', outcome_code: 'unfit', result_date: '2026-08-22', note: 'Re-test in 2 weeks',
                                           expected_current_stage_code: 'medical_appointment')
@@ -51,11 +51,12 @@ RSpec.describe 'API V1 Admin Candidate Medical Results', type: :request do
     expect(CandidateNotification.where(message_code: %w[medical_unfit medical_fit]).order(:id).pluck(:message_code))
       .to eq(%w[medical_unfit medical_fit])
     expect(results.pluck('outcome_code')).to eq(%w[fit unfit])
-    expect(results.last).to include('note' => 'Re-test in 2 weeks', 'recorded_by' => include('role' => 'mps'))
+    expect(results.last).to include('note' => 'Re-test in 2 weeks',
+                                    'recorded_by' => include('role' => 'business_unit_admin'))
   end
 
   it 'rejects a stale expected stage and an invalid outcome' do
-    token = access_token_for(create(:user, role: 'mps'))
+    token = access_token_for(create(:user, role: 'business_unit_admin'))
 
     record(candidate, token, 'medical-stale', outcome_code: 'fit', result_date: '2026-08-22',
                                               expected_current_stage_code: 'verified')
@@ -68,7 +69,7 @@ RSpec.describe 'API V1 Admin Candidate Medical Results', type: :request do
   end
 
   it 'is forbidden for staff without manage_workflow' do
-    record(candidate, access_token_for(create(:user, role: 'finance')), 'medical-forbidden',
+    record(candidate, access_token_for(create_staff_without('manage_workflow')), 'medical-forbidden',
            outcome_code: 'fit', result_date: '2026-08-22', expected_current_stage_code: 'medical_appointment')
 
     expect(response).to have_http_status(:forbidden)

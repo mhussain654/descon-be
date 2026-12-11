@@ -9,22 +9,24 @@ RSpec.describe Admin::BulkSmsPolicy do
 
   def actions(policy) = [policy.index?, policy.show?, policy.create?, policy.candidates?, policy.templates?]
 
-  it 'lets the developer send bulk SMS' do
-    expect(actions(described_class.new(developer, BulkSmsBatch))).to all(be(true))
+  it 'lets staff with write on bulk communications send bulk SMS' do
+    %w[developer admin mps].each do |role|
+      expect(actions(described_class.new(create_staff_persona(role), BulkSmsBatch))).to all(be(true))
+    end
   end
 
-  it 'refuses every other role, admin included' do
-    %w[admin hr mps finance].each do |role|
-      expect(actions(described_class.new(create(:user, role:), BulkSmsBatch))).to all(be(false))
+  it 'refuses staff without it' do
+    %w[hr finance management].each do |role|
+      expect(actions(described_class.new(create_staff_persona(role), BulkSmsBatch))).to all(be(false))
     end
   end
 
   describe Admin::BulkSmsPolicy::Scope do
-    it 'resolves every batch for the developer and none otherwise' do
+    it 'resolves every batch for a permitted actor and none otherwise' do
       batch = create(:bulk_sms_batch)
 
       expect(described_class.new(developer, BulkSmsBatch).resolve).to contain_exactly(batch)
-      expect(described_class.new(create(:user, role: 'admin'), BulkSmsBatch).resolve).to be_empty
+      expect(described_class.new(create(:user, role: 'executive'), BulkSmsBatch).resolve).to be_empty
     end
   end
 end

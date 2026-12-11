@@ -29,7 +29,7 @@ RSpec.describe 'API V1 Admin Payment Corrections', type: :request do
   end
 
   it 'allows a finance staff member to correct a missing external_reference' do
-    finance = create(:user, role: 'finance')
+    finance = create(:user, :finance)
     payment = payment_for(external_reference: nil)
 
     post_correction(
@@ -45,7 +45,7 @@ RSpec.describe 'API V1 Admin Payment Corrections', type: :request do
   end
 
   it 'replays the same result for a repeated Idempotency-Key without correcting twice' do
-    finance = create(:user, role: 'finance')
+    finance = create(:user, :finance)
     payment = payment_for(external_reference: nil)
     headers = auth_headers(finance, 'Idempotency-Key' => 'correction-replay')
     body = { reason: 'Backfilling.', expected_updated_at: payment.updated_at.iso8601, field: 'external_reference',
@@ -60,7 +60,7 @@ RSpec.describe 'API V1 Admin Payment Corrections', type: :request do
   end
 
   it 'requires an Idempotency-Key header' do
-    finance = create(:user, role: 'finance')
+    finance = create(:user, :finance)
     payment = payment_for(external_reference: nil)
 
     post_correction(
@@ -74,7 +74,7 @@ RSpec.describe 'API V1 Admin Payment Corrections', type: :request do
   end
 
   it 'forbids a staff member without manage_payments' do
-    management = create(:user, role: 'management')
+    management = create(:user, :management)
     payment = payment_for
 
     post_correction(
@@ -87,7 +87,7 @@ RSpec.describe 'API V1 Admin Payment Corrections', type: :request do
   end
 
   it 'returns a conflict when the payment changed since expected_updated_at' do
-    finance = create(:user, role: 'finance')
+    finance = create(:user, :finance)
     payment = payment_for(external_reference: nil)
     stale_timestamp = payment.updated_at.iso8601
     # The staleness check truncates to whole seconds (matching
@@ -106,7 +106,7 @@ RSpec.describe 'API V1 Admin Payment Corrections', type: :request do
   end
 
   it 'requires a reason' do
-    finance = create(:user, role: 'finance')
+    finance = create(:user, :finance)
     payment = payment_for(external_reference: nil)
 
     post_correction(
@@ -120,7 +120,7 @@ RSpec.describe 'API V1 Admin Payment Corrections', type: :request do
   end
 
   it 'rejects a correction to an unsupported field' do
-    finance = create(:user, role: 'finance')
+    finance = create(:user, :finance)
     payment = payment_for
 
     post_correction(
@@ -134,7 +134,7 @@ RSpec.describe 'API V1 Admin Payment Corrections', type: :request do
   end
 
   it 'returns not_found for an unknown payment id' do
-    finance = create(:user, role: 'finance')
+    finance = create(:user, :finance)
 
     post '/api/v1/admin/payments/does-not-exist/corrections',
          params: { correction: { reason: 'x', expected_updated_at: Time.current.iso8601, field: 'external_reference',
@@ -145,7 +145,7 @@ RSpec.describe 'API V1 Admin Payment Corrections', type: :request do
   end
 
   it 'resolves a reconciliation finding and reflects it in the payment detail response' do
-    finance = create(:user, role: 'finance')
+    finance = create(:user, :finance)
     payment = payment_for(paid_at: nil)
     run = create(:payment_reconciliation_run)
     finding = create(:payment_reconciliation_finding, payment_reconciliation_run: run, payment:,

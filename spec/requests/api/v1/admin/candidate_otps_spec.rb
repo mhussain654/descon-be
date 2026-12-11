@@ -24,7 +24,7 @@ RSpec.describe 'API V1 Admin Candidate OTPs', type: :request do
   describe 'access' do
     it 'is forbidden to every role but developer' do
       %w[admin hr mps finance management].each do |role|
-        user = create(:user, role:)
+        user = create_staff_persona(role)
 
         get path, headers: headers_for(user)
         expect(response).to have_http_status(:forbidden), role

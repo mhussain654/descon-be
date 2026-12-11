@@ -11,7 +11,7 @@ RSpec.describe Candidates::DocumentSubmissions::MedicalReportSubmission do
     ensure_canonical_workflow_stages!
   end
 
-  let(:reviewer) { create(:user, role: 'hr') }
+  let(:reviewer) { create(:user, role: 'executive') }
 
   def gamca_type
     DocumentType.find_or_create_by!(code: 'gamca_medical_report') do |record|

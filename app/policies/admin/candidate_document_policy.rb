@@ -22,7 +22,7 @@ module Admin
       def resolve
         return scope.none unless permission_granted?('manage_candidate_documents')
 
-        scope.current_version.joins(:submission_item).distinct
+        data_scope.assignment_records(scope.current_version.joins(:submission_item).distinct)
       end
     end
   end

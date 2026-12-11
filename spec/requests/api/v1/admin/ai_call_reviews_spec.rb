@@ -26,7 +26,7 @@ RSpec.describe 'API V1 Admin AI Call Reviews', type: :request do
 
   describe 'POST /api/v1/admin/ai_calls/:ai_call_id/review' do
     it 'resolves a needs_manual_review call, recording who decided what and why' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
       call_record = needs_review_call
 
       post "/api/v1/admin/ai_calls/#{call_record.public_id}/review",
@@ -46,7 +46,7 @@ RSpec.describe 'API V1 Admin AI Call Reviews', type: :request do
     end
 
     it 'rejects an unrecognized outcome' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
       call_record = needs_review_call
 
       post "/api/v1/admin/ai_calls/#{call_record.public_id}/review",
@@ -58,7 +58,7 @@ RSpec.describe 'API V1 Admin AI Call Reviews', type: :request do
     end
 
     it 'rejects resolving a call that is not awaiting manual review' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
       call_record = needs_review_call
       call_record.update!(outcome: 'answered', outcome_reason: 'resolved')
 
@@ -73,7 +73,7 @@ RSpec.describe 'API V1 Admin AI Call Reviews', type: :request do
     # Regression: a second resolution attempt must not be allowed to
     # silently overwrite a call's already-recorded outcome.
     it 'rejects a second resolution attempt after the call has already been resolved' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user', module_levels_by_code: { calls_and_sms: 'write' })
       call_record = needs_review_call
       request_headers = auth_headers(admin).merge('Content-Type' => 'application/json')
 
@@ -89,7 +89,7 @@ RSpec.describe 'API V1 Admin AI Call Reviews', type: :request do
     end
 
     it 'forbids a staff member without trigger_ai_calls' do
-      finance = create(:user, role: 'finance')
+      finance = create(:user, :finance)
       call_record = needs_review_call
 
       post "/api/v1/admin/ai_calls/#{call_record.public_id}/review",

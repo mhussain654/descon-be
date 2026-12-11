@@ -17,7 +17,7 @@ RSpec.describe Admin::AiCallOperationalSettingPolicy do
 
     it 'denies admin and every other staff role' do
       %w[admin hr mps finance management].each do |role|
-        actor = create(:user, role:)
+        actor = create_staff_persona(role)
         expect(described_class.new(actor, AiCallOperationalSetting).show?).to be(false)
         expect(described_class.new(actor, AiCallOperationalSetting).update?).to be(false)
       end

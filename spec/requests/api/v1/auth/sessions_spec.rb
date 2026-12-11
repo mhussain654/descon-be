@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 RSpec.describe 'API V1 Auth Sessions', type: :request do
-  let!(:admin_user) { create(:user, role: 'admin', email: 'base-admin@example.com', password: 'Password123!') }
+  let!(:admin_user) { create(:user, role: 'super_user', email: 'base-admin@example.com', password: 'Password123!') }
 
   around do |example|
     original_cache = Rack::Attack.cache.store
@@ -13,7 +13,9 @@ RSpec.describe 'API V1 Auth Sessions', type: :request do
     RefreshToken.delete_all
     Session.delete_all
     AuditEvent.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
+    ensure_staff_authorization_reference_data!
     admin_user
     example.run
   ensure
@@ -24,8 +26,18 @@ RSpec.describe 'API V1 Auth Sessions', type: :request do
     post '/api/v1/auth/login', params: { auth: { email:, password: } }, headers:
   end
 
-  def refresh(refresh_token:, headers: {})
-    post '/api/v1/auth/refresh', params: { auth: { refresh_token: } }, headers:
+  # Sends the given refresh token as the cookie the browser would hold, or, without one,
+  # whatever cookie the last response set.
+  def refresh(refresh_token: nil, headers: {})
+    cookie = refresh_token ? { 'Cookie' => "#{StaffRefreshCookie::COOKIE_NAME}=#{refresh_token}" } : {}
+    post '/api/v1/auth/refresh', headers: cookie.merge(headers)
+  end
+
+  def refresh_cookie_header = Array(response.headers['Set-Cookie']).join("\n")
+
+  # The refresh token the last response set as a cookie.
+  def refresh_cookie_value
+    refresh_cookie_header[/#{StaffRefreshCookie::COOKIE_NAME}=([^;\s]*)/o, 1]
   end
 
   def logout(access_token:, headers: {})
@@ -34,8 +46,9 @@ RSpec.describe 'API V1 Auth Sessions', type: :request do
 
   describe 'POST /api/v1/auth/login' do
     it 'logs in every supported staff role' do
-      %w[admin hr mps finance management].each do |role|
-        user = create(:user, role:, email: "#{role}-staff@example.com", password: 'Password123!')
+      { 'admin' => 'super_user', 'hr' => 'executive', 'mps' => 'business_unit_admin', 'finance' => 'executive',
+        'management' => 'business_unit_admin' }.each do |persona, role|
+        user = create_staff_persona(persona, email: "#{persona}-staff@example.com", password: 'Password123!')
 
         login(email: user.email, password: 'Password123!')
 
@@ -45,14 +58,18 @@ RSpec.describe 'API V1 Auth Sessions', type: :request do
       end
     end
 
-    it 'returns an access token and refresh token' do
+    it 'returns an access token and sets the refresh token only as an HttpOnly cookie' do
       login(email: admin_user.email, password: 'Password123!')
 
       expect(response).to have_http_status(:created)
 
       body = response.parsed_body
       expect(body.dig('data', 'access_token')).to be_present
-      expect(body.dig('data', 'refresh_token')).to be_present
+      expect(body['data']).not_to have_key('refresh_token')
+      expect(refresh_cookie_value).to be_present
+      expect(refresh_cookie_header).to match(%r{path=/api/v1/auth}i)
+        .and match(/httponly/i).and match(/samesite=strict/i)
+      expect(refresh_cookie_header).not_to match(/expires=/i)
       expect(body.dig('data', 'user', 'email')).to eq(admin_user.email)
       expect(body.dig('data', 'session', 'id')).to be_present
     end
@@ -183,16 +200,73 @@ RSpec.describe 'API V1 Auth Sessions', type: :request do
   describe 'POST /api/v1/auth/refresh' do
     let(:login_response) do
       login(email: admin_user.email, password: 'Password123!')
-      response.parsed_body.fetch('data')
+      response.parsed_body.fetch('data').merge('refresh_token' => refresh_cookie_value)
     end
 
-    it 'rotates the refresh token' do
+    it 'rotates the refresh token cookie' do
       refresh(refresh_token: login_response.fetch('refresh_token'))
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body.dig('data', 'refresh_token')).to be_present
-      expect(response.parsed_body.dig('data', 'refresh_token')).not_to eq(login_response.fetch('refresh_token'))
+      expect(response.parsed_body.dig('data', 'access_token')).to be_present
+      expect(response.parsed_body['data']).not_to have_key('refresh_token')
+      expect(refresh_cookie_value).to be_present
+      expect(refresh_cookie_value).not_to eq(login_response.fetch('refresh_token'))
       expect(response.parsed_body.dig('data', 'message')).to eq(I18n.t('api.authentication.refresh_succeeded'))
+    end
+
+    it 'uses the cookie the browser holds, with nothing in the body' do
+      login_response
+
+      refresh
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'rejects a request with no cookie, without logging a sign-in event' do
+      refresh
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(response.parsed_body.dig('errors', 0, 'code')).to eq('invalid_refresh_token')
+      expect(AuthenticationEvent.count).to eq(0)
+    end
+
+    it 'refuses a request started by a page on another site' do
+      refresh(refresh_token: login_response.fetch('refresh_token'), headers: { 'Origin' => 'https://evil.example' })
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body.dig('errors', 0, 'message')).to eq(I18n.t('api.errors.untrusted_origin'))
+      expect(RefreshToken.where.not(rotated_at: nil)).to be_empty
+    end
+
+    it 'accepts a request from the app itself' do
+      origin = Rails.application.config.x.trusted_frontend_origins.first
+      refresh(refresh_token: login_response.fetch('refresh_token'), headers: { 'Origin' => origin })
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'asks a second tab to retry, without ending the session, when it sends a token replaced a moment ago' do
+      old_token = login_response.fetch('refresh_token')
+      refresh(refresh_token: old_token)
+      new_token = refresh_cookie_value
+
+      refresh(refresh_token: old_token)
+
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body.dig('errors', 0, 'code')).to eq('refresh_token_superseded')
+      expect(Session.last).not_to be_revoked
+      refresh(refresh_token: new_token)
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'clears the cookie when the server no longer accepts it' do
+      raw_token = login_response.fetch('refresh_token')
+      RefreshToken.last.update!(expires_at: 1.minute.ago)
+
+      refresh(refresh_token: raw_token)
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(refresh_cookie_header).to match(/#{StaffRefreshCookie::COOKIE_NAME}=;/o)
     end
 
     it 'returns correct JWT claims' do
@@ -245,6 +319,7 @@ RSpec.describe 'API V1 Auth Sessions', type: :request do
       refresh(refresh_token: refresh_token_value)
       expect(response).to have_http_status(:ok)
 
+      travel(Authentication::RefreshService::ROTATION_GRACE + 1.second)
       refresh(refresh_token: refresh_token_value)
       expect(response).to have_http_status(:unauthorized)
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('invalid_refresh_token')
@@ -287,6 +362,14 @@ RSpec.describe 'API V1 Auth Sessions', type: :request do
       expect(response).to have_http_status(:ok)
       expect(Session.last).to be_revoked
       expect(response.parsed_body.dig('data', 'message')).to eq(I18n.t('api.authentication.logout_succeeded'))
+      expect(refresh_cookie_header).to match(/#{StaffRefreshCookie::COOKIE_NAME}=;/o)
+    end
+
+    it 'drops the cookie even when the access token is no longer valid' do
+      logout(access_token: 'not-a-token', headers: { 'Cookie' => "#{StaffRefreshCookie::COOKIE_NAME}=stale" })
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(refresh_cookie_header).to match(/#{StaffRefreshCookie::COOKIE_NAME}=;/o)
     end
 
     it 'is safe to repeat without a new login' do

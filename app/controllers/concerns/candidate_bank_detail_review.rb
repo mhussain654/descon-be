@@ -21,6 +21,6 @@ module CandidateBankDetailReview
   end
 
   def review_candidate
-    ::Candidate.find_by!(public_id: params.expect(:candidate_id))
+    data_scope.candidates(::Candidate).find_by!(public_id: params.expect(:candidate_id))
   end
 end

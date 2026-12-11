@@ -95,7 +95,7 @@ RSpec.describe 'API V1 Candidate Workflow', type: :request do
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('inactive_account')
 
       ensure_staff_authorization_reference_data!
-      user = create(:user, role: 'admin')
+      user = create(:user, role: 'super_user')
       post '/api/v1/auth/login', params: { auth: { email: user.email, password: 'Password123!' } }
 
       get '/api/v1/candidate/workflow_state',
@@ -145,7 +145,7 @@ RSpec.describe 'API V1 Candidate Workflow', type: :request do
         candidate:,
         current_workflow_stage: WorkflowStage.find_by!(code: 'ticket_handover')
       )
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       create(
         :candidate_qvc_attempt,
         candidate_assignment: assignment,
@@ -191,7 +191,7 @@ RSpec.describe 'API V1 Candidate Workflow', type: :request do
         candidate:,
         current_workflow_stage: WorkflowStage.find_by!(code: 'documents_uploaded')
       )
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       create(
         :candidate_stage_history,
         candidate_assignment: assignment,

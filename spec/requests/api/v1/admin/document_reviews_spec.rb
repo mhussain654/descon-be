@@ -62,7 +62,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
 
     {
       verified_at: Time.current,
-      verified_by: create(:user, role: 'admin'),
+      verified_by: create(:user, role: 'super_user'),
       rejection_reason: status_code == 'rejected' ? 'Document is unreadable.' : nil
     }
   end
@@ -110,7 +110,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
 
   describe 'GET /api/v1/admin/document_submissions' do
     it 'lists waiting submissions with pagination and localized safe metadata' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       waiting_submission = create_submission(review_statuses: %w[under_verification verified])
       create_submission(review_statuses: %w[verified])
 
@@ -152,7 +152,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'filters by rejected, expired PCC, and near-expiry PCC, and reconciles the aggregate summary' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
 
       rejected_submission = create_submission(review_statuses: %w[rejected])
       expired_submission = create_pcc_submission(issued_on: Date.current - 8.months)
@@ -188,7 +188,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'narrows the queue to one import batch by registered date' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       batch = create_submission(review_statuses: %w[under_verification])
       batch.candidate.update!(created_at: Time.utc(2026, 11, 20, 6, 0))
       later = create_submission(review_statuses: %w[under_verification])
@@ -207,7 +207,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'counts a candidate with two submissions only once in the summary' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       candidate = create(:candidate)
       assignment = create(:candidate_assignment, candidate:)
 
@@ -232,7 +232,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it "counts each candidate's bank details as one more item in the review counts" do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       submissions = Array.new(2) { create_submission(review_statuses: %w[verified]) }
       submissions.each do |submission|
         create(:candidate_bank_detail, candidate_assignment: submission.candidate_assignment, status_code: 'submitted')
@@ -250,14 +250,14 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
 
     it 'rejects unauthorized roles, inactive staff, and candidate tokens safely' do
       create_submission(review_statuses: %w[under_verification])
-      finance_user = create(:user, role: 'finance')
+      finance_user = create(:user, :finance)
 
       get '/api/v1/admin/document_submissions',
           headers: { 'Authorization' => "Bearer #{access_token_for(finance_user)}", 'X-Locale' => 'ur' }
       expect(response).to have_http_status(:forbidden)
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('review_not_allowed')
 
-      inactive_user = create(:user, role: 'admin')
+      inactive_user = create(:user, role: 'super_user')
       inactive_token = access_token_for(inactive_user)
       inactive_user.update!(active: false)
       get '/api/v1/admin/document_submissions', headers: { 'Authorization' => "Bearer #{inactive_token}" }
@@ -273,7 +273,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
 
   describe 'GET /api/v1/admin/document_submissions/:id' do
     it 'returns safe submission detail by public id only, including PCC compliance metadata when applicable' do
-      actor = create(:user, role: 'hr')
+      actor = create(:user, role: 'executive')
       candidate = create(:candidate)
       assignment = create(:candidate_assignment, candidate:)
       pcc_type = create_requirement(assignment:, code: pcc_code)
@@ -309,7 +309,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'returns a specific not found error for unknown public ids' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
 
       get '/api/v1/admin/document_submissions/unknown-id',
           headers: { 'Authorization' => "Bearer #{access_token_for(actor)}" }
@@ -321,7 +321,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
 
   describe 'POST /api/v1/admin/candidate_documents/:id/access' do
     it 'returns a short-lived private access URL and the actual document response is non-cacheable' do
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
 
@@ -344,7 +344,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'returns localized forbidden and missing-attachment errors' do
-      finance_user = create(:user, role: 'finance')
+      finance_user = create(:user, :finance)
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
 
@@ -354,7 +354,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
       expect(response).to have_http_status(:forbidden)
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('document_access_forbidden')
 
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       document.files.first.file.purge
 
       post "/api/v1/admin/candidate_documents/#{document.public_id}/access",
@@ -367,7 +367,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
 
   describe 'POST /api/v1/admin/candidate_documents/:id/verifications' do
     it 'verifies a pending document and replays the same idempotency key after token renewal' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
       headers = { 'Authorization' => "Bearer #{access_token_for(actor)}", 'Idempotency-Key' => 'verify-doc-1' }
@@ -377,7 +377,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
       expect(response.parsed_body.dig('data', 'document', 'status')).to eq('verified')
       expect(response.parsed_body.dig('data', 'submission', 'review', 'review_state')).to eq('verified')
       expect(response.parsed_body.dig('data', 'document', 'reviewer', 'id')).to eq(actor.public_id)
-      expect(response.parsed_body.dig('data', 'document', 'reviewer', 'role')).to eq('admin')
+      expect(response.parsed_body.dig('data', 'document', 'reviewer', 'role')).to eq('super_user')
       expect(response.body).not_to include(actor.email)
       expect(response.parsed_body.dig('data', 'document')).not_to have_key('reviewer_id')
 
@@ -390,7 +390,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'rejects missing and malformed idempotency keys' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
 
@@ -411,7 +411,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'applies HR-confirmed issued_on/expires_on when verifying an OCR-supported document type (passport)' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       candidate = create(:candidate)
       assignment = create(:candidate_assignment, candidate:)
       document_type = create_requirement(assignment:, code: 'passport')
@@ -433,7 +433,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'returns review errors for unauthorized, non-pending, and missing documents' do
-      finance_user = create(:user, role: 'finance')
+      finance_user = create(:user, :finance)
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
 
@@ -442,8 +442,9 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
       expect(response).to have_http_status(:forbidden)
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('review_not_allowed')
 
-      document.update!(status_code: 'verified', verified_by: create(:user, role: 'admin'), verified_at: Time.current)
-      actor = create(:user, role: 'admin')
+      document.update!(status_code: 'verified', verified_by: create(:user, role: 'super_user'),
+                       verified_at: Time.current)
+      actor = create(:user, role: 'super_user')
       post "/api/v1/admin/candidate_documents/#{document.public_id}/verifications",
            headers: { 'Authorization' => "Bearer #{access_token_for(actor)}", 'Idempotency-Key' => 'verify-doc-2' }
       expect(response).to have_http_status(:unprocessable_content)
@@ -458,7 +459,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
 
   describe 'GET /api/v1/admin/candidate_documents/:id/extraction' do
     it 'returns not_started when no extraction has run yet' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
 
@@ -470,7 +471,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'returns the latest extraction attempt, normalized' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
       create(:document_extraction, :failed, candidate_document: document, created_at: 1.hour.ago)
@@ -485,7 +486,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'forbids a staff member without manage_candidate_documents' do
-      finance_user = create(:user, role: 'finance')
+      finance_user = create(:user, :finance)
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
 
@@ -498,7 +499,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
 
   describe 'POST /api/v1/admin/candidate_documents/:id/rejections' do
     it 'rejects a pending document, enforces reason validation, and conflicts on same-key different reason' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
       headers = { 'Authorization' => "Bearer #{access_token_for(actor)}", 'Idempotency-Key' => 'reject-doc-1' }
@@ -522,7 +523,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'rejects missing and malformed idempotency keys' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
 
@@ -544,7 +545,7 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
     end
 
     it 'returns required and invalid reason errors and rejects already-reviewed documents' do
-      actor = create(:user, role: 'admin')
+      actor = create(:user, role: 'super_user')
       submission = create_submission(review_statuses: %w[under_verification])
       document = submission.candidate_documents.first
       auth_headers = { 'Authorization' => "Bearer #{access_token_for(actor)}", 'Idempotency-Key' => 'reject-doc-2' }

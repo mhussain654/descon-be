@@ -31,6 +31,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
     CandidateConsent.delete_all
     Candidate.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     example.run
   ensure
@@ -54,6 +55,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
     CandidateConsent.delete_all
     Candidate.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 
@@ -94,7 +96,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'lists visa decisions with private no-store headers for staff' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = candidate_at_qvc_approved
     token = access_token_for(actor)
 
@@ -123,7 +125,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'returns an empty visa decision collection when the candidate has no current assignment' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'registered')
 
     get "/api/v1/admin/candidates/#{candidate.public_id}/visa_decisions",
@@ -134,7 +136,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'records an issued visa through the canonical transition path and replays identical retries' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = candidate_at_qvc_approved
     token = access_token_for(actor)
     request_params = {
@@ -176,7 +178,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'records a rejected visa with a structured rejection reason' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = candidate_at_qvc_approved
     token = access_token_for(actor)
 
@@ -199,7 +201,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'records a re-decision for a held, rejected candidate without moving or re-entering the stage' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = candidate_at_qvc_approved
     token = access_token_for(actor)
     post "/api/v1/admin/candidates/#{candidate.public_id}/visa_decisions",
@@ -229,7 +231,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'requires a visa copy for an issued outcome' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_at_qvc_approved
 
     post "/api/v1/admin/candidates/#{candidate.public_id}/visa_decisions",
@@ -251,7 +253,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
 
   context 'when checking the visa file' do
     def record_issued_visa(visa_copy, key)
-      actor = create(:user, role: 'mps')
+      actor = create(:user, role: 'business_unit_admin')
       candidate, = candidate_at_qvc_approved
       post "/api/v1/admin/candidates/#{candidate.public_id}/visa_decisions",
            params: { candidate_visa_decision: { outcome_code: 'issued', decision_date: '2026-09-05', visa_copy:,
@@ -294,7 +296,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'requires a structured rejection reason for a rejected outcome, localized to Urdu' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_at_qvc_approved
 
     post "/api/v1/admin/candidates/#{candidate.public_id}/visa_decisions",
@@ -317,7 +319,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'rejects visa decisions when the QVC outcome was not approved' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate = create(:candidate, status_code: 'qvc_completed_outcome_received')
     assignment = create(
       :candidate_assignment,
@@ -351,7 +353,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'requires manage_workflow permission, blocks stale state, and requires expected_current_stage_code' do
-    actor = create(:user, role: 'finance')
+    actor = create_staff_without('manage_workflow')
     candidate, = candidate_at_qvc_approved
 
     post "/api/v1/admin/candidates/#{candidate.public_id}/visa_decisions",
@@ -367,7 +369,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
 
     expect(response).to have_http_status(:forbidden)
 
-    mps_actor = create(:user, role: 'mps')
+    mps_actor = create(:user, role: 'business_unit_admin')
     token = access_token_for(mps_actor)
 
     post "/api/v1/admin/candidates/#{candidate.public_id}/visa_decisions",
@@ -399,7 +401,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'returns a conflict when the same idempotency key is reused with a different payload' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_at_qvc_approved
     token = access_token_for(actor)
 
@@ -450,7 +452,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'provides short-lived authorized access to the visa copy without exposing a permanent URL' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_at_qvc_approved
     token = access_token_for(actor)
 
@@ -480,7 +482,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'provides short-lived authorized access to the visa copy for both staff and the candidate themselves' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_at_qvc_approved
     token = access_token_for(actor)
 
@@ -515,7 +517,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'lets the candidate list their own visa decisions but never the visa copy URL directly' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = candidate_at_qvc_approved
 
     post "/api/v1/admin/candidates/#{candidate.public_id}/visa_decisions",
@@ -554,7 +556,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it "never lets a candidate access another candidate's visa copy" do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, = candidate_at_qvc_approved
     other_candidate, = candidate_at_qvc_approved
 
@@ -580,7 +582,7 @@ RSpec.describe 'API V1 Admin Candidate Visa Decisions', type: :request do
   end
 
   it 'rolls back visa decision creation when audit persistence fails' do
-    actor = create(:user, role: 'mps')
+    actor = create(:user, role: 'business_unit_admin')
     candidate, assignment = candidate_at_qvc_approved
 
     allow(AuditEvent).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(AuditEvent.new))

@@ -29,14 +29,17 @@ RSpec.describe 'API V1 App Feature Setting', type: :request do
                               'bulk_calls_enabled' => true, 'document_ocr_enabled' => true,
                               # Rejecting uploads automatically starts off until a developer turns it on.
                               'document_identity_check_enabled' => false,
+                              # Narrowing staff to their countries/campaigns starts off until everyone's are set.
+                              'access_scoping_enabled' => false,
                               'voucher_due_days' => 15, 'voucher_grace_days' => 2)
       expect(data).not_to have_key('sms_messages')
       expect(data['server_ready'].keys).to match_array(%w[card_payment voucher_payment progress_sms automatic_calls
-                                                          bulk_calls document_ocr document_identity_check])
+                                                          bulk_calls document_ocr document_identity_check
+                                                          access_scoping])
     end
 
     it 'forbids an admin: the feature switches are developer-only' do
-      get '/api/v1/admin/app_feature_setting', headers: auth_headers(create(:user, role: 'admin'))
+      get '/api/v1/admin/app_feature_setting', headers: auth_headers(create(:user, role: 'super_user'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -93,7 +96,7 @@ RSpec.describe 'API V1 App Feature Setting', type: :request do
     it 'forbids a staff member without manage_app_settings' do
       patch '/api/v1/admin/app_feature_setting',
             params: { app_feature_setting: { card_payment_enabled: false } }.to_json,
-            headers: json_headers(create(:user, role: 'hr'))
+            headers: json_headers(create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:forbidden)
       expect(AppFeatureSetting.current.card_payment_enabled).to be(true)

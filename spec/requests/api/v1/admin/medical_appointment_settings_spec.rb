@@ -21,15 +21,15 @@ RSpec.describe 'API V1 Admin Medical Appointment Setting', type: :request do
 
   describe 'GET /api/v1/admin/medical_appointment_setting' do
     it 'returns the blank defaults to staff who move candidates (MPS)' do
-      get '/api/v1/admin/medical_appointment_setting', headers: auth_headers(create(:user, role: 'mps'))
+      get '/api/v1/admin/medical_appointment_setting', headers: auth_headers(create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body.fetch('data')).to include('center_name' => nil, 'appointment_on' => nil,
                                                             'appointment_time' => nil)
     end
 
-    it 'is forbidden to staff who only view the workflow (HR)' do
-      get '/api/v1/admin/medical_appointment_setting', headers: auth_headers(create(:user, role: 'hr'))
+    it 'is forbidden to staff who only view the workflow' do
+      get '/api/v1/admin/medical_appointment_setting', headers: auth_headers(create_staff_without('manage_workflow'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -43,7 +43,7 @@ RSpec.describe 'API V1 Admin Medical Appointment Setting', type: :request do
 
   describe 'PATCH /api/v1/admin/medical_appointment_setting' do
     it 'saves the defaults, records who changed them and audits the change' do
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
 
       patch '/api/v1/admin/medical_appointment_setting', params: { medical_appointment_setting: defaults }.to_json,
                                                          headers: auth_headers(admin)
@@ -57,15 +57,15 @@ RSpec.describe 'API V1 Admin Medical Appointment Setting', type: :request do
     it 'refuses a time that is not HH:MM' do
       patch '/api/v1/admin/medical_appointment_setting',
             params: { medical_appointment_setting: { appointment_time: '9.30' } }.to_json,
-            headers: auth_headers(create(:user, role: 'admin'))
+            headers: auth_headers(create(:user, role: 'super_user'))
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(MedicalAppointmentSetting.current.appointment_time).to be_nil
     end
 
-    it 'does not let HR change the defaults' do
+    it 'does not let staff who only view the workflow change the defaults' do
       patch '/api/v1/admin/medical_appointment_setting', params: { medical_appointment_setting: defaults }.to_json,
-                                                         headers: auth_headers(create(:user, role: 'hr'))
+                                                         headers: auth_headers(create_staff_without('manage_workflow'))
 
       expect(response).to have_http_status(:forbidden)
       expect(MedicalAppointmentSetting.current.center_name).to be_nil

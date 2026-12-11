@@ -18,7 +18,14 @@ module DevData
   class QaDataSeeder
     include FactoryBot::Syntax::Methods
 
-    PASSWORD = 'Testing@123'
+    PASSWORD = 'Testing@1234' # at least 12 characters, like every staff password (config.password_length)
+
+    # The job each QA account plays, and the tier it sits on. Finance also gets
+    # write on payments, which an Executive lacks by default.
+    PERSONA_ROLES = {
+      'admin' => Role::SUPER_USER, 'mps' => Role::BUSINESS_UNIT_ADMIN, 'management' => Role::BUSINESS_UNIT_ADMIN,
+      'hr' => Role::EXECUTIVE, 'finance' => Role::EXECUTIVE
+    }.freeze
     COMMUNICATION_CHANNELS = %w[sms whatsapp email].freeze
     COMMUNICATION_STATUSES = %w[sent delivered failed].freeze
     AUDIT_ACTIONS = %w[created updated workflow_transitioned].freeze
@@ -130,7 +137,7 @@ module DevData
     end
 
     # Any qa-*@descon.local user already in the database, from a previous seed run -- used only
-    # to detect leftover QA data before this run creates its own (see seed_users_for_role, which
+    # to detect leftover QA data before this run creates its own (see seed_users_for_persona, which
     # re-creates the same accounts fresh either way).
     def qa_user_ids
       User.where('email LIKE ?', 'qa-%@descon.local').pluck(:id)
@@ -151,17 +158,24 @@ module DevData
     # ------------------------------------------------------------------------
 
     def seed_users
-      %w[admin hr mps finance management].index_with { |role| seed_users_for_role(role) }
+      PERSONA_ROLES.keys.index_with { |persona| seed_users_for_persona(persona) }
     end
 
-    def seed_users_for_role(role)
+    def seed_users_for_persona(persona)
       Array.new(2) do |n|
-        User.find_or_create_by!(email: "qa-#{role}#{n + 1}@descon.local") do |user|
-          user.password = PASSWORD
-          user.role = role
-          user.staff_state = 'active'
+        user = User.find_or_create_by!(email: "qa-#{persona}#{n + 1}@descon.local") do |new_user|
+          new_user.password = PASSWORD
+          new_user.role = PERSONA_ROLES.fetch(persona)
+          new_user.staff_state = 'active'
         end
+        give_finance_payments(user) if persona == 'finance'
+        user
       end
+    end
+
+    def give_finance_payments(user)
+      payments = AccessModule.find_by(code: 'payments')
+      UserModuleLevel.find_or_create_by!(user:, access_module: payments) { |level| level.level = 'write' } if payments
     end
 
     def load_reference_data

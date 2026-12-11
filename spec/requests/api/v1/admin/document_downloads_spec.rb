@@ -9,7 +9,8 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
   before { ensure_staff_authorization_reference_data! }
 
   let(:developer) { create(:user, role: 'developer') }
-  let(:admin) { create(:user, role: 'admin') }
+  # Staff without the bulk downloads module: an Executive, by default.
+  let(:admin) { create(:user, role: 'executive') }
   let(:verified_assignment) { assignment_for('Ahmed Khan') }
   let(:pending_assignment) { assignment_for('Bilal Raza', registration_number: nil) }
   let!(:empty_assignment) { assignment_for('Zain Ali') } # nothing submitted
@@ -134,7 +135,7 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
       end
     end
 
-    it 'is refused to other staff, admin included' do
+    it 'is refused to other staff, an Executive included' do
       candidates('', admin)
 
       expect(response).to have_http_status(:forbidden)
@@ -227,7 +228,7 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
       expect(CandidateDocumentDownload.count).to eq(1)
     end
 
-    it 'is refused to other staff, admin included' do
+    it 'is refused to other staff, an Executive included' do
       ask_for({ document_set: 'all' }, admin)
 
       expect(response).to have_http_status(:forbidden)
@@ -488,8 +489,7 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
       end
 
       it 'needs its own permission on top of the page’s, which a developer can grant', :aggregate_failures do
-        admin_role = Role.find_by!(code: 'admin')
-        grant = ->(code) { RolePermission.find_or_create_by!(role: admin_role, permission: Permission.find_by!(code:)) }
+        grant = ->(code) { grant_permission!('executive', code) }
         download = ready_download
 
         grant.call('download_candidate_documents')
@@ -503,9 +503,13 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
         expect(download.reload.status).to eq('deleted')
       end
 
-      it 'is for developers by default' do
-        expect(Permission::DEVELOPER_ONLY_PERMISSIONS).to include('delete_candidate_document_zips')
-        expect(Permission::SYSTEM_PERMISSIONS.pluck(:code)).to include('delete_candidate_document_zips')
+      it 'takes delete on bulk downloads, which only a Super User starts with' do
+        expect(Access::PermissionMap.module_level_for('delete_candidate_document_zips')).to eq(%w[bulk_downloads
+                                                                                                  delete])
+        holders = %w[super_user business_unit_admin executive].index_with do |code|
+          create(:user, role: code).permission?('delete_candidate_document_zips')
+        end
+        expect(holders).to eq('super_user' => true, 'business_unit_admin' => false, 'executive' => false)
       end
 
       it 'leaves the ZIP ready when its file cannot be removed', :aggregate_failures do
@@ -547,7 +551,7 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
       expect(error_message).to eq('This candidate has no submitted documents to download.')
     end
 
-    it 'is refused to other staff, admin included' do
+    it 'is refused to other staff, an Executive included' do
       archive(verified_assignment, admin)
 
       expect(response).to have_http_status(:forbidden)

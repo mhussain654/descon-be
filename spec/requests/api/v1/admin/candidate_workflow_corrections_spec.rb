@@ -37,14 +37,14 @@ RSpec.describe 'API V1 Admin Candidate Workflow Corrections', type: :request do
   end
 
   describe 'who may use it' do
-    it 'is for developers only: admin, MPS and HR are refused' do
+    it 'is refused to staff without the workflow corrections module (every tier below Super User)' do
       medical_entry!
 
-      %w[admin mps hr].each do |role|
-        get base_path, headers: auth_headers(create(:user, role:))
+      %w[mps hr].each do |role|
+        get base_path, headers: auth_headers(create_staff_persona(role))
         expect(response).to have_http_status(:forbidden)
 
-        correct(:medical_appointment, { reason: 'x', center_name: 'New' }, user: create(:user, role:))
+        correct(:medical_appointment, { reason: 'x', center_name: 'New' }, user: create_staff_persona(role))
         expect(response).to have_http_status(:forbidden)
       end
     end

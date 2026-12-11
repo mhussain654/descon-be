@@ -199,7 +199,7 @@ RSpec.describe 'API V1 Candidate Document Submissions', type: :request do
       expect(response.parsed_body.dig('errors', 0, 'code')).to eq('inactive_account')
 
       ensure_staff_authorization_reference_data!
-      user = create(:user, role: 'admin', password: 'Password123!')
+      user = create(:user, role: 'super_user', password: 'Password123!')
       post '/api/v1/auth/login', params: { auth: { email: user.email, password: 'Password123!' } }
       post '/api/v1/candidate/document_submissions',
            headers: { 'Authorization' => "Bearer #{response.parsed_body.dig('data', 'access_token')}" }

@@ -5,31 +5,6 @@ FactoryBot.define do
     sequence(:code) { |n| "role_#{n}" }
     system_defined { false }
     active { true }
-
-    trait :admin do
-      code { 'admin' }
-      system_defined { true }
-    end
-
-    trait :hr do
-      code { 'hr' }
-      system_defined { true }
-    end
-
-    trait :mps do
-      code { 'mps' }
-      system_defined { true }
-    end
-
-    trait :finance do
-      code { 'finance' }
-      system_defined { true }
-    end
-
-    trait :management do
-      code { 'management' }
-      system_defined { true }
-    end
   end
 
   factory :permission do

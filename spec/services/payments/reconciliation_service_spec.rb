@@ -124,7 +124,7 @@ RSpec.describe Payments::ReconciliationService do
     payment = consistent_paid_payment(paid_at: nil)
     run = described_class.call(run_date: Date.current)
     finding = run.payment_reconciliation_findings.find_by!(payment:, finding_code: 'paid_at_missing')
-    finding.resolve!(by: create(:user, role: 'finance'), note: 'Backfilled paid_at manually.')
+    finding.resolve!(by: create(:user, role: 'executive'), note: 'Backfilled paid_at manually.')
     run.update!(status_code: 'processing')
 
     described_class.call(run_date: Date.current)

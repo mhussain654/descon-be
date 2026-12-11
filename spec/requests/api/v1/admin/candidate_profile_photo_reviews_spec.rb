@@ -31,7 +31,7 @@ RSpec.describe 'API V1 Admin Candidate Profile Photo Reviews', type: :request do
   it 'shows staff the photo and its status on the candidate' do
     give_candidate_a_photo
 
-    get "/api/v1/admin/candidates/#{candidate.public_id}", headers: headers_for(create(:user, role: 'admin'))
+    get "/api/v1/admin/candidates/#{candidate.public_id}", headers: headers_for(create(:user, role: 'super_user'))
 
     expect(response.parsed_body.dig('data', 'profile_photo')).to include(
       'status' => 'pending', 'url' => start_with('/rails/active_storage/blobs/proxy/')
@@ -40,7 +40,7 @@ RSpec.describe 'API V1 Admin Candidate Profile Photo Reviews', type: :request do
 
   it 'approves the photo' do
     give_candidate_a_photo
-    admin = create(:user, role: 'admin')
+    admin = create(:user, role: 'super_user')
 
     post "#{base_path}/approval", headers: headers_for(admin)
 
@@ -54,7 +54,7 @@ RSpec.describe 'API V1 Admin Candidate Profile Photo Reviews', type: :request do
   it 'rejects the photo, removes it and tells the candidate in their profile' do
     give_candidate_a_photo
 
-    post "#{base_path}/rejection", headers: headers_for(create(:user, role: 'admin'))
+    post "#{base_path}/rejection", headers: headers_for(create(:user, role: 'super_user'))
 
     expect(response).to have_http_status(:created)
     expect(response.parsed_body.fetch('data')).to include('status' => 'rejected', 'url' => nil)
@@ -66,7 +66,7 @@ RSpec.describe 'API V1 Admin Candidate Profile Photo Reviews', type: :request do
   end
 
   it 'says there is nothing to review when the candidate has no photo' do
-    post "#{base_path}/approval", headers: headers_for(create(:user, role: 'admin'))
+    post "#{base_path}/approval", headers: headers_for(create(:user, role: 'super_user'))
 
     expect(response).to have_http_status(:not_found)
     expect(response.parsed_body.dig('errors', 0, 'code')).to eq('candidate_profile_photo_not_found')
@@ -75,7 +75,7 @@ RSpec.describe 'API V1 Admin Candidate Profile Photo Reviews', type: :request do
   it 'forbids staff who cannot review documents' do
     give_candidate_a_photo
 
-    post "#{base_path}/approval", headers: headers_for(create(:user, role: 'finance'))
+    post "#{base_path}/approval", headers: headers_for(create_staff_without('manage_candidate_documents'))
 
     expect(response).to have_http_status(:forbidden)
     expect(candidate.reload.profile_photo_status).to eq('pending')

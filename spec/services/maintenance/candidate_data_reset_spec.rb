@@ -10,7 +10,7 @@ RSpec.describe Maintenance::CandidateDataReset do
   describe '.call' do
     it 'removes candidates, their records, files and audit entries, keeping staff, campaigns and other audit' do
       developer = create(:user, role: 'developer')
-      admin = create(:user, role: 'admin')
+      admin = create(:user, role: 'super_user')
       session = create(:session, user: admin)
       campaign = create(:campaign)
       document_blob_id = create(:candidate_document).files.first.file.blob.id

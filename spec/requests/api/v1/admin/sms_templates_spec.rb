@@ -37,7 +37,7 @@ RSpec.describe 'API V1 SMS Templates', type: :request do
     end
 
     it 'forbids an admin: SMS settings are developer-only' do
-      get '/api/v1/admin/sms_templates', headers: auth_headers(create(:user, role: 'admin'))
+      get '/api/v1/admin/sms_templates', headers: auth_headers(create(:user, role: 'super_user'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -102,7 +102,7 @@ RSpec.describe 'API V1 SMS Templates', type: :request do
 
     it 'forbids an admin' do
       patch '/api/v1/admin/sms_templates/registered', params: { sms_template: { enabled: false } }.to_json,
-                                                      headers: json_headers(create(:user, role: 'admin'))
+                                                      headers: json_headers(create(:user, role: 'super_user'))
 
       expect(response).to have_http_status(:forbidden)
       expect(SmsTemplate.find_for(:registered).enabled).to be(true)
@@ -202,7 +202,7 @@ RSpec.describe 'API V1 SMS Templates', type: :request do
 
     it 'forbids an admin from adding one' do
       post '/api/v1/admin/sms_templates', params: custom_params.to_json,
-                                          headers: json_headers(create(:user, role: 'admin'))
+                                          headers: json_headers(create(:user, role: 'super_user'))
 
       expect(response).to have_http_status(:forbidden)
     end

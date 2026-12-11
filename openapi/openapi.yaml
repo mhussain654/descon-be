@@ -2,6 +2,14 @@ openapi: 3.1.0
 info:
   title: MPS Connect API
   version: 1.0.0
+  description: >-
+    Staff data scope: while the App Settings switch `access_scoping_enabled` is on, a staff
+    member who does not cover all countries sees and acts on only the candidates whose current
+    assignment is in their countries (Business Unit Admin) or campaigns (Executive), and the
+    payments, documents, messages, calls, audit events, imports and ZIP downloads that belong to
+    them. A candidate or record outside that scope returns 404, as if it did not exist, and a
+    campaign outside it is refused as unknown. Bulk SMS and call batches are listed only to the
+    person who sent them.
 components:
   parameters:
     RegisteredFromFilter:
@@ -176,6 +184,14 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    staffRefreshCookie:
+      type: apiKey
+      in: cookie
+      name: descon_staff_refresh
+      description: >-
+        The staff refresh token. Set by login and refresh as an HttpOnly, SameSite=Strict
+        session cookie limited to the /api/v1/auth path (Secure in production); never in a
+        response body, so page scripts cannot read it. Every tab of the browser shares it.
   schemas:
     AdminOnboardingFee:
       type: object
@@ -403,16 +419,6 @@ components:
             password:
               type: string
       required: [auth]
-    RefreshRequest:
-      type: object
-      properties:
-        auth:
-          type: object
-          required: [refresh_token]
-          properties:
-            refresh_token:
-              type: string
-      required: [auth]
     UserProfile:
       type: object
       properties:
@@ -429,7 +435,10 @@ components:
           format: email
         role:
           type: string
-          enum: [admin, hr, mps, finance, management, developer]
+          description: >-
+            A staff role code. System roles are developer, super_user, business_unit_admin
+            and executive; a developer may add others.
+          example: executive
         permissions:
           type: array
           items:
@@ -443,7 +452,8 @@ components:
             The staff member's working campaign (set with PATCH
             /api/v1/users/profile). Null means all campaigns: every candidate
             except the Test campaign's. Candidate lists, dashboards and reports
-            follow it.
+            follow it. Only a campaign the staff member covers may be picked; one
+            outside their scope returns 422 (`profile.selected_campaign_id`).
           allOf:
             - $ref: '#/components/schemas/Campaign'
       required: [id, name, email, role, permissions, photo_url]
@@ -493,7 +503,10 @@ components:
           format: email
         role:
           type: string
-          enum: [admin, hr, mps, finance, management, developer]
+          description: >-
+            A staff role code. System roles are developer, super_user, business_unit_admin
+            and executive; a developer may add others.
+          example: executive
         staff_state:
           type: string
           enum: [invited, active, suspended]
@@ -519,8 +532,12 @@ components:
               format: email
             role:
               type: string
-              enum: [admin, hr, mps, finance, management]
-              description: The developer role is set only from the Rails console and is refused here; a developer account cannot be changed through this API.
+              example: executive
+              description: >-
+                An active staff role code at or below the caller's own rank (super_user,
+                business_unit_admin, executive, or one a developer added). The developer role
+                is set only from the Rails console and is refused here; a developer account
+                cannot be changed through this API.
             password:
               type: string
               format: password
@@ -547,8 +564,12 @@ components:
               description: Renames the staff member (recorded in the audit log). Blank leaves the name as it is.
             role:
               type: string
-              enum: [admin, hr, mps, finance, management]
-              description: The developer role is set only from the Rails console and is refused here; a developer account cannot be changed through this API.
+              example: executive
+              description: >-
+                An active staff role code at or below the caller's own rank (super_user,
+                business_unit_admin, executive, or one a developer added). The developer role
+                is set only from the Rails console and is refused here; a developer account
+                cannot be changed through this API.
             staff_state:
               type: string
               enum: [active, suspended]
@@ -574,8 +595,6 @@ components:
       properties:
         access_token:
           type: string
-        refresh_token:
-          type: string
         token_type:
           type: string
           example: Bearer
@@ -588,7 +607,7 @@ components:
               type: string
         user:
           $ref: '#/components/schemas/UserProfile'
-      required: [access_token, refresh_token, token_type, expires_in, session, user]
+      required: [access_token, token_type, expires_in, session, user]
     CandidateOtpRequestRequest:
       type: object
       properties:
@@ -2429,7 +2448,7 @@ components:
       properties:
         id: { type: string, description: User public id }
         email: { type: string, format: email }
-        role: { type: string, example: hr }
+        role: { type: string, example: executive }
         staff_state: { type: string, enum: [invited, active, suspended] }
         locked: { type: boolean }
         failed_attempts: { type: integer }
@@ -2657,6 +2676,14 @@ components:
                 document, or a photo too blurry to read). Needs document OCR on too. Off by default.
                 Never rejects the same requirement automatically twice in a row, and staff may
                 still approve a rejected one.
+            access_scoping_enabled:
+              type: boolean
+              description: >-
+                Narrowing each staff member's candidate lists, candidate pages, dashboards,
+                reports, exports, audit log and campaign picker to the countries (Business Unit
+                Admin) or campaigns (Executive) they cover. Staff who cover all countries
+                (developer, Super User) are never narrowed. Off by default: turn it on once
+                everyone's countries and campaigns are set. Needs no server setup.
             voucher_due_days:
               type: integer
               minimum: 1
@@ -3493,7 +3520,7 @@ components:
       description: >-
         Every field is optional -- only the fields actually being changed
         should be sent. cnic (the candidate's login identifier) is accepted only
-        from staff with the developer-only `edit_candidate_cnic` permission (403
+        from staff with the `edit_candidate_cnic` permission (403
         otherwise). registration_number can be changed at any stage.
         country_code/project_code/craft_code are only accepted while the
         candidate's assignment has not moved past documents_pending.
@@ -3628,7 +3655,10 @@ components:
           format: uuid
         role:
           type: string
-          enum: [admin, hr, mps, finance, management, developer]
+          description: >-
+            A staff role code. System roles are developer, super_user, business_unit_admin
+            and executive; a developer may add others.
+          example: executive
         name:
           anyOf:
             - type: string
@@ -4137,6 +4167,10 @@ paths:
   /api/v1/auth/login:
     post:
       summary: Authenticate a staff user
+      description: >-
+        Returns the access token in the body and sets the refresh token as the
+        `descon_staff_refresh` cookie (see the staffRefreshCookie security scheme). A request
+        whose Origin header names a site other than the app is refused with 403.
       parameters:
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'
@@ -4168,7 +4202,6 @@ paths:
                   value:
                     data:
                       access_token: token
-                      refresh_token: refresh
                       token_type: Bearer
                       expires_in: 900
                       message: Login succeeded.
@@ -4177,7 +4210,7 @@ paths:
                       user:
                         id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd
                         email: admin@example.com
-                        role: admin
+                        role: super_user
                     meta:
                       request_id: 5f9c04b6-6c40-4c08-bc6d-4186b3834c26
                       timestamp: '2026-08-23T09:00:00Z'
@@ -4187,7 +4220,6 @@ paths:
                   value:
                     data:
                       access_token: token
-                      refresh_token: refresh
                       token_type: Bearer
                       expires_in: 900
                       message: لاگ اِن کامیاب رہا۔
@@ -4196,7 +4228,7 @@ paths:
                       user:
                         id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd
                         email: admin@example.com
-                        role: admin
+                        role: super_user
                     meta:
                       request_id: 5f9c04b6-6c40-4c08-bc6d-4186b3834c26
                       timestamp: '2026-08-23T09:00:00Z'
@@ -4326,15 +4358,18 @@ paths:
   /api/v1/auth/refresh:
     post:
       summary: Rotate a refresh token
+      description: >-
+        Takes the refresh token from the `descon_staff_refresh` cookie (no request body),
+        returns a new access token and sets the rotated cookie. A cookie the server no longer
+        accepts is cleared. A token another tab replaced within the last 10 seconds gets 409
+        `refresh_token_superseded` and the session stays signed in: retry with the cookie the
+        browser now holds. Reusing an older replaced token ends the session. A request whose
+        Origin header names another site is refused with 403.
+      security:
+        - staffRefreshCookie: []
       parameters:
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshRequest'
       responses:
         '200':
           description: Token rotated
@@ -4352,7 +4387,6 @@ paths:
                   value:
                     data:
                       access_token: token
-                      refresh_token: rotated_refresh
                       token_type: Bearer
                       expires_in: 900
                       message: Session refreshed.
@@ -4361,7 +4395,7 @@ paths:
                       user:
                         id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd
                         email: admin@example.com
-                        role: admin
+                        role: super_user
                     meta:
                       request_id: 70457c01-59a8-46fd-a488-04d2d89c0dc4
                       timestamp: '2026-08-23T09:00:05Z'
@@ -4370,7 +4404,6 @@ paths:
                   value:
                     data:
                       access_token: token
-                      refresh_token: rotated_refresh
                       token_type: Bearer
                       expires_in: 900
                       message: سیشن تازہ کر دیا گیا ہے۔
@@ -4379,7 +4412,7 @@ paths:
                       user:
                         id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd
                         email: admin@example.com
-                        role: admin
+                        role: super_user
                     meta:
                       request_id: 70457c01-59a8-46fd-a488-04d2d89c0dc4
                       timestamp: '2026-08-23T09:00:05Z'
@@ -4421,6 +4454,44 @@ paths:
                         message: Session revoked.
                     request_id: 70457c01-59a8-46fd-a488-04d2d89c0dc4
                     timestamp: '2026-08-23T09:00:05Z'
+        '403':
+          description: Request from another site, or an inactive account
+          headers:
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguageHeader'
+            Vary:
+              $ref: '#/components/headers/VaryLanguageHeaders'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                untrustedOrigin:
+                  value:
+                    errors:
+                      - code: forbidden
+                        message: This request did not come from the MPS Connect app.
+                    request_id: 70457c01-59a8-46fd-a488-04d2d89c0dc4
+                    timestamp: '2026-08-23T09:00:05Z'
+        '409':
+          description: The token was replaced a moment ago by another tab; retry
+          headers:
+            Content-Language:
+              $ref: '#/components/headers/ContentLanguageHeader'
+            Vary:
+              $ref: '#/components/headers/VaryLanguageHeaders'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                superseded:
+                  value:
+                    errors:
+                      - code: refresh_token_superseded
+                        message: Your sign-in was just renewed in another tab. Try again.
+                    request_id: 70457c01-59a8-46fd-a488-04d2d89c0dc4
+                    timestamp: '2026-08-23T09:00:05Z'
         '429':
           description: Rate limited
           headers:
@@ -4441,6 +4512,9 @@ paths:
   /api/v1/auth/logout:
     delete:
       summary: Revoke the current session
+      description: >-
+        Revokes the session named by the bearer token and always clears the
+        `descon_staff_refresh` cookie, even when the token turns out invalid.
       parameters:
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'
@@ -7011,7 +7085,7 @@ paths:
         (Asia/Karachi). `meta.summary` gives the total plus counts per boarding pass state and
         per status, each counted under every active filter except its own. `search` matches
         candidate name (partial), reference number (exact) or flight number (partial).
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/RegisteredFromFilter'
@@ -7123,7 +7197,7 @@ paths:
         (`uploaded`) or have not (`missing`) uploaded their boarding pass photo;
         `meta.boarding_pass_summary` gives both counts, scoped by every active filter except
         `filter[boarding_pass]`.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/RegisteredFromFilter'
@@ -7439,7 +7513,7 @@ paths:
     get:
       summary: List active countries
       description: >-
-        Reference data for the candidate creation/edit forms' country selection. With `include_retired=true` (developers, `manage_reference_data`) it lists every country, retired ones too, with `name_en`, `name_ur`, `active`, `import_aliases` (other names the candidate import matches) and `updated_at`.
+        Reference data for the candidate creation/edit forms' country selection. With `include_retired=true` (`manage_reference_data`) it lists every country, retired ones too, with `name_en`, `name_ur`, `active`, `import_aliases` (other names the candidate import matches) and `updated_at`.
       security:
         - bearerAuth: []
       parameters:
@@ -7495,7 +7569,7 @@ paths:
     get:
       summary: List active projects
       description: >-
-        Reference data for the candidate creation/edit forms' project selection. With `include_retired=true` (developers, `manage_reference_data`) it lists every project, retired ones too, with `name_en`, `name_ur`, `active`, `import_aliases` (other names the candidate import matches) and `updated_at`.
+        Reference data for the candidate creation/edit forms' project selection. With `include_retired=true` (`manage_reference_data`) it lists every project, retired ones too, with `name_en`, `name_ur`, `active`, `import_aliases` (other names the candidate import matches) and `updated_at`.
       security:
         - bearerAuth: []
       parameters:
@@ -7546,7 +7620,7 @@ paths:
     get:
       summary: List active crafts
       description: >-
-        Reference data for the candidate creation/edit forms' craft selection. With `include_retired=true` (developers, `manage_reference_data`) it lists every craft, retired ones too, with `name_en`, `name_ur`, `active`, `import_aliases` (other names the candidate import matches) and `updated_at`.
+        Reference data for the candidate creation/edit forms' craft selection. With `include_retired=true` (`manage_reference_data`) it lists every craft, retired ones too, with `name_en`, `name_ur`, `active`, `import_aliases` (other names the candidate import matches) and `updated_at`.
       security:
         - bearerAuth: []
       parameters:
@@ -7613,7 +7687,7 @@ paths:
         '422': { description: Invalid reference-data attributes }
     delete:
       summary: Delete a country nothing uses
-      description: Developer-only (`manage_reference_data`). A country referenced anywhere is refused with 422 `reference_data_in_use`; retire it instead.
+      description: Needs `manage_reference_data` (by default the developer and Super Users). A country referenced anywhere is refused with 422 `reference_data_in_use`; retire it instead.
       security: [{ bearerAuth: [] }]
       parameters:
         - name: code
@@ -7622,11 +7696,11 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Deleted }
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
         '422': { description: In use (`reference_data_in_use`) }
   /api/v1/admin/countries/{code}/retirement:
     post:
-      summary: Retire a country while preserving historical assignments (developer-only, `manage_reference_data`)
+      summary: Retire a country while preserving historical assignments (`manage_reference_data`)
       security: [{ bearerAuth: [] }]
       parameters:
         - name: code
@@ -7643,7 +7717,7 @@ paths:
   /api/v1/admin/countries/{code}/restoration:
     post:
       summary: Bring a retired country back
-      description: Developer-only (`manage_reference_data`).
+      description: Needs `manage_reference_data` (by default the developer and Super Users).
       security: [{ bearerAuth: [] }]
       parameters:
         - name: code
@@ -7652,7 +7726,7 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Restored }
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
   /api/v1/admin/projects/{code}:
     patch:
       summary: Update a project reference value
@@ -7672,7 +7746,7 @@ paths:
         '409': { description: Stale reference-data state }
     delete:
       summary: Delete a project nothing uses
-      description: Developer-only (`manage_reference_data`). A project referenced anywhere is refused with 422 `reference_data_in_use`; retire it instead.
+      description: Needs `manage_reference_data` (by default the developer and Super Users). A project referenced anywhere is refused with 422 `reference_data_in_use`; retire it instead.
       security: [{ bearerAuth: [] }]
       parameters:
         - name: code
@@ -7681,7 +7755,7 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Deleted }
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
         '422': { description: In use (`reference_data_in_use`) }
   /api/v1/admin/projects/{code}/retirement:
     post:
@@ -7698,7 +7772,7 @@ paths:
   /api/v1/admin/projects/{code}/restoration:
     post:
       summary: Bring a retired project back
-      description: Developer-only (`manage_reference_data`).
+      description: Needs `manage_reference_data` (by default the developer and Super Users).
       security: [{ bearerAuth: [] }]
       parameters:
         - name: code
@@ -7707,7 +7781,7 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Restored }
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
   /api/v1/admin/crafts/{code}:
     patch:
       summary: Update a craft reference value
@@ -7727,7 +7801,7 @@ paths:
         '409': { description: Stale reference-data state }
     delete:
       summary: Delete a craft nothing uses
-      description: Developer-only (`manage_reference_data`). A craft referenced anywhere is refused with 422 `reference_data_in_use`; retire it instead.
+      description: Needs `manage_reference_data` (by default the developer and Super Users). A craft referenced anywhere is refused with 422 `reference_data_in_use`; retire it instead.
       security: [{ bearerAuth: [] }]
       parameters:
         - name: code
@@ -7736,7 +7810,7 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Deleted }
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
         '422': { description: In use (`reference_data_in_use`) }
   /api/v1/admin/crafts/{code}/retirement:
     post:
@@ -7753,7 +7827,7 @@ paths:
   /api/v1/admin/crafts/{code}/restoration:
     post:
       summary: Bring a retired craft back
-      description: Developer-only (`manage_reference_data`).
+      description: Needs `manage_reference_data` (by default the developer and Super Users).
       security: [{ bearerAuth: [] }]
       parameters:
         - name: code
@@ -7762,74 +7836,12 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Restored }
-        '403': { description: Not a developer }
-  /api/v1/admin/role_permissions:
-    get:
-      summary: Roles and permissions matrix
-      description: >-
-        Requires `manage_reference_data` (the developer role's by default). Every active
-        staff role, every active permission (`developer_only`: the developer role's by
-        default; it may still be given to any role), and the permission codes each role
-        has. The developer role is `locked` (always has all); `own_role` marks the
-        caller's own role, whose permissions they cannot change.
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200':
-          description: Matrix
-          content:
-            application/json:
-              example:
-                data:
-                  roles:
-                    - { code: hr, name: HR, locked: false, own_role: false }
-                    - { code: developer, name: Developer, locked: true, own_role: true }
-                  permissions:
-                    - { code: view_candidates, name: View candidates, developer_only: false }
-                    - { code: view_job_logs, name: View job logs, developer_only: true }
-                  grants:
-                    hr: [view_candidates]
-                    developer: [view_candidates, view_job_logs]
         '403': { description: Lacks manage_reference_data }
-  /api/v1/admin/role_permissions/{role_code}:
-    patch:
-      summary: Replace one role's permissions
-      description: >-
-        Requires `manage_reference_data`. Any permission may be given to any role,
-        developer-only ones included. Returns the whole matrix. Refused (422, field
-        `role_permission.permission_codes`) for the developer role, the caller's own
-        role, an unknown permission, or an admin role without `manage_staff_users`.
-        Recorded in the audit log.
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: role_code
-          in: path
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            example:
-              role_permission:
-                permission_codes: [view_candidates, view_payments]
-      responses:
-        '200': { description: Saved; the updated matrix }
-        '403': { description: Lacks manage_reference_data }
-        '404': { description: Unknown role }
-        '422':
-          description: Not allowed
-          content:
-            application/json:
-              example:
-                errors:
-                  - code: validation_failed
-                    field: role_permission.permission_codes
-                    message: You cannot change the permissions of your own role.
   /api/v1/admin/document_requirements:
     get:
       summary: Document checklist rows
       description: >-
-        Developer-only (`manage_reference_data`). Every checklist row, common
+        Needs `manage_reference_data` (by default the developer and Super Users). Every checklist row, common
         (`country` null) and per country, on or off, plus the active document
         types and the supported file types.
       security: [{ bearerAuth: [] }]
@@ -7859,11 +7871,11 @@ paths:
                   document_types:
                     - { code: passport, name: Passport }
                   content_types: [application/pdf, image/jpeg, image/png]
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
     post:
       summary: Add a document to a checklist
       description: >-
-        Developer-only. `country_code` null adds it to the common checklist.
+        Needs `manage_reference_data` (by default the developer and Super Users). `country_code` null adds it to the common checklist.
         Requires an `Idempotency-Key` header. 422 when that checklist already has
         the document or the document type is unknown.
       security: [{ bearerAuth: [] }]
@@ -7888,13 +7900,13 @@ paths:
                 instructions_ur: دستخط شدہ سرٹیفکیٹ اپ لوڈ کریں۔
       responses:
         '201': { description: Added; the new row }
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
         '422': { description: Already in the checklist, unknown type or invalid settings }
   /api/v1/admin/document_requirements/{id}:
     patch:
       summary: Edit a checklist row
       description: >-
-        Developer-only. Only requirement level, on/off, `next_of_kin_spouse_only`
+        Needs `manage_reference_data` (by default the developer and Super Users). Only requirement level, on/off, `next_of_kin_spouse_only`
         (asked for only when the candidate's next of kin is their wife; refused
         with 422 for the next of kin's own CNIC), maximum files, file types and
         instructions change; scope stays as seeded. `expected_updated_at`
@@ -7921,7 +7933,7 @@ paths:
                 expected_updated_at: '2026-11-26T09:00:00Z'
       responses:
         '200': { description: Saved; the updated row }
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
         '404': { description: Unknown row }
         '409': { description: Changed by someone else since it was loaded }
         '422': { description: Invalid settings }
@@ -7929,7 +7941,7 @@ paths:
     get:
       summary: Workflow stages with their names
       description: >-
-        Developer-only (`manage_reference_data`). Every stage in catalog order
+        Needs `manage_reference_data` (by default the developer and Super Users). Every stage in catalog order
         with its built-in names and any custom names set in admin (null when not
         set). `name` is what is shown now in the request locale.
       security: [{ bearerAuth: [] }]
@@ -7947,12 +7959,12 @@ paths:
                     default_name_ur: میڈیکل فٹ
                     name_en: Medically fit
                     name_ur: null
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
   /api/v1/admin/workflow_stages/{code}:
     patch:
       summary: Set or clear a stage's custom names
       description: >-
-        Developer-only. A blank name goes back to the built-in one. Names are at
+        Needs `manage_reference_data` (by default the developer and Super Users). A blank name goes back to the built-in one. Names are at
         most 120 characters. Recorded in the audit log.
       security: [{ bearerAuth: [] }]
       parameters:
@@ -7968,14 +7980,14 @@ paths:
               workflow_stage: { name_en: Medically fit, name_ur: '' }
       responses:
         '200': { description: Saved; the updated stage }
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
         '404': { description: Unknown stage }
         '422': { description: Name too long }
   /api/v1/admin/mobilization_processes:
     get:
       summary: Mobilization processes (read-only)
       description: >-
-        Developer-only (`manage_reference_data`). Active and draft processes,
+        Needs `manage_reference_data` (by default the developer and Super Users). Active and draft processes,
         common (`country` null) and per country, with their ordered stages.
       security: [{ bearerAuth: [] }]
       responses:
@@ -7992,7 +8004,7 @@ paths:
                     published_at: '2026-11-01T00:00:00Z'
                     stages:
                       - { position: 1, code: registered, name: Registered, required: true }
-        '403': { description: Not a developer }
+        '403': { description: Lacks manage_reference_data }
   /api/v1/admin/candidates/{candidate_id}/workflow_state:
     get:
       summary: Fetch a candidate workflow state for authorized staff
@@ -8081,7 +8093,7 @@ paths:
                           details: null
                           actor:
                             id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                            role: mps
+                            role: business_unit_admin
                       updated_at: '2026-08-30T09:00:00Z'
                     meta:
                       request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
@@ -8299,7 +8311,7 @@ paths:
                         reason_code: qatar_bu_shared
                         actor:
                           id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                          role: mps
+                          role: business_unit_admin
                     meta:
                       request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
                       timestamp: '2026-08-30T12:00:00Z'
@@ -8428,7 +8440,7 @@ paths:
                           full_name: Ayesha Khan
                         triggered_by:
                           id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                          role: admin
+                          role: super_user
                         outcome: null
                         outcome_reason: null
                         verification_status: not_applicable
@@ -8512,7 +8524,7 @@ paths:
                         full_name: Ayesha Khan
                       triggered_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                        role: admin
+                        role: super_user
                       outcome: null
                       outcome_reason: null
                       verification_status: not_applicable
@@ -8555,7 +8567,7 @@ paths:
         assignment, whether or not the candidate has submitted it, with its files -- so
         support can check what a candidate sent. `submitted` says whether it is in a
         submission. View only: approving and rejecting happen only on submitted documents
-        (document reviews). Developer-only (`view_uploaded_documents`); others get 403
+        (document reviews). Needs `view_uploaded_documents` (by default the developer and Super Users); others get 403
         `document_access_forbidden`.
       security:
         - bearerAuth: []
@@ -8591,7 +8603,7 @@ paths:
                       timestamp: '2026-11-26T09:05:00Z'
                     errors: []
         '401': { description: Missing, invalid, expired, or revoked staff access token }
-        '403': { description: Not a developer (`document_access_forbidden`) }
+        '403': { description: Lacks view_uploaded_documents (`document_access_forbidden`) }
         '404': { description: Candidate not found }
   /api/v1/admin/candidates/{candidate_id}/uploaded_documents/{id}/access:
     post:
@@ -8600,7 +8612,7 @@ paths:
         A short-lived signed link to a file of one of the candidate's current documents,
         submitted or not (`file_id` picks the file; defaults to the document's
         representative file). The access is recorded in the audit log, as for document
-        reviews. Developer-only (`view_uploaded_documents`).
+        reviews. Needs `view_uploaded_documents` (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -8624,13 +8636,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessEnvelope'
         '401': { description: Missing, invalid, expired, or revoked staff access token }
-        '403': { description: Not a developer (`document_access_forbidden`) }
+        '403': { description: Lacks view_uploaded_documents (`document_access_forbidden`) }
         '404': { description: No such current document for this candidate }
   /api/v1/admin/candidates/{candidate_id}/otps:
     get:
       summary: List the sign-in codes (OTPs) sent to a candidate
       description: >-
-        Developer-only (`send_candidate_otp`). The candidate's 20 most recent sign-in codes,
+        Needs `send_candidate_otp` (by default the developer). The candidate's 20 most recent sign-in codes,
         newest first: when each was sent, when it expires, its status (`pending`, `used`,
         `expired`, or `locked` after too many wrong tries), wrong attempts, and who sent it
         (`sent_by` is null when the candidate asked in the app). Never a code or its digest.
@@ -8683,7 +8695,7 @@ paths:
     post:
       summary: Send a candidate a new sign-in code, and show it once
       description: >-
-        Developer-only (`send_candidate_otp`), for a candidate whose own code arrived late or
+        Needs `send_candidate_otp` (by default the developer), for a candidate whose own code arrived late or
         expired. Creates a new code (replacing the candidate's earlier one, with no resend
         cooldown), texts it in the chosen language from the candidate's SMS sender, and returns
         the code in this response only, so the developer can read it out -- a deliberate,
@@ -9016,7 +9028,7 @@ paths:
                       error_code: null
                       sent_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                        role: admin
+                        role: super_user
                       created_at: '2026-11-04T09:10:00Z'
                       sent_at: null
                     meta:
@@ -9047,7 +9059,7 @@ paths:
         (outcome_reason == needs_manual_review, not yet reviewed); pass
         filter[awaiting_review]=false to browse every call instead. Requires the
         `trigger_ai_calls` permission.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -9272,10 +9284,10 @@ paths:
                           internal_note: Follow-up required.
                           scheduled_by:
                             id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                            role: mps
+                            role: business_unit_admin
                           outcome_recorded_by:
                             id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                            role: mps
+                            role: business_unit_admin
                       updated_at: '2026-09-02T12:00:00Z'
                     meta:
                       request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
@@ -9376,7 +9388,7 @@ paths:
                         occurred_at: '2026-09-01T10:00:00Z'
                         actor:
                           id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                          role: mps
+                          role: business_unit_admin
                     meta:
                       request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
                       timestamp: '2026-09-01T10:00:00Z'
@@ -9488,7 +9500,7 @@ paths:
                         occurred_at: '2026-09-02T12:00:00Z'
                         actor:
                           id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                          role: mps
+                          role: business_unit_admin
                     meta:
                       request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
                       timestamp: '2026-09-02T12:00:00Z'
@@ -9697,7 +9709,7 @@ paths:
                           created_at: '2026-09-05T10:00:00Z'
                           recorded_by:
                             id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                            role: mps
+                            role: business_unit_admin
                       updated_at: '2026-09-05T10:00:00Z'
                     meta:
                       request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
@@ -9797,7 +9809,7 @@ paths:
                         created_at: '2026-09-05T10:00:00Z'
                         recorded_by:
                           id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                          role: mps
+                          role: business_unit_admin
                     meta:
                       request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
                       timestamp: '2026-09-05T10:00:00Z'
@@ -9936,7 +9948,7 @@ paths:
                         mobilized: false
                         recorded_by:
                           id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                          role: mps
+                          role: business_unit_admin
                         mobilized_recorded_by: null
                       updated_at: '2026-09-15T10:00:00Z'
                     meta:
@@ -10030,7 +10042,7 @@ paths:
                         mobilized: false
                         recorded_by:
                           id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                          role: mps
+                          role: business_unit_admin
                         mobilized_recorded_by: null
                     meta:
                       request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
@@ -10130,10 +10142,10 @@ paths:
                         mobilized: true
                         recorded_by:
                           id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                          role: mps
+                          role: business_unit_admin
                         mobilized_recorded_by:
                           id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                          role: mps
+                          role: business_unit_admin
                     meta:
                       request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
                       timestamp: '2026-09-21T09:00:00Z'
@@ -10287,9 +10299,9 @@ paths:
           description: "`document_attachment_missing`: the candidate has not uploaded a boarding pass yet"
   /api/v1/admin/candidates/{candidate_id}/manual_payment:
     post:
-      summary: Mark the candidate's fee paid by hand (developers only)
+      summary: Mark the candidate's fee paid by hand
       description: >-
-        Developer only (`record_manual_payment`). For a fee KuickPay took that the system never
+        Needs `record_manual_payment` (by default the developer and Super Users). For a fee KuickPay took that the system never
         recorded (the voucher settlement job missed it, or the card result never arrived). Only
         for a candidate at Fee Pending who has not paid yet, otherwise 422
         (`manual_payment_not_allowed`). Marks the candidate's open voucher or card checkout paid,
@@ -10383,7 +10395,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks record_manual_payment), or inactive
+          description: Lacks record_manual_payment, or inactive
         '404':
           description: Candidate not found or not visible to this staff member
         '422':
@@ -10461,7 +10473,7 @@ paths:
                       boarding_pass_rejection:
                         rejected_at: '2026-11-22T05:00:00Z'
                         reason: This is a ticket, not a boarding pass. Please upload the boarding pass from check-in.
-                      recorded_by: { id: 7c9e6679-7425-40de-944b-e07fc1f90ae7, role: mps }
+                      recorded_by: { id: 7c9e6679-7425-40de-944b-e07fc1f90ae7, role: business_unit_admin }
                       mobilized_recorded_by: null
                       boarding_pass_check:
                         result: not_boarding_pass
@@ -11540,7 +11552,7 @@ paths:
         submissions. Authorization requires the active `manage_candidate_documents`
         permission. Review states are derived from the current statuses of the immutable
         submitted document set captured for each submission.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -11893,7 +11905,7 @@ paths:
         `meta.paid_total` totals the paid fees under every active filter, and
         `meta.pending_total` the payments still checkout_pending; each splits the fees the
         company keeps from KuickPay's voucher charges.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -12326,7 +12338,7 @@ paths:
                       reviewed_at: '2026-11-05T08:00:00Z'
                       reviewed_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                        role: finance
+                        role: executive
                       candidate:
                         id: 1c2d3e4f-5a6b-7c8d-9e0f-1a2b3c4d5e6f
                         full_name: Ahmed Ali
@@ -12544,7 +12556,7 @@ paths:
       description: >-
         Read-only, paginated, filterable view over every AuditEvent this platform records
         (status changes, document verification, payments, imports, admin actions). Requires
-        the active `view_audit_events` permission (developer-only by default). `actor` gives the
+        the active `view_audit_events` permission (by default the developer, Super Users and Business Unit Admins). `actor` gives the
         staff member's role and name; `candidate_name` the candidate's name. `metadata` contains
         public ids, codes and counts, plus what an edit changed: `changes` ({ field: [old, new] })
         and `before`/`after` ({ field: value }). CNIC, passport and bank account numbers in those
@@ -12607,7 +12619,7 @@ paths:
                       - id: 4821
                         actor:
                           id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd
-                          role: admin
+                          role: super_user
                           name: Asad
                         action_code: candidate_document_verified
                         entity_type: CandidateDocument
@@ -12655,9 +12667,680 @@ paths:
           description: Missing, invalid, expired, or revoked staff access token
         '403':
           description: Authenticated staff user lacks view_audit_events, or is inactive
+  /api/v1/admin/team_members:
+    get:
+      summary: List the staff members on the Team access page
+      description: >-
+        The staff accounts the signed-in staff member manages: those ranked below them, never
+        themselves (a developer manages every tier except developers). Someone who covers only
+        some countries or campaigns sees, among those, the people who share part of their scope
+        or have none yet. Each row adds `scope_kind` (all, countries or campaigns) and the
+        countries or campaigns the person covers. Needs `view_team_access` (team assignments
+        read; by default Super Users and Business Unit Admins). Filters, sorting and pagination
+        are the same as GET /api/v1/users.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+        - name: filter[email]
+          in: query
+          schema: { type: string, example: hr@descon.local }
+        - name: filter[role]
+          in: query
+          schema: { type: string, example: executive }
+        - name: filter[active]
+          in: query
+          schema: { type: string, enum: ['true', 'false'] }
+        - name: sort
+          in: query
+          description: 'Prefix with `-` for descending. Defaults to `-created_at`.'
+          schema: { type: string, example: name }
+      responses:
+        '200':
+          description: Paginated team members
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                members:
+                  value:
+                    data:
+                      - id: 5c1d9b0e-2f3a-4d5e-8f9a-0b1c2d3e4f5a
+                        name: Hina Rauf
+                        email: hina@descon.local
+                        role: executive
+                        staff_state: active
+                        active: true
+                        created_at: '2026-11-02T08:00:00Z'
+                        scope_kind: campaigns
+                        countries: []
+                        campaigns:
+                          - id: 0f6c2c1e-8e0b-4b52-9d42-61d0b38f7a11
+                            code: 20261120-QA-1
+                            name: 2026-11-20 Qatar
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+                      pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 }
+                    errors: []
+        '400':
+          description: Unsupported filter, sort or page parameter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Lacks view_team_access, or is inactive
+  /api/v1/admin/team_members/{team_member_id}/access:
+    parameters:
+      - name: team_member_id
+        in: path
+        required: true
+        description: The staff member's public id; one outside the caller's team returns 404.
+        schema: { type: string, format: uuid }
+    get:
+      summary: One team member's access
+      description: >-
+        Each active module the caller holds some access on themselves (developers see every
+        module; a module the caller cannot use is left out, not just locked) with the person's
+        level, their tier's default (`tier_level`) and
+        where the level comes from: `tier`, or `personal` (set for them, with `set_by` and
+        `set_at`). `editable` on a module says whether the caller may change it (they hold manage
+        on it, or are a developer); `editable` at the top whether they may change anything
+        (needs `manage_team_access`). `options` lists the countries (for a countries scope) or
+        campaigns (for a campaigns scope) the caller may give; a caller who may change the scope
+        kind gets both lists, to choose the new kind's before saving. `scope_kind` gives the person's own
+        kind (`own`, null for their tier's), the tier's, and whether the caller may change it
+        (developers only). Needs `view_team_access`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The member's access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                access:
+                  value:
+                    data:
+                      user:
+                        id: 5c1d9b0e-2f3a-4d5e-8f9a-0b1c2d3e4f5a
+                        name: Hina Rauf
+                        email: hina@descon.local
+                        role: executive
+                        staff_state: active
+                        active: true
+                        created_at: '2026-11-02T08:00:00Z'
+                        scope_kind: campaigns
+                        countries: []
+                        campaigns: []
+                      editable: true
+                      scope_kind: { own: null, tier: campaigns, editable: false }
+                      modules:
+                        - code: documents
+                          name: Documents
+                          allowed_levels: [read, write, manage]
+                          tier_level: write
+                          level: write
+                          source: tier
+                          set_by: null
+                          set_at: null
+                          editable: true
+                        - code: payments
+                          name: Payments
+                          allowed_levels: [read, write, manage]
+                          tier_level: none
+                          level: read
+                          source: personal
+                          set_by: { id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd, role: super_user, name: Asad }
+                          set_at: '2026-12-10T09:30:00Z'
+                          editable: true
+                      options:
+                        countries: []
+                        campaigns:
+                          - id: 0f6c2c1e-8e0b-4b52-9d42-61d0b38f7a11
+                            code: 20261120-QA-1
+                            name: 2026-11-20 Qatar
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Lacks view_team_access, or is inactive
+        '404':
+          description: No such staff member in the caller's team
+    patch:
+      summary: Change one team member's access
+      description: >-
+        All or nothing; every change is audited (`staff_access_level_changed`,
+        `staff_scope_granted`, `staff_scope_removed`) with the old and new value. `levels` sets a
+        level per module code (`none` takes the module away; `null` puts it back to the tier's
+        default); the caller must hold manage on each module, or get 403. `country_codes` (for a
+        countries scope) and `campaign_ids` (for a campaigns scope) are the full set wanted from
+        those the caller may give (`options` on GET); countries or campaigns the person holds
+        outside that set are kept. Leave a key out to leave it as it is. A level takes effect on
+        the person's next request. Lowering a level also lowers the levels the person gave others,
+        down to their new level, while cascade removal is on (audited with reason
+        `cascade_removal`). `scope_kind` (developers only, else 403): `all`, `countries`,
+        `campaigns`, or null for the tier's kind; audited as `staff_scope_kind_changed`. It is
+        applied first, so `country_codes` or `campaign_ids` for the new kind can go in the same
+        request. Needs
+        `manage_team_access` (team assignments write).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                access:
+                  type: object
+                  properties:
+                    levels:
+                      type: object
+                      additionalProperties:
+                        type: [string, 'null']
+                        enum: [none, read, write, delete, manage, null]
+                    country_codes:
+                      type: array
+                      items: { type: string }
+                    campaign_ids:
+                      type: array
+                      items: { type: string, format: uuid }
+                    scope_kind:
+                      type: [string, 'null']
+                      enum: [all, countries, campaigns, null]
+                  additionalProperties: false
+              required: [access]
+            examples:
+              change:
+                value:
+                  access:
+                    levels: { payments: write, documents: null }
+                    campaign_ids: [0f6c2c1e-8e0b-4b52-9d42-61d0b38f7a11]
+      responses:
+        '200':
+          description: The member's access after the change, shaped as on GET
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Lacks manage_team_access, or does not manage one of the modules
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                notGrantable:
+                  value:
+                    errors:
+                      - code: forbidden
+                        field: null
+                        message: You can only change a module you manage yourself.
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+        '404':
+          description: No such staff member in the caller's team
+        '422':
+          description: >-
+            Malformed body, an unknown module or a level it does not offer (`access.levels.<code>`),
+            or a country or campaign the caller may not give, or of the wrong kind for this person
+            (`access.country_codes`, `access.campaign_ids`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                notGrantable:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: access.campaign_ids
+                        message: Choose only countries or campaigns you cover yourself.
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+  /api/v1/admin/access_control:
+    get:
+      summary: The developer's access control page
+      description: >-
+        Everything the page shows: tiers (highest first, switched-off ones last; `locked` marks
+        the developer tier, which cannot be changed; `active_staff_count` counts active and invited
+        staff), modules in their order (`locked` marks developer tools, which stays on at manage),
+        each tier's default level per module (`defaults`, only modules the tier holds), and the
+        access rules. Developer accounts only (`manage_access_control` and the developer tier), even
+        if developer tools were handed to someone else; everyone else gets 403. Every write below
+        answers with this same shape.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The page's data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                snapshot:
+                  value:
+                    data:
+                      tiers:
+                        - code: developer
+                          name: Developer
+                          name_en: null
+                          name_ur: null
+                          rank: 100
+                          scope_kind: all
+                          active: true
+                          system_defined: true
+                          locked: true
+                          active_staff_count: 2
+                        - code: executive
+                          name: Executive
+                          name_en: null
+                          name_ur: null
+                          rank: 40
+                          scope_kind: campaigns
+                          active: true
+                          system_defined: true
+                          locked: false
+                          active_staff_count: 14
+                      modules:
+                        - code: documents
+                          name: Documents
+                          position: 10
+                          allowed_levels: [read, write, manage]
+                          active: true
+                          locked: false
+                      defaults:
+                        developer: { documents: manage }
+                        executive: { documents: write }
+                      rules:
+                        cascade_removal: true
+                        min_active_super_users: 1
+                        active_super_users: 3
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+  /api/v1/admin/staff_tiers:
+    post:
+      summary: Add a staff tier
+      description: >-
+        `code` (lower-case letters, digits and underscores), an English name, a rank from 1 to just
+        below the developer tier and not held by another active tier, and a scope kind (default
+        `campaigns`). The tier starts with no default levels. Audited as `staff_tier_created`.
+        Developer accounts only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tier:
+                  type: object
+                  properties:
+                    code: { type: string, pattern: '^[a-z0-9_]+$' }
+                    name_en: { type: string, maxLength: 60 }
+                    name_ur: { type: string, maxLength: 60 }
+                    rank: { type: integer, minimum: 1, maximum: 99 }
+                    scope_kind: { type: string, enum: [all, countries, campaigns] }
+                  required: [code, name_en, rank]
+              required: [tier]
+            examples:
+              teamLead:
+                value:
+                  tier: { code: team_lead, name_en: Team lead, name_ur: ٹیم لیڈ, rank: 50, scope_kind: countries }
+      responses:
+        '201':
+          description: The page's data with the new tier, shaped as on GET /api/v1/admin/access_control
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+        '422':
+          description: >-
+            No English name (`tier.name_en`), a rank out of range or held by another active tier
+            (`tier.rank`), or an invalid code
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                rankTaken:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: tier.rank
+                        message: Another active tier already has this rank.
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+  /api/v1/admin/staff_tiers/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Change a staff tier
+      description: >-
+        Names (a name given here replaces the built-in one), rank, scope kind and whether the tier
+        is in use. The developer tier cannot be changed. A tier still held by active or invited
+        staff cannot be switched off. Audited as `staff_tier_changed` with only what changed.
+        Developer accounts only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tier:
+                  type: object
+                  properties:
+                    name_en: { type: [string, 'null'], maxLength: 60 }
+                    name_ur: { type: [string, 'null'], maxLength: 60 }
+                    rank: { type: integer, minimum: 1, maximum: 99 }
+                    scope_kind: { type: string, enum: [all, countries, campaigns] }
+                    active: { type: boolean }
+              required: [tier]
+            examples:
+              rename:
+                value:
+                  tier: { name_en: Officer, rank: 45 }
+      responses:
+        '200':
+          description: The page's data after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+        '404':
+          description: No such tier
+        '422':
+          description: >-
+            The developer tier (`tier`), a rank out of range or taken (`tier.rank`), or switching
+            off a tier still in use (`tier.active`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                inUse:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: tier.active
+                        message: This tier still has active staff. Move them to another tier first.
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+  /api/v1/admin/staff_tiers/{staff_tier_code}/default_levels:
+    parameters:
+      - name: staff_tier_code
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Set a tier's default levels
+      description: >-
+        A level per module code; `none` or null leaves the tier with no access on that module.
+        Each change is audited as `role_default_level_changed`. A lowered default also lowers the
+        levels the tier's staff gave others, while cascade removal is on. The developer tier keeps
+        manage everywhere. Developer accounts only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                default_levels:
+                  type: object
+                  properties:
+                    levels:
+                      type: object
+                      additionalProperties:
+                        type: [string, 'null']
+                        enum: [none, read, write, delete, manage, null]
+                  required: [levels]
+              required: [default_levels]
+            examples:
+              executive:
+                value:
+                  default_levels: { levels: { payments: read, documents: null } }
+      responses:
+        '200':
+          description: The page's data after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+        '404':
+          description: No such tier
+        '422':
+          description: >-
+            The developer tier (`tier`), a malformed body (`default_levels.levels`), or an unknown
+            module or a level it does not offer (`defaults.<code>`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                notOffered:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: defaults.audit_log
+                        message: Validation failed
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+  /api/v1/admin/access_modules/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Change a module's levels or whether it is in use
+      description: >-
+        `allowed_levels` (at least one) and `active`. Taking a level away lowers anyone who held it
+        to the next level the module still offers, and the levels they gave others while cascade
+        removal is on. A switched-off module gives nobody access; levels on it are kept for when
+        it is switched back on. Developer tools stays on, at manage. Audited as
+        `access_module_changed`. Developer accounts only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                access_module:
+                  type: object
+                  properties:
+                    allowed_levels:
+                      type: array
+                      minItems: 1
+                      items: { type: string, enum: [read, write, delete, manage] }
+                    active: { type: boolean }
+              required: [access_module]
+            examples:
+              readOrManage:
+                value:
+                  access_module: { allowed_levels: [read, manage] }
+      responses:
+        '200':
+          description: The page's data after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+        '404':
+          description: No such module
+        '422':
+          description: >-
+            No levels or an unknown one (`access_module.allowed_levels`), or switching developer
+            tools off (`access_module`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                developerTools:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: access_module
+                        message: Developer tools cannot be switched off.
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+  /api/v1/admin/access_control_setting:
+    patch:
+      summary: Change the access rules
+      description: >-
+        `cascade_removal`: lowering someone also lowers the levels they gave others, down to their
+        new level. `min_active_super_users` (1 to 20): demoting or suspending a Super User is
+        refused when it would leave fewer active ones. Audited as `access_rule_changed`. Developer
+        accounts only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                access_control_setting:
+                  type: object
+                  properties:
+                    cascade_removal: { type: boolean }
+                    min_active_super_users: { type: integer, minimum: 1, maximum: 20 }
+              required: [access_control_setting]
+            examples:
+              rules:
+                value:
+                  access_control_setting: { cascade_removal: true, min_active_super_users: 2 }
+      responses:
+        '200':
+          description: The page's data after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Not a developer account
+        '422':
+          description: A minimum outside 1 to 20
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /api/v1/admin/staff_roles:
+    get:
+      summary: The tiers the caller may give
+      description: >-
+        Active tiers at or below the caller's own rank, highest first, never the developer tier;
+        tiers a developer added come with their own names. For the role choice on the Users page.
+        Needs `manage_staff_users`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The tiers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                tiers:
+                  value:
+                    data:
+                      - { code: super_user, name: Super User, rank: 80, scope_kind: all }
+                      - { code: business_unit_admin, name: Business Unit Admin, rank: 60, scope_kind: countries }
+                      - { code: team_lead, name: Team lead, rank: 50, scope_kind: countries }
+                      - { code: executive, name: Executive, rank: 40, scope_kind: campaigns }
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-12-10T10:00:00Z'
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Lacks manage_staff_users
   /api/v1/admin/job_logs:
     get:
-      summary: Browse background job runs and failures (developer only)
+      summary: Browse background job runs and failures
       description: >-
         Read-only, paginated view over the background jobs recorded by Solid Queue (SMS
         delivery, KuickPay fee vouchers, OCR date extraction, automatic calls, ...), newest
@@ -12669,7 +13352,7 @@ paths:
         stay until retried or discarded. The job's arguments are never returned (they can carry
         personal data). `meta.job_classes` lists every job under app/jobs plus any other class
         Solid Queue has recorded, for the job filter; `meta.statuses` lists the status values.
-        Developer only (`view_job_logs`).
+        Needs `view_job_logs` (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -12750,15 +13433,15 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks view_job_logs), or inactive
+          description: Lacks view_job_logs, or inactive
   /api/v1/admin/authentication_logs/candidates:
     get:
-      summary: Candidate sign-in codes, sign-ins and app use (developer only)
+      summary: Candidate sign-in codes, sign-ins and app use
       description: >-
         One row per candidate with how many sign-in codes (OTPs) were sent, how many times they
         signed in, and when they last signed in and last used the app. Defaults to the most
-        recent sign-in first, candidates who never signed in last. Read only. Developer only
-        (`view_authentication_logs`).
+        recent sign-in first, candidates who never signed in last. Read only. Needs `view_authentication_logs`
+        (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -12838,14 +13521,14 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks view_authentication_logs), or inactive
+          description: Lacks view_authentication_logs, or inactive
   /api/v1/admin/authentication_logs/candidates/export:
     get:
-      summary: Download candidate sign-ins as CSV (developer only)
+      summary: Download candidate sign-ins as CSV
       description: >-
         Every candidate matching the search and filters, in the chosen order, as a UTF-8 CSV file:
         name, mobile number, CNIC, last sign-in, last used app (Pakistan time), sign-ins and OTPs
-        sent. The download is written to the audit log. Developer only (`view_authentication_logs`).
+        sent. The download is written to the audit log. Needs `view_authentication_logs` (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -12890,12 +13573,12 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks view_authentication_logs), or inactive
+          description: Lacks view_authentication_logs, or inactive
   /api/v1/admin/authentication_logs/candidates/{id}:
     get:
-      summary: One candidate's recent sign-ins and sign-in codes (developer only)
+      summary: One candidate's recent sign-ins and sign-in codes
       description: >-
-        The candidate's row plus their 50 most recent sign-ins and 50 most recent sign-in codes, newest first. Never returns a code. Developer only (`view_authentication_logs`).
+        The candidate's row plus their 50 most recent sign-ins and 50 most recent sign-in codes, newest first. Never returns a code. Needs `view_authentication_logs` (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -12950,7 +13633,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks view_authentication_logs), or inactive
+          description: Lacks view_authentication_logs, or inactive
         '404':
           description: No record with this id
           content:
@@ -12958,13 +13641,13 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
   /api/v1/admin/authentication_logs/staff:
     get:
-      summary: Staff sign-ins and last activity (developer only)
+      summary: Staff sign-ins and last activity
       description: >-
         One row per staff account with how many times it signed in, when it last signed in and
         was last active, and the wrong passwords entered since its last sign-in. A wrong password
         for an email that matches no account can't be tied to a person, so it is not counted.
-        Defaults to the most recent sign-in first. Read only. Developer only
-        (`view_authentication_logs`).
+        Defaults to the most recent sign-in first. Read only. Needs `view_authentication_logs`
+        (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -13005,7 +13688,7 @@ paths:
                     data:
                       - id: 4f1c2d3e-5a6b-7c8d-9e0f-1a2b3c4d5e6f
                         email: hr.officer@example.com
-                        role: hr
+                        role: executive
                         staff_state: active
                         locked: false
                         failed_attempts: 0
@@ -13025,12 +13708,12 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks view_authentication_logs), or inactive
+          description: Lacks view_authentication_logs, or inactive
   /api/v1/admin/authentication_logs/staff/{id}:
     get:
-      summary: One staff account's recent authentication events (developer only)
+      summary: One staff account's recent authentication events
       description: >-
-        The account's row plus its 50 most recent authentication events (sign-ins, sign-outs and rejected sign-ins), newest first, without session refreshes. Developer only (`view_authentication_logs`).
+        The account's row plus its 50 most recent authentication events (sign-ins, sign-outs and rejected sign-ins), newest first, without session refreshes. Needs `view_authentication_logs` (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -13057,7 +13740,7 @@ paths:
                     data:
                       id: 4f1c2d3e-5a6b-7c8d-9e0f-1a2b3c4d5e6f
                       email: hr.officer@example.com
-                      role: hr
+                      role: executive
                       staff_state: active
                       locked: false
                       failed_attempts: 0
@@ -13076,7 +13759,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks view_authentication_logs), or inactive
+          description: Lacks view_authentication_logs, or inactive
         '404':
           description: No record with this id
           content:
@@ -13094,7 +13777,7 @@ paths:
         returns a zero-filled count per direction (inbound/outbound), scoped by every active
         filter except `filter[direction]`. `channel`/`status` are not summarized -- neither
         has a fixed enum yet.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -13161,7 +13844,7 @@ paths:
                           candidate_id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd
                         initiated_by:
                           id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
-                          role: admin
+                          role: super_user
                         recipient: '+923001234512'
                         provider_reference: null
                         error_code: null
@@ -13301,7 +13984,7 @@ paths:
                       active: true
                       updated_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                        role: admin
+                        role: super_user
                       updated_at: '2026-09-11T09:05:00Z'
                     meta:
                       request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
@@ -13522,7 +14205,7 @@ paths:
         default), `called` or `all`; with `called` or `all`, those last called before `called_before`
         are due to be called again. `meta.summary` gives how many match, were called, and are due in
         that mode (`remaining`); `meta.batch_limit` is the most one batch may call. Requires `trigger_ai_calls`.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -13669,7 +14352,7 @@ paths:
         above the batch ceiling (200 by default), the call type is switched off, nobody is left to
         call, or the batch is larger than what remains of today's account-wide call budget. Call the
         endpoint again to call the next group; candidates already called or queued are skipped.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -13715,7 +14398,7 @@ paths:
                         failed: 0
                       created_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                        role: admin
+                        role: super_user
                       created_at: '2026-10-18T09:00:00Z'
                     meta:
                       request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
@@ -13781,7 +14464,7 @@ paths:
     get:
       summary: Contact SMS groups
       description: >-
-        Every contact group, most recently changed first, with how many contacts are in it. Requires the developer-only `send_contact_sms`.
+        Every contact group, most recently changed first, with how many contacts are in it. Requires the `send_contact_sms`.
       security:
         - bearerAuth: []
       parameters:
@@ -13811,7 +14494,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
     post:
       summary: Create a contact group
       description: >-
@@ -13846,7 +14529,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
   /api/v1/admin/sms_contact_groups/{id}:
     patch:
       summary: Rename a contact group
@@ -13888,7 +14571,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
     delete:
       summary: Delete a contact group
       description: >-
@@ -13910,7 +14593,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
   /api/v1/admin/sms_contact_groups/{sms_contact_group_id}/members/{id}:
     delete:
       summary: Remove a contact from a group
@@ -13938,7 +14621,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
   /api/v1/admin/sms_contact_imports:
     get:
       summary: Recent contact uploads
@@ -13976,7 +14659,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
     post:
       summary: Upload contacts (Excel or CSV) into a group
       description: >-
@@ -14016,7 +14699,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
   /api/v1/admin/sms_contact_imports/{id}/rows:
     get:
       summary: An upload's row report
@@ -14050,7 +14733,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
   /api/v1/admin/sms_contacts:
     get:
       summary: The contact book, filtered
@@ -14113,7 +14796,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
     post:
       summary: Add one contact
       description: >-
@@ -14161,7 +14844,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
   /api/v1/admin/sms_contacts/{id}:
     patch:
       summary: Change a contact
@@ -14211,7 +14894,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
     delete:
       summary: Remove a contact
       description: >-
@@ -14231,7 +14914,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
   /api/v1/admin/sms_contacts/templates:
     get:
       summary: The messages Contact SMS can send
@@ -14252,7 +14935,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
   /api/v1/admin/sms_contact_batches:
     get:
       summary: Recent Contact SMS batches
@@ -14273,7 +14956,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
     post:
       summary: Text contacts
       description: >-
@@ -14306,7 +14989,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_contact_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_contact_sms, or is inactive
   /api/v1/admin/bulk_sms/templates:
     get:
       summary: The messages a bulk SMS can send
@@ -14314,7 +14997,7 @@ paths:
         Every send.pk message with a template in at least one language whose values the system can
         fill on its own (none, the candidate's name, or name and country) -- never the login code.
         `name` is a developer-added message's own name; built-in messages are named by the app.
-        Requires the developer-only `send_bulk_sms`.
+        Requires the `send_bulk_sms`.
       security:
         - bearerAuth: []
       parameters:
@@ -14353,7 +15036,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_bulk_sms, or is inactive
   /api/v1/admin/bulk_sms/export:
     get:
       summary: Download the bulk SMS candidate list as CSV
@@ -14436,7 +15119,7 @@ paths:
         one does not count. `sent` is `not_sent` (the default), `sent` or `all`; with `sent` or `all`,
         those last sent it before `sent_before` are due again. `meta.summary` gives how many match,
         were sent it, and are due in that mode (`remaining`); `meta.batch_limit` is the most one batch
-        may send and `meta.per_minute` the send rate. Requires the developer-only `send_bulk_sms`.
+        may send and `meta.per_minute` the send rate. Requires the `send_bulk_sms`.
         Narrowed to the staff member's working campaign.
       security:
         - bearerAuth: []
@@ -14545,7 +15228,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_bulk_sms, or is inactive
         '422':
           description: The message cannot be sent in bulk
   /api/v1/admin/bulk_sms:
@@ -14553,7 +15236,7 @@ paths:
       summary: Recent bulk SMS batches
       description: >-
         The 50 most recent batches, newest first, each with its per-status SMS counts (`pending`,
-        `sent`, `failed`, `skipped`). Requires the developer-only `send_bulk_sms`.
+        `sent`, `failed`, `skipped`). Requires the `send_bulk_sms`.
       security:
         - bearerAuth: []
       parameters:
@@ -14576,7 +15259,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_bulk_sms, or is inactive
     post:
       summary: Start a bulk SMS
       description: >-
@@ -14585,7 +15268,7 @@ paths:
         minute, since send.pk has no bulk API). A batch started while another is still sending
         queues behind it (`sends_until`). Each candidate gets their own language's template, or the
         other one when theirs is not set up; name and country are filled in. Requires the
-        developer-only `send_bulk_sms` and an `Idempotency-Key`. Call it again for the next group;
+        `send_bulk_sms` and an `Idempotency-Key`. Call it again for the next group;
         candidates already sent the message are skipped.
       security:
         - bearerAuth: []
@@ -14645,7 +15328,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_bulk_sms, or is inactive
         '422':
           description: >-
             The message cannot be sent in bulk, the limit is not 1 to 500, or no candidate is left to
@@ -14656,7 +15339,7 @@ paths:
       description: >-
         The batch, its counts, and one item per candidate: `pending` until it is sent, then `sent`,
         `failed` (with send.pk's error code) or `skipped` (e.g. `candidate_inactive`). Failed and
-        skipped candidates are eligible for a later batch. Requires the developer-only `send_bulk_sms`.
+        skipped candidates are eligible for a later batch. Requires the `send_bulk_sms`.
       security:
         - bearerAuth: []
       parameters:
@@ -14685,7 +15368,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks send_bulk_sms (developer-only), or is inactive
+          description: Authenticated staff user lacks send_bulk_sms, or is inactive
         '404':
           description: No such batch
   /api/v1/admin/ai_call_operational_settings:
@@ -14818,7 +15501,7 @@ paths:
       summary: One candidate's documents as a ZIP
       description: >-
         Every submitted document that is not rejected, in a folder named `Name_CNIC_FileNumber`, sent at once
-        (`application/zip`, attachment). Audited. Requires `download_candidate_documents` (developer-only by default).
+        (`application/zip`, attachment). Audited. Requires `download_candidate_documents` (by default the developer, Super Users and Business Unit Admins).
       security:
         - bearerAuth: []
       parameters:
@@ -14848,7 +15531,7 @@ paths:
       description: >-
         The candidate page's Notifications tab: automatic progress updates and staff messages, with
         when each was read. meta.enabled says whether candidates can currently see them. Requires the
-        developer-only `manage_app_notifications`.
+        `manage_app_notifications`.
       security:
         - bearerAuth: []
       parameters:
@@ -14884,7 +15567,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_app_notifications, or is inactive
         '404':
           description: No such candidate
   /api/v1/admin/app_notification_setting:
@@ -14894,7 +15577,7 @@ paths:
         `in_app_enabled`: notifications are on at all. `bell_enabled` and `tab_enabled`: whether the
         app shows the bell in its page headers and a tab in the bottom bar while they are on. Reading is
         available with `manage_app_notifications` (for the compose screen) or
-        `manage_app_notification_settings`. Only developers receive the settings permission by default.
+        `manage_app_notification_settings`. By default only the developer and Super Users hold it.
       security:
         - bearerAuth: []
       parameters:
@@ -14924,7 +15607,7 @@ paths:
         app and refuses new messages; progress notifications are still recorded and appear when it
         is switched on. `bell_enabled` (default true) and `tab_enabled` (default false) choose where
         the app shows them and are independent; the app picks them up with its next notification
-        list. Audited. Requires `manage_app_notification_settings`, granted only to developers by default.
+        list. Audited. Requires `manage_app_notification_settings`, held by default only by the developer and Super Users.
       security:
         - bearerAuth: []
       parameters:
@@ -14971,7 +15654,7 @@ paths:
       summary: The app's "allow notifications" pop-up
       description: >-
         Whether the pop-up is shown and what it says. The default wording until first saved.
-        Requires the developer-only `manage_reference_data`.
+        Requires the `manage_reference_data`.
       security:
         - bearerAuth: []
       parameters:
@@ -14996,7 +15679,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_reference_data (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_reference_data, or is inactive
     patch:
       summary: Show, hide or reword the app's "allow notifications" pop-up
       description: >-
@@ -15035,7 +15718,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_reference_data (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_reference_data, or is inactive
         '422':
           description: show is not true or false, or a title or message is blank or too long
         '400':
@@ -15048,7 +15731,7 @@ paths:
         `group_label` say when it is sent, in the requested language. `title`, `body` and
         `plain_body` are the wording in force. `placeholders` are the values `body` may name as
         `%{name}`; `plain_body` (used when a value is unknown) is null when there are none.
-        Requires the developer-only `manage_reference_data`.
+        Requires the `manage_reference_data`.
       security:
         - bearerAuth: []
       parameters:
@@ -15070,7 +15753,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_reference_data (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_reference_data, or is inactive
   /api/v1/admin/candidate_notification_settings/{message_code}:
     patch:
       summary: Switch one automatic notification on or off, or reword it
@@ -15121,7 +15804,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_reference_data (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_reference_data, or is inactive
         '404':
           description: No such automatic notification
         '422':
@@ -15130,7 +15813,7 @@ paths:
     get:
       summary: Messages sent to the app, newest first
       description: >-
-        Requires the developer-only `manage_app_notifications`. Returns only
+        Requires the `manage_app_notifications`. Returns only
         messages sent in the staff member's selected campaign. With All campaigns
         selected, returns regular cross-campaign history and excludes Test campaign history.
       security:
@@ -15164,7 +15847,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_app_notifications, or is inactive
     post:
       summary: Send a message to the app's notification lists
       description: >-
@@ -15220,7 +15903,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_app_notifications, or is inactive
         '409':
           description: The Idempotency-Key was used for a different request
         '422':
@@ -15256,7 +15939,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_app_notifications, or is inactive
         '404':
           description: No such message in the selected campaign
   /api/v1/admin/app_announcements/{app_announcement_id}/recipients:
@@ -15301,7 +15984,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_app_notifications, or is inactive
         '404':
           description: No such message
   /api/v1/admin/document_downloads/candidates:
@@ -15312,7 +15995,7 @@ paths:
         Test campaign), sorted by name, each with the files and bytes their ZIP folder would hold: every
         submitted document that is not rejected (`all`) and verified ones only (`verified`). Full CNICs.
         meta.totals also counts, per set, the candidates with at least one file (`candidate_count`): only they
-        go in a ZIP unless everyone is asked for. Requires `download_candidate_documents` (developer-only by default).
+        go in a ZIP unless everyone is asked for. Requires `download_candidate_documents` (by default the developer, Super Users and Business Unit Admins).
       security:
         - bearerAuth: []
       parameters:
@@ -15499,7 +16182,7 @@ paths:
         Removes the ZIP's file from storage at once, so it need not wait two days, and marks the download
         `deleted`. The row stays as history, and it can be asked for again with `retry`. Only a ready ZIP can
         be deleted. Audited as `candidate_documents_download_deleted`. Requires `delete_candidate_document_zips`
-        (developer-only by default) as well as `download_candidate_documents`, since deleting is permanent.
+        (by default the developer and Super Users) as well as `download_candidate_documents`, since deleting is permanent.
       security:
         - bearerAuth: []
       parameters:
@@ -15641,7 +16324,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Authenticated staff user lacks manage_app_notifications (developer-only), or is inactive
+          description: Authenticated staff user lacks manage_app_notifications, or is inactive
   /api/v1/admin/app_feature_setting:
     get:
       summary: Read the App Settings feature switches
@@ -15678,6 +16361,7 @@ paths:
                       bulk_calls_enabled: true
                       document_ocr_enabled: false
                       document_identity_check_enabled: false
+                      access_scoping_enabled: false
                       voucher_due_days: 15
                       voucher_grace_days: 2
                       server_ready:
@@ -15688,9 +16372,10 @@ paths:
                         bulk_calls: true
                         document_ocr: false
                         document_identity_check: false
+                        access_scoping: true
                       updated_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                        role: admin
+                        role: super_user
                       updated_at: '2026-10-29T09:05:00Z'
                     meta:
                       request_id: 3c9b6f5e-1a2d-4c8e-9f7a-5b6d4e3c2a10
@@ -15740,6 +16425,7 @@ paths:
                       bulk_calls_enabled: true
                       document_ocr_enabled: false
                       document_identity_check_enabled: false
+                      access_scoping_enabled: false
                       voucher_due_days: 15
                       voucher_grace_days: 2
                       server_ready:
@@ -15750,9 +16436,10 @@ paths:
                         bulk_calls: true
                         document_ocr: false
                         document_identity_check: false
+                        access_scoping: true
                       updated_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                        role: admin
+                        role: super_user
                       updated_at: '2026-10-29T09:05:00Z'
                     meta:
                       request_id: 3c9b6f5e-1a2d-4c8e-9f7a-5b6d4e3c2a10
@@ -16028,7 +16715,7 @@ paths:
                       phone_number: '+923001234567'
                       updated_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                        role: admin
+                        role: super_user
                       updated_at: '2026-10-02T09:05:00Z'
                     meta:
                       request_id: 3c9b6f5e-1a2d-4c8e-9f7a-5b6d4e3c2a10
@@ -16069,7 +16756,7 @@ paths:
                       appointment_time: '09:30'
                       updated_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                        role: admin
+                        role: super_user
                       updated_at: '2026-11-13T09:00:00Z'
                     meta:
                       request_id: 3c9b6f5e-1a2d-4c8e-9f7a-5b6d4e3c2a10
@@ -16166,8 +16853,8 @@ paths:
         with its current values, whether a developer may change it now (`editable`), why not
         (`blocked_reason`: not_recorded, past_medical -- medically fit or past the medical
         stages, qvc_result_recorded, mobilized, visa_rejected -- the latest visa decision is a
-        rejection) and the latest changes. Developer only
-        (`correct_workflow_details`); the data is an AdminWorkflowCorrections.
+        rejection) and the latest changes. Needs `correct_workflow_details`
+        (by default the developer and Super Users); the data is an AdminWorkflowCorrections.
       security:
         - bearerAuth: []
       parameters:
@@ -16186,7 +16873,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks correct_workflow_details), or inactive
+          description: Lacks correct_workflow_details, or inactive
         '404':
           description: Candidate not found
   /api/v1/admin/candidates/{candidate_id}/workflow_corrections/medical_appointment:
@@ -16195,7 +16882,7 @@ paths:
       description: >-
         Changes the centre, address, date or time of the candidate's medical appointment until they are medically fit or past the medical stages. The original stage move is kept; the corrected values are shown wherever its details are read. The candidate stays at the same stage. Needs a reason; recorded as an AuditEvent
         (`medical_appointment_corrected`, with old and new values); texts the candidate (`medical_appointment_changed`)
-        unless notify_candidate is false. Developer only (`correct_workflow_details`).
+        unless notify_candidate is false. Needs `correct_workflow_details` (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -16220,7 +16907,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks correct_workflow_details), or inactive
+          description: Lacks correct_workflow_details, or inactive
         '404':
           description: Candidate not found
         '422':
@@ -16231,7 +16918,7 @@ paths:
       description: >-
         Changes the date, time, centre or address of the candidate's latest QVC booking until its result or a no-show is recorded. The candidate stays at the same stage. Needs a reason; recorded as an AuditEvent
         (`qvc_appointment_corrected`, with old and new values); texts the candidate (`qvc_appointment_changed`)
-        unless notify_candidate is false. Developer only (`correct_workflow_details`).
+        unless notify_candidate is false. Needs `correct_workflow_details` (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -16256,7 +16943,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks correct_workflow_details), or inactive
+          description: Lacks correct_workflow_details, or inactive
         '404':
           description: Candidate not found
         '422':
@@ -16267,7 +16954,7 @@ paths:
       description: >-
         Changes the airline, flight number, route or departure, and optionally replaces the ticket, until the candidate is mobilized. The candidate stays at the same stage. Needs a reason; recorded as an AuditEvent
         (`flight_detail_corrected`, with old and new values); texts the candidate (`flight_details_changed`)
-        unless notify_candidate is false. Developer only (`correct_workflow_details`).
+        unless notify_candidate is false. Needs `correct_workflow_details` (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -16292,7 +16979,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks correct_workflow_details), or inactive
+          description: Lacks correct_workflow_details, or inactive
         '404':
           description: Candidate not found
         '422':
@@ -16305,7 +16992,7 @@ paths:
         visa -- for a copy uploaded wrongly, or one whose file is missing from storage. The
         decision (outcome, date) and the candidate's stage stay as they are, and no SMS is sent.
         Needs a reason; recorded as an AuditEvent (`visa_copy_corrected`, with the previous
-        state: none, attached or missing_from_storage). Developer only (`correct_workflow_details`).
+        state: none, attached or missing_from_storage). Needs `correct_workflow_details` (by default the developer and Super Users).
       security:
         - bearerAuth: []
       parameters:
@@ -16330,7 +17017,7 @@ paths:
         '401':
           description: Missing, invalid, expired, or revoked staff access token
         '403':
-          description: Not a developer (lacks correct_workflow_details), or inactive
+          description: Lacks correct_workflow_details, or inactive
         '404':
           description: Candidate not found
         '422':
@@ -16369,7 +17056,7 @@ paths:
                       departure_time: '14:30'
                       updated_by:
                         id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
-                        role: admin
+                        role: super_user
                       updated_at: '2026-11-14T09:00:00Z'
                     meta:
                       request_id: 3c9b6f5e-1a2d-4c8e-9f7a-5b6d4e3c2a10
@@ -16557,7 +17244,7 @@ paths:
         current assignment matches; an unrecognized code returns `invalid_query_parameter` and
         an unsupported filter name returns `unsupported_filter`, matching
         `GET /api/v1/admin/candidates`'s existing filter contract.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -16700,7 +17387,7 @@ paths:
         candidates whose current assignment matches; an unrecognized code returns
         `invalid_query_parameter` and an unsupported filter name returns `unsupported_filter`,
         matching `GET /api/v1/admin/candidates`'s existing filter contract.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -16810,7 +17497,7 @@ paths:
         Docs -> Verified -> Mobilized conversion/bottleneck KPIs, negative-outcome tracking, and
         country/project-wise mobilization insights over time. Requires the active
         `view_management_dashboard` permission.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -16926,7 +17613,7 @@ paths:
       description: >-
         Returns the same aggregated data shown on the MPS/Management dashboards, addressable and
         cacheable per report type. Requires the active `view_reports` permission.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -16988,7 +17675,9 @@ paths:
       description: >-
         Streams the same data as `GET /admin/reports/{report_type}` as a CSV, XLSX, or PDF file
         download. Requires the active `view_reports` permission. Responses are never cached.
-        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out).
+        Each download is recorded in the audit log (`report_exported`) with the report type,
+        format and the filter names used.
+        Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
       security:
         - bearerAuth: []
       parameters:
@@ -17449,7 +18138,7 @@ paths:
                     data:
                       id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd
                       email: hr-profile@example.com
-                      role: hr
+                      role: executive
                       permissions:
                         - manage_candidate_documents
                         - manage_candidates
@@ -17639,7 +18328,7 @@ paths:
                     data:
                       - id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd
                         email: admin@example.com
-                        role: admin
+                        role: super_user
                         staff_state: active
                         active: true
                         created_at: '2026-08-23T09:00:00Z'
@@ -17658,7 +18347,7 @@ paths:
                     data:
                       - id: bbe3e0b4-9237-4e8d-9bd7-04fe0e9ce8dd
                         email: admin@example.com
-                        role: admin
+                        role: super_user
                         staff_state: active
                         active: true
                         created_at: '2026-08-23T09:00:00Z'
@@ -17783,7 +18472,7 @@ paths:
                       user:
                         id: 84de12f9-27cf-44e5-a8eb-9ca8ac05c572
                         email: invited.staff@example.com
-                        role: hr
+                        role: executive
                         staff_state: invited
                         active: false
                         created_at: '2026-08-25T11:00:00Z'
@@ -17832,7 +18521,7 @@ paths:
   /api/v1/users/{id}:
     patch:
       summary: Update a staff user
-      description: Updates only allowlisted security-sensitive staff attributes. Role changes and suspensions take effect immediately and revoke the affected staff user's active sessions.
+      description: Updates only allowlisted security-sensitive staff attributes. Role changes and suspensions take effect immediately and revoke the affected staff user's active sessions. Demoting or suspending a Super User is refused (422) when it would leave fewer active Super Users than the access rules' minimum (`min_active_super_users`, 1 by default). A role change also lowers the levels the person gave others, down to their new tier's, while cascade removal is on.
       parameters:
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'
@@ -17872,7 +18561,7 @@ paths:
                       user:
                         id: 84de12f9-27cf-44e5-a8eb-9ca8ac05c572
                         email: invited.staff@example.com
-                        role: finance
+                        role: executive
                         staff_state: active
                         active: true
                         created_at: '2026-08-25T11:00:00Z'
@@ -17957,7 +18646,7 @@ paths:
                       user:
                         id: 84de12f9-27cf-44e5-a8eb-9ca8ac05c572
                         email: accepted.staff@example.com
-                        role: hr
+                        role: executive
                         staff_state: active
                         active: true
                         created_at: '2026-08-25T11:00:00Z'

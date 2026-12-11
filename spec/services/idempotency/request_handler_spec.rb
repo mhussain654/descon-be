@@ -16,6 +16,7 @@ RSpec.describe Idempotency::RequestHandler do
     Candidate.delete_all
     RefreshToken.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
     IdempotencyKey.delete_all
     example.run
@@ -31,6 +32,7 @@ RSpec.describe Idempotency::RequestHandler do
     Candidate.delete_all
     RefreshToken.delete_all
     Session.delete_all
+    UserModuleLevel.delete_all
     User.delete_all
   end
 

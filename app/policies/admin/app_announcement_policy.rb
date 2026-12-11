@@ -17,7 +17,7 @@ module Admin
       def resolve
         return scope.none unless permission_granted?('manage_app_notifications')
 
-        Admin::CampaignSelection.new(user).apply_to_campaign_records(scope)
+        Admin::CampaignSelection.new(user).apply_to_campaign_records(scope, owner: :created_by)
       end
     end
   end

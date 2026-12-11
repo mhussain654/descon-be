@@ -101,9 +101,10 @@ module Admin
       end
 
       # Required: an active campaign whose country is the candidate's (the Test
-      # campaign takes any country).
+      # campaign takes any country), among those the actor covers.
       def validated_campaign
-        campaign = Campaign.active.find_by(public_id: @params.campaign_id.to_s)
+        covered = Access::DataScope.new(@params.actor).campaigns(Campaign.active)
+        campaign = covered.find_by(public_id: @params.campaign_id.to_s)
         raise_validation_error('campaign_id', 'api.errors.unknown_campaign') if campaign.nil?
         if campaign.country && campaign.country != @country
           raise_validation_error('country_code', 'api.errors.country_not_in_campaign')

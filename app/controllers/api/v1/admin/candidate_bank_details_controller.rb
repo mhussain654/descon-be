@@ -36,7 +36,7 @@ module Api
 
         # Finds the candidate named in the route, raising if not found.
         def target_candidate
-          @target_candidate ||= ::Candidate.find_by!(public_id: params.expect(:candidate_id))
+          @target_candidate ||= data_scope.candidates(::Candidate).find_by!(public_id: params.expect(:candidate_id))
         end
 
         # Checks whether the current staff user's policy allows seeing the unmasked account number.

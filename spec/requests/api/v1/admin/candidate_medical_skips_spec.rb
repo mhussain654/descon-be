@@ -32,7 +32,7 @@ RSpec.describe 'API V1 Admin candidate medical skip', type: :request do
   it 'skips the medical and returns the new workflow state' do
     candidate, assignment = nominated_candidate
 
-    post_skip(candidate, create(:user, role: 'mps'))
+    post_skip(candidate, create(:user, role: 'business_unit_admin'))
 
     expect(response).to have_http_status(:created)
     expect(response.parsed_body.dig('data', 'workflow', 'candidate_id')).to eq(candidate.public_id)
@@ -42,10 +42,10 @@ RSpec.describe 'API V1 Admin candidate medical skip', type: :request do
   it 'refuses a blank reason, and staff without manage_workflow' do
     candidate, = nominated_candidate
 
-    post_skip(candidate, create(:user, role: 'mps'), reason: '')
+    post_skip(candidate, create(:user, role: 'business_unit_admin'), reason: '')
     expect(response).to have_http_status(:unprocessable_content)
 
-    post_skip(candidate, create(:user, role: 'finance'))
+    post_skip(candidate, create_staff_without('manage_workflow'))
     expect(response).to have_http_status(:forbidden)
   end
 end

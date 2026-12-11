@@ -32,8 +32,8 @@ RSpec.describe 'API V1 Admin workflow stages and processes', type: :request do
                                                 locale: :en))
     end
 
-    it 'is refused to an admin' do
-      get '/api/v1/admin/workflow_stages', headers: headers_for(create(:user, role: 'admin'))
+    it 'is refused to a Business Unit Admin' do
+      get '/api/v1/admin/workflow_stages', headers: headers_for(create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:forbidden)
     end
@@ -65,8 +65,8 @@ RSpec.describe 'API V1 Admin workflow stages and processes', type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
-    it 'is refused to an admin' do
-      rename({ name_en: 'Nope', name_ur: '' }, user: create(:user, role: 'admin'))
+    it 'is refused to a Business Unit Admin' do
+      rename({ name_en: 'Nope', name_ur: '' }, user: create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:forbidden)
       expect(stage.reload.name_en).to be_nil
@@ -85,8 +85,8 @@ RSpec.describe 'API V1 Admin workflow stages and processes', type: :request do
       expect(qatar.fetch('stages').first).to include('code', 'name', 'required')
     end
 
-    it 'is refused to an admin' do
-      get '/api/v1/admin/mobilization_processes', headers: headers_for(create(:user, role: 'admin'))
+    it 'is refused to a Business Unit Admin' do
+      get '/api/v1/admin/mobilization_processes', headers: headers_for(create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:forbidden)
     end

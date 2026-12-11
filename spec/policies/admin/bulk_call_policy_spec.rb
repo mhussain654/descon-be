@@ -6,11 +6,12 @@ RSpec.describe Admin::BulkCallPolicy do
   before { ensure_staff_authorization_reference_data! }
 
   let(:admin) { create(:user, role: 'developer') }
-  let(:finance) { create(:user, role: 'finance') }
+  let(:finance) { create(:user, :finance) }
 
-  it 'lets admin and calling staff use bulk calling' do
-    %w[admin hr mps].each do |role|
-      policy = described_class.new(create(:user, role:), BulkCallBatch)
+  it 'lets staff given calls and SMS use bulk calling' do
+    %w[admin mps].each do |role|
+      policy = described_class.new(create_staff_persona(role, module_levels_by_code: { calls_and_sms: 'write' }),
+                                   BulkCallBatch)
 
       expect([policy.index?, policy.show?, policy.create?, policy.candidates?]).to all(be(true))
     end

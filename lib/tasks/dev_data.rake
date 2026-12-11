@@ -13,7 +13,7 @@ end
 
 def print_qa_seed_login_hint
   puts "\nLog in as any seeded staff user with password '#{DevData::QaDataSeeder::PASSWORD}', e.g.:"
-  %w[admin hr mps finance management].each { |role| puts "  qa-#{role}1@descon.local" }
+  DevData::QaDataSeeder::PERSONA_ROLES.each_key { |persona| puts "  qa-#{persona}1@descon.local" }
 end
 
 def print_qa_seed_summary(candidates)

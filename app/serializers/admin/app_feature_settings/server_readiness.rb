@@ -5,6 +5,7 @@ module Admin
     # Whether the server is set up (env vars, credentials) for each switchable
     # feature, regardless of its App Settings switch. Reads the same checks the
     # features themselves use, so the admin page never disagrees with them.
+    # Access scoping needs no server setup.
     class ServerReadiness
       def as_json(*)
         {
@@ -14,7 +15,8 @@ module Admin
           automatic_calls: ai_calls.outbound_enabled?,
           bulk_calls: ai_calls.outbound_enabled? && ai_calls.robocall?,
           document_ocr: ::DocumentOcr::TextractAdapter.enabled?,
-          document_identity_check: ::DocumentOcr::TextractAdapter.enabled?
+          document_identity_check: ::DocumentOcr::TextractAdapter.enabled?,
+          access_scoping: true
         }
       end
 

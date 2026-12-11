@@ -107,7 +107,7 @@ RSpec.describe 'ApplicationController behavior', type: :request do
   end
 
   it 'fails a protected staff action that forgets to authorize' do
-    user = create(:user, role: 'admin', email: 'missing-authorize@example.com', password: 'Password123!')
+    user = create(:user, role: 'super_user', email: 'missing-authorize@example.com', password: 'Password123!')
     session = create(:session, user:)
     token = Authentication::TokenIssuer.call(user:, session:)
 

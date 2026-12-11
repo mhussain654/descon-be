@@ -4,7 +4,7 @@ require 'rails_helper'
 
 RSpec.describe Admin::SystemDatabaseBackups::AccessService do
   it 'returns a short-lived signed download URL and records an audit event' do
-    user = create(:user, role: 'admin')
+    user = create(:user, role: 'super_user')
     backup = create(:system_database_backup, :with_archive)
 
     result = described_class.call(actor: user, backup:, request_id: 'req-1')
@@ -22,7 +22,7 @@ RSpec.describe Admin::SystemDatabaseBackups::AccessService do
   end
 
   it 'raises BackupArchiveNotFoundError when the backup has no attached archive' do
-    user = create(:user, role: 'admin')
+    user = create(:user, role: 'super_user')
     backup = create(:system_database_backup)
 
     expect do

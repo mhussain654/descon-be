@@ -39,7 +39,7 @@ module Api
           campaign_id = profile_params[:selected_campaign_id].presence
           return if campaign_id.nil?
 
-          ::Campaign.active.find_by(public_id: campaign_id) ||
+          data_scope.campaigns(::Campaign.active).find_by(public_id: campaign_id) ||
             raise(ValidationError.new(field: 'profile.selected_campaign_id',
                                       message: I18n.t('api.errors.unknown_campaign')))
         end

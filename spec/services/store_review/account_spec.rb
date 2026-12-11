@@ -12,7 +12,7 @@ RSpec.describe StoreReview::Account do
   end
 
   def create_reviewer
-    StoreReview::CreateCandidateService.call(created_by: create(:user, role: 'admin'))
+    StoreReview::CreateCandidateService.call(created_by: create(:user, role: 'super_user'))
   end
 
   def request_code(cnic) = CandidateAuthentication::Otp::RequestService.call(cnic:, ip_address: '127.0.0.1')

@@ -10,9 +10,35 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "access_control_settings", force: :cascade do |t|
+    t.boolean "singleton_guard", default: true, null: false
+    t.boolean "cascade_removal", default: true, null: false
+    t.integer "min_active_super_users", default: 1, null: false
+    t.bigint "updated_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["singleton_guard"], name: "index_access_control_settings_on_singleton_guard", unique: true
+    t.index ["updated_by_id"], name: "index_access_control_settings_on_updated_by_id"
+    t.check_constraint "min_active_super_users >= 1 AND min_active_super_users <= 20", name: "access_control_settings_min_super_users"
+    t.check_constraint "singleton_guard", name: "access_control_settings_singleton"
+  end
+
+  create_table "access_modules", force: :cascade do |t|
+    t.string "code", null: false
+    t.integer "position", null: false
+    t.string "allowed_levels", null: false, array: true
+    t.boolean "active", default: true, null: false
+    t.boolean "system_defined", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code"], name: "index_access_modules_on_code", unique: true
+    t.check_constraint "cardinality(allowed_levels) > 0 AND allowed_levels <@ ARRAY['read'::character varying, 'write'::character varying, 'delete'::character varying, 'manage'::character varying]", name: "access_modules_allowed_levels"
+    t.check_constraint "code::text ~ '^[a-z0-9_]+$'::text", name: "access_modules_code_format"
+  end
 
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
@@ -103,6 +129,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
     t.boolean "in_app_notifications_enabled", default: false, null: false
     t.boolean "notification_bell_enabled", default: true, null: false
     t.boolean "notification_tab_enabled", default: false, null: false
+    t.boolean "access_scoping_enabled", default: false, null: false
     t.index ["singleton_guard"], name: "index_app_feature_settings_on_singleton_guard", unique: true
     t.index ["updated_by_id"], name: "index_app_feature_settings_on_updated_by_id"
     t.check_constraint "voucher_due_days >= 1 AND voucher_due_days <= 60", name: "app_feature_settings_voucher_due_days_range"
@@ -1360,6 +1387,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
     t.index ["voice_id"], name: "index_robocall_voices_on_voice_id", unique: true
   end
 
+  create_table "role_module_levels", force: :cascade do |t|
+    t.bigint "role_id", null: false
+    t.bigint "access_module_id", null: false
+    t.string "level", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["access_module_id"], name: "index_role_module_levels_on_access_module_id"
+    t.index ["role_id", "access_module_id"], name: "index_role_module_levels_on_role_id_and_access_module_id", unique: true
+    t.check_constraint "level::text = ANY (ARRAY['read'::character varying::text, 'write'::character varying::text, 'delete'::character varying::text, 'manage'::character varying::text])", name: "role_module_levels_level"
+  end
+
   create_table "role_permissions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "permission_id", null: false
@@ -1376,8 +1414,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
     t.datetime "created_at", null: false
     t.boolean "system_defined", default: true, null: false
     t.datetime "updated_at", null: false
+    t.string "scope_kind", default: "all", null: false
+    t.integer "rank", default: 0, null: false
+    t.string "name_en"
+    t.string "name_ur"
     t.index ["code"], name: "index_roles_on_code", unique: true
+    t.index ["rank"], name: "index_roles_on_rank_when_active", unique: true, where: "(active AND (rank > 0))"
     t.check_constraint "code::text ~ '^[a-z0-9_]+$'::text", name: "roles_code_format"
+    t.check_constraint "rank >= 0", name: "roles_rank_not_negative"
+    t.check_constraint "scope_kind::text = ANY (ARRAY['all'::character varying::text, 'countries'::character varying::text, 'campaigns'::character varying::text])", name: "roles_scope_kind"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -1552,6 +1597,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
     t.check_constraint "\"position\" >= 0", name: "training_videos_position_nonnegative"
   end
 
+  create_table "user_campaign_scopes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "campaign_id", null: false
+    t.bigint "granted_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campaign_id"], name: "index_user_campaign_scopes_on_campaign_id"
+    t.index ["granted_by_id"], name: "index_user_campaign_scopes_on_granted_by_id"
+    t.index ["user_id", "campaign_id"], name: "index_user_campaign_scopes_on_user_id_and_campaign_id", unique: true
+  end
+
+  create_table "user_country_scopes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "country_id", null: false
+    t.bigint "granted_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["country_id"], name: "index_user_country_scopes_on_country_id"
+    t.index ["granted_by_id"], name: "index_user_country_scopes_on_granted_by_id"
+    t.index ["user_id", "country_id"], name: "index_user_country_scopes_on_user_id_and_country_id", unique: true
+  end
+
+  create_table "user_module_levels", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "access_module_id", null: false
+    t.string "level", null: false
+    t.bigint "granted_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["access_module_id"], name: "index_user_module_levels_on_access_module_id"
+    t.index ["granted_by_id"], name: "index_user_module_levels_on_granted_by_id"
+    t.index ["user_id", "access_module_id"], name: "index_user_module_levels_on_user_id_and_access_module_id", unique: true
+    t.check_constraint "level::text = 'none'::text OR (level::text = ANY (ARRAY['read'::character varying::text, 'write'::character varying::text, 'delete'::character varying::text, 'manage'::character varying::text]))", name: "user_module_levels_level"
+  end
+
   create_table "users", force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
@@ -1568,12 +1648,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
     t.string "reset_password_token"
-    t.string "role", default: "hr", null: false
+    t.string "role", default: "executive", null: false
     t.string "staff_state", default: "active", null: false
     t.string "unlock_token"
     t.datetime "updated_at", null: false
     t.bigint "selected_campaign_id"
     t.string "name", limit: 100
+    t.string "scope_kind"
     t.index "lower((email)::text)", name: "index_users_on_lower_email", unique: true
     t.index ["invitation_token_digest"], name: "index_users_on_invitation_token_digest", unique: true
     t.index ["invited_by_id"], name: "index_users_on_invited_by_id"
@@ -1583,6 +1664,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
     t.index ["selected_campaign_id"], name: "index_users_on_selected_campaign_id"
     t.index ["staff_state"], name: "index_users_on_staff_state"
     t.index ["unlock_token"], name: "index_users_on_unlock_token", unique: true
+    t.check_constraint "scope_kind IS NULL OR (scope_kind::text = ANY (ARRAY['all'::character varying::text, 'countries'::character varying::text, 'campaigns'::character varying::text]))", name: "users_scope_kind"
     t.check_constraint "staff_state::text = 'active'::text AND active = true OR (staff_state::text = ANY (ARRAY['invited'::character varying::text, 'suspended'::character varying::text])) AND active = false", name: "users_staff_state_matches_active"
     t.check_constraint "staff_state::text = ANY (ARRAY['invited'::character varying::text, 'active'::character varying::text, 'suspended'::character varying::text])", name: "users_staff_state"
   end
@@ -1617,6 +1699,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
     t.check_constraint "code::text ~ '^[a-z0-9_]+$'::text", name: "workflow_stages_code_format"
   end
 
+  add_foreign_key "access_control_settings", "users", column: "updated_by_id"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "ai_call_operational_settings", "users", column: "updated_by_id"
@@ -1748,6 +1831,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
   add_foreign_key "refresh_tokens", "sessions"
   add_foreign_key "robocall_voices", "users", column: "created_by_id"
   add_foreign_key "robocall_voices", "users", column: "updated_by_id"
+  add_foreign_key "role_module_levels", "access_modules"
+  add_foreign_key "role_module_levels", "roles"
   add_foreign_key "role_permissions", "permissions", on_delete: :cascade
   add_foreign_key "role_permissions", "roles", on_delete: :cascade
   add_foreign_key "sessions", "users"
@@ -1765,6 +1850,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_110000) do
   add_foreign_key "sms_templates", "users", column: "updated_by_id"
   add_foreign_key "support_settings", "users", column: "updated_by_id"
   add_foreign_key "training_videos", "users", column: "created_by_id"
+  add_foreign_key "user_campaign_scopes", "campaigns"
+  add_foreign_key "user_campaign_scopes", "users"
+  add_foreign_key "user_campaign_scopes", "users", column: "granted_by_id"
+  add_foreign_key "user_country_scopes", "countries"
+  add_foreign_key "user_country_scopes", "users"
+  add_foreign_key "user_country_scopes", "users", column: "granted_by_id"
+  add_foreign_key "user_module_levels", "access_modules"
+  add_foreign_key "user_module_levels", "users"
+  add_foreign_key "user_module_levels", "users", column: "granted_by_id"
   add_foreign_key "users", "campaigns", column: "selected_campaign_id", on_delete: :nullify
   add_foreign_key "users", "roles", column: "role", primary_key: "code"
   add_foreign_key "users", "users", column: "invited_by_id"
