@@ -147,12 +147,13 @@ class User < ApplicationRecord
     self.public_id ||= SecureRandom.uuid
   end
 
-  # Callback: normalizes the email address before validation.
-  # The error stays on role, the field the API takes.
+  # Validation: the role must name an existing staff role. The error stays on
+  # role, the field the API takes.
   def role_names_a_staff_role
     errors.add(:role, :inclusion) if role.present? && staff_role.nil?
   end
 
+  # Callback: normalizes the email address before validation.
   def normalize_email
     self.email = self.class.normalize_email_value(email)
   end
