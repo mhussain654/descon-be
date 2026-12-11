@@ -36,4 +36,15 @@ RSpec.describe Admin::CampaignSelection do
 
     expect(selected(build(:user, selected_campaign: campaign))).to be_empty
   end
+
+  it "gives the working campaign's country stages, or every stage under all campaigns" do
+    qatar_campaign = create(:campaign, country: process_country(:qatar))
+
+    qatar_stages = described_class.new(build(:user, selected_campaign: qatar_campaign)).stage_codes
+
+    expect(qatar_stages).to include('qvc_appointment_booked')
+    expect(qatar_stages).not_to include('gamca_medical_pending')
+    expect(described_class.new(build(:user, selected_campaign: nil)).stage_codes).to be_nil
+    expect(described_class.new(build(:user, selected_campaign: test_campaign)).stage_codes).to be_nil
+  end
 end

@@ -32,6 +32,13 @@ RSpec.describe Access::RoleDefaults do
 
       expect(levels.size).to eq(AccessModule::SYSTEM_MODULES.size)
       expect(levels.values_at('system_logs', 'audit_log', 'developer_tools')).to eq(%w[manage read manage])
+      expect(levels['bulk_stage_updates']).to eq('write')
+    end
+
+    it 'keeps bulk stage updates with the developer until one hands it on' do
+      %w[super_user business_unit_admin executive].each do |role_code|
+        expect(described_class.levels_for(role_code)).not_to have_key('bulk_stage_updates')
+      end
     end
 
     it 'gives a role it does not know nothing' do

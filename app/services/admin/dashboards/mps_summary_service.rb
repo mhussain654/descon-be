@@ -23,7 +23,7 @@ module Admin
 
       def summary(scope)
         {
-          workflow_stage_queue: Reports::StatusSummaryQuery.call(scope:),
+          workflow_stage_queue: Reports::StatusSummaryQuery.call(scope:, stage_codes: @campaign_selection&.stage_codes),
           craft_summary: Reports::CraftSummaryQuery.call(scope:),
           mobilization: Reports::MobilizationQuery.call(scope:),
           mobilization_trend: Reports::TrendQuery.call(scope:, granularity: @trend_granularity),

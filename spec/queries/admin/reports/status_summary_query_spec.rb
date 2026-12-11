@@ -37,4 +37,13 @@ RSpec.describe Admin::Reports::StatusSummaryQuery do
 
     expect(result.find { |row| row.fetch(:code) == 'registered' }.fetch(:count)).to eq(1)
   end
+
+  it 'zero-fills only the given stages, and lists any other stage only while somebody is at it' do
+    create(:candidate_assignment, current_workflow_stage: stage('qvc_appointment_booked'))
+
+    result = described_class.call(stage_codes: %w[registered gamca_medical_pending])
+
+    expect(result.map { |row| row.fetch(:code) })
+      .to eq(%w[registered gamca_medical_pending qvc_appointment_booked].sort_by { |code| stage(code).position })
+  end
 end

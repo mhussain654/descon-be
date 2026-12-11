@@ -52,7 +52,9 @@ class Permission < ApplicationRecord
     { code: 'manage_app_notifications' },
     { code: 'manage_app_notification_settings' },
     { code: 'download_candidate_documents' },
-    { code: 'delete_candidate_document_zips' }
+    { code: 'delete_candidate_document_zips' },
+    { code: 'view_bulk_stage_updates' },
+    { code: 'bulk_update_workflow_stage' }
   ].freeze
 
   has_many :role_permissions, dependent: :destroy

@@ -193,6 +193,19 @@ components:
         session cookie limited to the /api/v1/auth path (Secure in production); never in a
         response body, so page scripts cannot read it. Every tab of the browser shares it.
   schemas:
+    BulkStageUpdateRequest:
+      type: object
+      required: [bulk_stage_update]
+      properties:
+        bulk_stage_update:
+          type: object
+          required: [from_stage_code, to_stage_code, candidate_ids]
+          properties:
+            from_stage_code: { type: string, description: The stage the candidates are at }
+            to_stage_code: { type: string, description: Their next stage, one moved in bulk }
+            candidate_ids: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid }, description: Ticked candidates; kept to those still at the stage and bound for the next stage }
+            evidence: { type: object, additionalProperties: true, description: 'The next stage''s form (meta.form.fields of the candidates list), set for all of them' }
+            note: { type: string, maxLength: 1000 }
     AdminOnboardingFee:
       type: object
       required: [default_amount, override_amount, effective_amount, kuickpay_voucher_fee, currency_code, version, assignment_id, locked, updated_at]
@@ -454,8 +467,18 @@ components:
             except the Test campaign's. Candidate lists, dashboards and reports
             follow it. Only a campaign the staff member covers may be picked; one
             outside their scope returns 422 (`profile.selected_campaign_id`).
+            `stage_codes` lists the stages of its country's process in order
+            (null for a campaign with no country): stage lists and filters
+            show only those.
           allOf:
             - $ref: '#/components/schemas/Campaign'
+            - type: object
+              properties:
+                stage_codes:
+                  type: [array, 'null']
+                  items:
+                    type: string
+                  example: [registered, documents_pending, documents_uploaded, under_verification, verified, medical_appointment]
       required: [id, name, email, role, permissions, photo_url]
     Campaign:
       type: object
@@ -7191,8 +7214,9 @@ paths:
         Searches normalized CNIC, passport, and reference identifiers exactly; full_name supports
         partial matching. A phone-like search of 7 to 12 digits (any spelling: 03001234567,
         923001234567, +92 300 1234567, or part of a number) matches the mobile number by its last
-        10 digits. `meta.summary` returns a zero-filled count per canonical workflow stage
-        (every catalog stage, the same set as `filter[status]`), scoped by every active filter except `filter[status]`.
+        10 digits. `meta.summary` returns a zero-filled count per workflow stage, scoped by every active filter except
+        `filter[status]`: every catalog stage under all campaigns, or only the stages of the working campaign's
+        country's process when a campaign is selected (a stage outside it still appears while somebody is at it).
         `filter[boarding_pass]` keeps only candidates whose flight is recorded and who have
         (`uploaded`) or have not (`missing`) uploaded their boarding pass photo;
         `meta.boarding_pass_summary` gives both counts, scoped by every active filter except
@@ -16294,6 +16318,247 @@ paths:
           description: The Idempotency-Key was used for a different request
         '422':
           description: The ZIP is queued, building or still available; only a failed, expired or deleted one can be asked for again
+  /api/v1/admin/bulk_stage_updates/candidates:
+    get:
+      summary: Candidates to move to their next stage at once
+      description: >-
+        The Bulk stage update page's list, in the working campaign and the staff member's countries or campaigns.
+        Without `stage_code`, `data` is empty and `meta.from_stages` lists the stages to pick from (each comes
+        straight before a stage the page moves into; only the working campaign's country's stages when a campaign is
+        selected). Qatar's `medical_fit` is named "Medical Completed" on this page (in every stage `name` it returns),
+        since candidates move into it with either result; the Fit/Unfit choice is the `medical_outcome_code` value. With `stage_code`, `meta.next_stages` counts the candidates
+        there per next stage, which differs by process (KSA, Qatar, standard). With `to_stage_code` too, `data` is one
+        page of those candidates (100 by default and at most), movable first, then by name. A candidate who can't
+        move yet has `movable: false` and a `hold_reason` (`visa_issued_required`, `medical_fit_required`,
+        `flight_not_departed`). `onboarding_fee` is what this candidate pays: their own fee (`own_fee: true`) or the
+        default, plus KuickPay's charge in `voucher_amount`. Numbers are not masked. `meta.form.fields` is the form
+        for the next stage, with defaults (settings, or today for dates of something done). Bulk stages: medical
+        appointment, medical result, QVC appointment and outcome, e-number requested, biometric, visa stamping case
+        prepared and sent, protection call, appeared for protection, ticket handover and mobilized. Requires
+        `bulk_update_workflow_stage` and `manage_workflow`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: stage_code
+          in: query
+          required: false
+          description: The current stage (meta.from_stages)
+          schema: { type: string }
+        - name: to_stage_code
+          in: query
+          required: false
+          description: The next stage (meta.next_stages)
+          schema: { type: string }
+        - name: filter[craft_code]
+          in: query
+          required: false
+          schema: { type: string }
+        - name: search
+          in: query
+          required: false
+          description: Name, CNIC, mobile or passport, as on the candidates list
+          schema: { type: string }
+        - name: page[number]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page[size]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The stages to pick from, the next stages, or a page of candidates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                page:
+                  value:
+                    data: [{ id: 6f0c1d2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f, full_name: Ahmed Khan, cnic: 35202-1234567-1, mobile_number: '+923001234567', passport_number: AB1234567, registration_number: 500123, current_stage: { code: gamca_medical_pending, name: GAMCA Medical Pending }, craft: { code: fitter_mech, name: Fitter Mech }, onboarding_fee: { amount: '26800.00', voucher_amount: '26860.00', own_fee: false }, movable: true, hold_reason: null }]
+                    meta:
+                      from_stage: { code: gamca_medical_pending, name: GAMCA Medical Pending }
+                      next_stages: [{ code: gamca_medical_completed, name: GAMCA Medical Completed, action_type: medical_outcome, count: 230 }]
+                      to_stage: { code: gamca_medical_completed, name: GAMCA Medical Completed }
+                      totals: { candidate_count: 230, movable_count: 230, held_count: 0 }
+                      form: { fields: [{ name: medical_outcome_code, type: enum, required: true, values: [fit, unfit], default: fit }, { name: medical_result_date, type: iso_date, required: true, default: '2026-12-11' }] }
+                      limits: { max_candidates: 100 }
+                      pagination: { page: 1, per_page: 100, total_count: 230, total_pages: 3 }
+                      request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
+                    errors: []
+        '400':
+          description: Unknown stage, a next stage not moved in bulk, an unknown filter, or a bad page
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks bulk_update_workflow_stage or manage_workflow, or is inactive
+  /api/v1/admin/bulk_stage_updates/preview:
+    post:
+      summary: What moving the ticked candidates would do
+      description: >-
+        The confirm popup's summary; changes nothing. Checks the values as the move would, then each ticked candidate
+        (at most 100) against the move's own rules: `movable_count` will move, `skipped` counts the rest by reason.
+        `stays_at_stage` is true for an outcome that holds them (Unfit, QVC rejected or re-medical). `then_moves_to`
+        names the fee stage when it follows at once (a Fit medical result) for anyone whose documents and bank account
+        are verified. `fee_voucher` (whenever the fee stage follows) counts who gets a voucher (`candidate_count`) and
+        who stays at the stage they enter until verified (`not_ready_count`), and gives the default voucher (fee plus
+        KuickPay's charge) and anyone whose own amount differs. Each moved candidate gets the stage
+        SMS and app notification, as for a single move. Requires `bulk_update_workflow_stage` and `manage_workflow`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkStageUpdateRequest'
+      responses:
+        '200':
+          description: The summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                fit:
+                  value:
+                    data:
+                      from_stage: { code: gamca_medical_pending, name: GAMCA Medical Pending }
+                      to_stage: { code: gamca_medical_completed, name: GAMCA Medical Completed, action_type: medical_outcome }
+                      evidence: { medical_outcome_code: fit, medical_result_date: '2026-12-11' }
+                      note: null
+                      candidate_count: 98
+                      movable_count: 96
+                      skipped: [{ reason: workflow_transition_stale, count: 2 }]
+                      stays_at_stage: false
+                      then_moves_to: [{ code: fee_pending, name: Fee Pending }]
+                      fee_voucher: { candidate_count: 94, not_ready_count: 2, fee_amount: '26800.00', kuickpay_fee: '60.00', voucher_amount: '26860.00', own_fee_candidates: [{ id: 6f0c1d2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f, full_name: Ahmed Khan, voucher_amount: '20060.00' }] }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Unknown stage, or a next stage not moved in bulk
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks bulk_update_workflow_stage or manage_workflow, or is inactive
+        '422':
+          description: No candidates or more than 100, none still at the stage, a value missing or not allowed, or the note too long
+  /api/v1/admin/bulk_stage_updates:
+    get:
+      summary: Bulk stage updates, newest first
+      description: >-
+        In the working campaign; a staff member whose view is narrowed also sees the ones they ran. `status` is
+        queued, running or completed. Requires `view_bulk_stage_updates`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page[number]
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: A page of 20, with meta.pagination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: [{ id: 1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a, status: completed, created_by: { id: 2c9a1e4b-7d35-4a8e-b1f6-93c5d0a2e774, name: Developer }, from_stage: { code: gamca_medical_pending, name: GAMCA Medical Pending }, to_stage: { code: gamca_medical_completed, name: GAMCA Medical Completed }, evidence: { medical_outcome_code: fit, medical_result_date: '2026-12-11' }, note: null, candidate_count: 98, moved_count: 96, skipped_count: 2, processed_count: 98, created_at: '2026-12-11T09:00:00Z', started_at: '2026-12-11T09:00:01Z', completed_at: '2026-12-11T09:01:40Z' }]
+                    meta: { pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 }, request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Invalid page number
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks view_bulk_stage_updates, or is inactive
+    post:
+      summary: Move the ticked candidates to their next stage
+      description: >-
+        Queues the move of the ticked candidates (at most 100, one page) still at `from_stage_code` and bound for
+        `to_stage_code`. In the background each goes through the same move as on their own page, so every rule,
+        record, audit event, SMS, app notification and automatic next step (the fee voucher after Fit) applies; a
+        candidate refused (e.g. moved by someone else meanwhile) is skipped with the error code. Poll
+        GET /api/v1/admin/bulk_stage_updates/{id} for progress. Audited as `bulk_stage_update_requested`. Requires
+        `bulk_update_workflow_stage`, `manage_workflow` and an `Idempotency-Key`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKeyHeader'
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkStageUpdateRequest'
+            examples:
+              medical_result:
+                value:
+                  bulk_stage_update: { from_stage_code: gamca_medical_pending, to_stage_code: gamca_medical_completed, candidate_ids: [6f0c1d2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f], evidence: { medical_outcome_code: fit, medical_result_date: '2026-12-11' } }
+      responses:
+        '202':
+          description: Queued; shaped as in the list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Missing Idempotency-Key, unknown stage, or a next stage not moved in bulk
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks bulk_update_workflow_stage or manage_workflow, or is inactive
+        '409':
+          description: The Idempotency-Key was used for a different request
+        '422':
+          description: No candidates or more than 100, none still at the stage, a value missing or not allowed, or the note too long
+  /api/v1/admin/bulk_stage_updates/{id}:
+    get:
+      summary: One bulk stage update, its progress and each candidate's result
+      description: >-
+        As in the list, plus `items`: each ticked candidate in order with `status` (queued, moved or skipped) and, when
+        skipped, `skip_reason` (the move's error code, or `unexpected_error`). Requires `view_bulk_stage_updates`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The bulk stage update with its items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                success:
+                  value:
+                    data: { id: 1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a, status: completed, created_by: { id: 2c9a1e4b-7d35-4a8e-b1f6-93c5d0a2e774, name: Developer }, from_stage: { code: gamca_medical_pending, name: GAMCA Medical Pending }, to_stage: { code: gamca_medical_completed, name: GAMCA Medical Completed }, evidence: { medical_outcome_code: fit, medical_result_date: '2026-12-11' }, note: null, candidate_count: 2, moved_count: 1, skipped_count: 1, processed_count: 2, created_at: '2026-12-11T09:00:00Z', started_at: '2026-12-11T09:00:01Z', completed_at: '2026-12-11T09:00:05Z', items: [{ candidate: { id: 6f0c1d2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f, full_name: Ahmed Khan, cnic: 35202-1234567-1, registration_number: 500123 }, status: moved, skip_reason: null, processed_at: '2026-12-11T09:00:03Z' }, { candidate: { id: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d, full_name: Bilal Ahmed, cnic: 35202-7654321-3, registration_number: 500124 }, status: skipped, skip_reason: workflow_transition_stale, processed_at: '2026-12-11T09:00:04Z' }] }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks view_bulk_stage_updates, or is inactive
+        '404':
+          description: No such bulk stage update in the staff member's view
   /api/v1/admin/app_announcement_audiences:
     post:
       summary: Count who a message would reach
@@ -17628,6 +17893,9 @@ paths:
         Returns the same aggregated data shown on the MPS/Management dashboards, addressable and
         cacheable per report type. Requires the active `view_reports` permission.
         Narrowed to the staff member's working campaign (`selected_campaign` on GET /api/v1/users/profile; all campaigns leaves the Test campaign out), and to the countries or campaigns they cover while `access_scoping_enabled` is on (App Settings).
+        `status_summary` (like the dashboards' `workflow_stage_queue`) zero-fills every catalog stage under all
+        campaigns, or only the working campaign's country's stages (`selected_campaign.stage_codes`); another stage
+        appears only while somebody is at it.
       security:
         - bearerAuth: []
       parameters:

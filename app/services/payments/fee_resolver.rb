@@ -7,11 +7,35 @@ module Payments
     def self.committed_payment(assignment)
       return if assignment.blank?
 
-      assignment.payments.where(payment_type_code: 'onboarding_fee')
-                .where('status_code = :paid OR (status_code = :pending AND checkout_expires_at > :now)',
-                       paid: 'paid', pending: 'checkout_pending', now: Time.current)
-                .latest_first.first
+      committed_payments.where(candidate_assignment: assignment).latest_first.first
     end
+
+    # Settled onboarding payments and active unexpired bills, which keep their own amount.
+    def self.committed_payments
+      Payment.where(payment_type_code: 'onboarding_fee')
+             .where('status_code = :paid OR (status_code = :pending AND checkout_expires_at > :now)',
+                    paid: 'paid', pending: 'checkout_pending', now: Time.current)
+    end
+
+    # For a page of assignments at once, in two queries: { assignment id =>
+    # { fee_amount:, voucher_amount:, own_fee: } }, as .amount and
+    # .voucher_amount give them one by one. `own_fee` marks an amount set for
+    # this candidate (an override or a bill already issued) rather than the default.
+    def self.amounts_by_assignment(assignments)
+      committed = committed_payments.where(candidate_assignment_id: assignments.map(&:id)).latest_first
+                                    .group_by(&:candidate_assignment_id).transform_values(&:first)
+      setting = OnboardingFeeSetting.current
+      assignments.to_h do |assignment|
+        [assignment.id, amounts_for(assignment, committed[assignment.id], setting)]
+      end
+    end
+
+    def self.amounts_for(assignment, payment, setting)
+      fee = payment&.fee_amount || assignment.onboarding_fee_amount || setting.amount
+      { fee_amount: fee, voucher_amount: payment&.amount || (fee + setting.kuickpay_voucher_fee),
+        own_fee: payment.present? || assignment.onboarding_fee_amount.present? }
+    end
+    private_class_method :amounts_for
 
     # The onboarding fee the company keeps, without KuickPay's voucher charge.
     def self.amount(assignment)

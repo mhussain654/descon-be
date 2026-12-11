@@ -40,6 +40,16 @@ RSpec.describe Admin::Candidates::IndexQuery do
   end
 
   describe '#summary' do
+    it 'lists only the given stages, plus any other stage somebody is at' do
+      candidate_for(status_code: 'qvc_appointment_booked')
+
+      summary = described_class.new(scope: Candidate.all, params: params_for({}),
+                                    stage_codes: %w[registered gamca_medical_pending]).summary
+
+      expect(summary.pluck(:code)).to eq(%w[registered gamca_medical_pending qvc_appointment_booked]
+                                           .sort_by { |code| WorkflowStage.find_by!(code:).position })
+    end
+
     it 'returns zero-filled counts across all 15 canonical stages' do
       candidate_for(status_code: 'registered')
       candidate_for(status_code: 'registered')
