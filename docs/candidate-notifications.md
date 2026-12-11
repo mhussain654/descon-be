@@ -188,7 +188,7 @@ notification list (`meta.push_prompt`).
   Blank sends nothing to Android phones.
 - `SNS_IOS_PLATFORM_APPLICATION_ARN`: the SNS platform application for Apple (APNs), made
   in the SNS console with the push key (`.p8`), its Key ID, the Team ID and the bundle ID
-  `com.mps.connect`. Use the APNS type (not APNS_SANDBOX): TestFlight and App Store builds
+  `com.descon.mpsconnect` (the iPhone app's ID; Android's is `com.mps.connect`). Use the APNS type (not APNS_SANDBOX): TestFlight and App Store builds
   use Apple's production service. Blank sends nothing to iPhones.
 - AWS credentials or an instance role allowed to `sns:CreatePlatformEndpoint`,
   `sns:Publish` to its endpoints and, to re-enable a phone that was disabled,
