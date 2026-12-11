@@ -39,10 +39,15 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
     { 'verified' => reviewed, 'rejected' => reviewed.merge(rejection_reason: 'Unreadable.') }.fetch(status, {})
   end
 
+  # One document type per name, shared by every candidate's document of that name.
+  def document_type(name) = DocumentType.find_by(name_en: name) || create(:document_type, name_en: name)
+
+  def type_code(name) = DocumentType.find_by!(name_en: name).code
+
   # A submitted document of `parts` files, each `bytes` long.
   def submit(assignment, name, status, parts: [nil], bytes: 1024)
     document = build(:candidate_document, candidate_assignment: assignment, status_code: status,
-                                          document_type: create(:document_type, name_en: name), **review(status))
+                                          document_type: document_type(name), **review(status))
     document.files = parts.each_with_index.map do |side, index|
       build(:candidate_document_file, candidate_document: document, side_code: side, position: index + 1,
                                       original_filename: "scan-#{index}.pdf", byte_size: bytes)
@@ -123,6 +128,33 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
       expect(names.call("?filter[craft_code]=#{verified_assignment.craft.code}")).to eq(['Ahmed Khan'])
     end
 
+    it 'lists every document type to choose from, by name' do
+      candidates
+
+      names = response.parsed_body.dig('meta', 'document_types').pluck('name')
+      expect(names).to eq(DocumentType.order(:name_en, :code).pluck(:name_en))
+    end
+
+    it 'counts only the chosen document types in the sizes and totals', :aggregate_failures do
+      candidates("?document_type_codes[]=#{type_code('CNIC')}")
+
+      expect(data.pluck('full_name')).to eq(['Ahmed Khan', 'Bilal Raza', 'Zain Ali'])
+      expect(data.first['documents']).to eq('all' => { 'file_count' => 1, 'byte_size' => 1000 },
+                                            'verified' => { 'file_count' => 1, 'byte_size' => 1000 })
+      expect(data.second['documents']['all']).to eq('file_count' => 0, 'byte_size' => 0)
+      expect(response.parsed_body.dig('meta', 'totals', 'all'))
+        .to eq('candidate_count' => 1, 'file_count' => 1, 'byte_size' => 1000)
+    end
+
+    it 'refuses an unknown document type, or one not given as a list', :aggregate_failures do
+      candidates('?document_type_codes[]=no_such_type')
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('document_type_codes')
+
+      candidates("?document_type_codes=#{type_code('CNIC')}")
+      expect(response).to have_http_status(:bad_request)
+    end
+
     it 'refuses an unknown filter or status, or a bad page number', :aggregate_failures do
       candidates('?filter[project_code]=x')
       expect(response).to have_http_status(:bad_request)
@@ -155,6 +187,40 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
                                    'estimated_byte_size' => 3000, 'filter_codes' => ['chosen'])
       expect(AuditEvent.where(action_code: 'candidate_documents_download_requested').sole.metadata)
         .to include('candidate_count' => 1, 'document_set' => 'all', 'candidate_set' => 'with_documents')
+    end
+
+    it 'keeps only the chosen document types, and only candidates who have one', :aggregate_failures do
+      codes = [type_code('Passport'), type_code('CNIC'), " #{type_code('CNIC')} "]
+      ask_for({ document_set: 'all', document_type_codes: codes })
+
+      expect(response).to have_http_status(:created)
+      expect(data.sole).to include('candidate_count' => 2, 'estimated_byte_size' => 8000)
+      download = CandidateDocumentDownload.sole
+      expect(download.document_type_codes).to eq([type_code('Passport'), type_code('CNIC')].sort)
+      expect(data.sole['document_types'])
+        .to match_array(%w[Passport CNIC].map { { 'code' => type_code(it), 'name' => it } })
+      expect(AuditEvent.where(action_code: 'candidate_documents_download_requested').sole.metadata)
+        .to include('document_type_codes' => download.document_type_codes)
+
+      ask_for({ document_set: 'all', document_type_codes: [type_code('CNIC')] })
+      expect(data.sole).to include('candidate_count' => 1, 'estimated_byte_size' => 1000)
+    end
+
+    it 'takes every document type when none is chosen', :aggregate_failures do
+      ask_for({ document_set: 'all', document_type_codes: [] })
+
+      expect(data.sole).to include('document_types' => [], 'estimated_byte_size' => 8000)
+      expect(CandidateDocumentDownload.sole.document_type_codes).to eq([])
+    end
+
+    it 'refuses an unknown document type, or one nobody has', :aggregate_failures do
+      ask_for({ document_set: 'all', document_type_codes: [type_code('CNIC'), 'no_such_type'] })
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body.dig('errors', 0, 'field')).to eq('document_download.document_type_codes')
+
+      ask_for({ document_set: 'all', document_type_codes: [create(:document_type, name_en: 'Gamca medical').code] })
+      expect(error_message).to eq('None of the chosen candidates has documents to download.')
+      expect(CandidateDocumentDownload.count).to eq(0)
     end
 
     it 'keeps ticked candidates to the filtered list, and remembers the craft', :aggregate_failures do
@@ -257,6 +323,21 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
                                                         ])
       expect(download.archive.filename.to_s).to eq("candidate-documents-#{Date.current.iso8601}.zip")
       expect(folder(pending_assignment)).to eq("Bilal Raza_#{pending_assignment.candidate.cnic}")
+    end
+
+    it 'holds only the chosen document types, in the same folders', :aggregate_failures do
+      ask_for({ document_set: 'all', candidate_set: 'everyone', document_type_codes: [type_code('Passport')] })
+      perform_enqueued_jobs(only: Admin::DocumentDownloads::BuildArchiveJob)
+      download = CandidateDocumentDownload.sole
+
+      expect(download).to have_attributes(status: 'ready', file_count: 3)
+      expect(files_in(download.archive.download)).to eq([
+                                                          "#{folder(verified_assignment)}/Passport - page 1.pdf",
+                                                          "#{folder(verified_assignment)}/Passport - page 2.pdf",
+                                                          "#{folder(pending_assignment)}/Passport.pdf"
+                                                        ])
+      expect(folders_in(download.archive.download))
+        .to eq([pending_assignment, verified_assignment, empty_assignment].map { "#{folder(it)}/" }.sort)
     end
 
     it 'holds only verified documents when asked' do
@@ -387,6 +468,20 @@ RSpec.describe 'API V1 Admin document downloads', type: :request do
           .to eq(failed.candidate_ids)
         expect(AuditEvent.where(action_code: 'candidate_documents_download_retried').sole.metadata)
           .to include('retry_of_id' => failed.id, 'candidate_count' => 1)
+      end
+
+      it 'asks again for the same document types, naming them', :aggregate_failures do
+        type = create(:document_type, name_en: 'PCC')
+        failed = create_download(nil, status: 'failed', document_type_codes: [type.code, 'retired_type'])
+
+        retry_download(failed)
+
+        expect(data['document_types']).to eq([{ 'code' => type.code, 'name' => 'PCC' },
+                                              { 'code' => 'retired_type', 'name' => 'retired_type' }])
+        expect(CandidateDocumentDownload.find_by!(public_id: data['id']).document_type_codes)
+          .to eq([type.code, 'retired_type'])
+        expect(AuditEvent.where(action_code: 'candidate_documents_download_retried').sole.metadata)
+          .to include('document_type_codes' => [type.code, 'retired_type'])
       end
 
       it 'accepts an expired or deleted ZIP, even one still marked ready past its time', :aggregate_failures do
