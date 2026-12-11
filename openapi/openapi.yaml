@@ -11091,7 +11091,7 @@ paths:
                   required: [token, platform]
                   properties:
                     token: { type: string, maxLength: 4096 }
-                    platform: { type: string, enum: [android] }
+                    platform: { type: string, enum: [android, ios] }
                     locale: { type: string, enum: [en, ur], description: "The language the app is shown in; pushes use it. Without it, the candidate's saved language." }
       responses:
         '204': { description: Saved }

@@ -34,7 +34,9 @@ module PushNotifications
     end
 
     def deliver(notification)
-      CandidatePushDevice.reachable_for(notification.candidate).find_each do |device|
+      devices = CandidatePushDevice.reachable_for(notification.candidate)
+      # A phone whose platform the server has no SNS application for is skipped.
+      devices.where(platform: Configuration.configured_platforms).find_each do |device|
         send_to(device, notification, content_for(notification, device))
       end
     end
