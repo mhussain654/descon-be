@@ -22,6 +22,9 @@ module Access
       'edit_candidate_cnic' => %w[identity_fields write],
       'view_workflow' => %w[workflow_status read],
       'manage_workflow' => %w[workflow_status write],
+      'view_bulk_stage_updates' => %w[bulk_stage_updates read],
+      # Running a batch also needs manage_workflow, which each candidate's move checks.
+      'bulk_update_workflow_stage' => %w[bulk_stage_updates write],
       'correct_workflow_details' => %w[workflow_corrections write],
       'view_candidate_documents' => %w[documents read],
       'manage_candidate_documents' => %w[documents write],

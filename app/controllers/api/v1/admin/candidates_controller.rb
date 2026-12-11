@@ -25,7 +25,8 @@ module Api
           authorize ::Candidate, :index?, policy_class: ::Admin::CandidatePolicy
 
           scope = policy_scope(::Candidate, policy_scope_class: ::Admin::CandidatePolicy::Scope)
-          query = ::Admin::Candidates::IndexQuery.new(scope: campaign_selection.apply(scope), params:)
+          query = ::Admin::Candidates::IndexQuery.new(scope: campaign_selection.apply(scope), params:,
+                                                      stage_codes: campaign_selection.stage_codes)
           data = query.call.map { |candidate| serialized_candidate(candidate) }
           render_collection(data:, pagination: query.pagination, meta: index_meta(query))
         end

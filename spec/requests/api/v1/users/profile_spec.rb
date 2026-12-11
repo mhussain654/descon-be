@@ -147,6 +147,21 @@ RSpec.describe 'API V1 User Profile', type: :request do
       expect(response.parsed_body.dig('data', 'selected_campaign', 'id')).to eq(campaign.public_id)
     end
 
+    it "gives the working campaign's country stages in order, and none for a campaign with no country" do
+      user.update!(selected_campaign: create(:campaign, country: process_country(:qatar)))
+
+      get '/api/v1/users/profile', headers: headers
+
+      stage_codes = response.parsed_body.dig('data', 'selected_campaign', 'stage_codes')
+      expect(stage_codes.first(2)).to eq(%w[registered documents_pending])
+      expect(stage_codes).to include('qvc_appointment_booked')
+      expect(stage_codes).not_to include('gamca_medical_pending', 'campaign_nomination')
+
+      user.update!(selected_campaign: create(:campaign, :test))
+      get '/api/v1/users/profile', headers: headers
+      expect(response.parsed_body.dig('data', 'selected_campaign', 'stage_codes')).to be_nil
+    end
+
     it 'goes back to all campaigns with an empty value' do
       user.update!(selected_campaign: create(:campaign))
 

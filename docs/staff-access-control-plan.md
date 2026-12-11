@@ -123,6 +123,7 @@ M = manage, D = delete, W = write, R = read, — = none. Developer has M on ever
 | candidate_import | M | W | — |
 | identity_fields | M | W | R |
 | workflow_status | M | W | W |
+| bulk_stage_updates | — | — | — |
 | workflow_corrections | M | — | — |
 | documents | M | W | W |
 | document_approval | M | W | — |
@@ -143,6 +144,8 @@ M = manage, D = delete, W = write, R = read, — = none. Developer has M on ever
 The levels each module allows:
 - audit_log: read only.
 - communication_history: up to write. Nobody deletes history.
+- bulk_stage_updates: read (the page and its history) and write (run a batch). Developer-only
+  at first (docs/bulk-stage-update-plan.md); migration `AddBulkStageUpdatesAccessModule`.
 - Delete means archive everywhere. There are no hard deletes.
 
 Moving existing roles to tiers:

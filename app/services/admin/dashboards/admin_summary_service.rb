@@ -38,7 +38,7 @@ module Admin
       def base_sections(scope)
         {
           candidate_workload: { total_active_candidates: scope.active.count },
-          workflow_stage_queue: Reports::StatusSummaryQuery.call(scope:),
+          workflow_stage_queue: Reports::StatusSummaryQuery.call(scope:, stage_codes: @campaign_selection&.stage_codes),
           conversion_funnel: Reports::ConversionQuery.call(scope:),
           average_stage_duration_days: Reports::AverageStageDurationQuery.call(scope:),
           upcoming_activities: Reports::UpcomingActivitiesQuery.call(scope:),

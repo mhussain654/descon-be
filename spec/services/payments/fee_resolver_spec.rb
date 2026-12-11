@@ -57,4 +57,23 @@ RSpec.describe Payments::FeeResolver do
 
     expect(described_class.amount(later)).to eq(BigDecimal('26800'))
   end
+
+  describe '.amounts_by_assignment' do
+    it 'gives each assignment its fee and voucher amount, marking a fee of its own' do
+      OnboardingFeeSetting.current.update!(amount: '26800', kuickpay_voucher_fee: '60')
+      own = create(:candidate_assignment, onboarding_fee_amount: '20000')
+      billed = create(:candidate_assignment)
+      create(:payment, candidate_assignment: billed, amount: '24060', kuickpay_fee_amount: '60',
+                       status_code: 'checkout_pending', checkout_expires_at: 10.minutes.from_now)
+
+      amounts = described_class.amounts_by_assignment([assignment, own, billed])
+
+      expect(amounts.fetch(assignment.id)).to eq(fee_amount: BigDecimal('26800'), voucher_amount: BigDecimal('26860'),
+                                                 own_fee: false)
+      expect(amounts.fetch(own.id)).to eq(fee_amount: BigDecimal('20000'), voucher_amount: BigDecimal('20060'),
+                                          own_fee: true)
+      expect(amounts.fetch(billed.id)).to eq(fee_amount: BigDecimal('24000'), voucher_amount: BigDecimal('24060'),
+                                             own_fee: true)
+    end
+  end
 end

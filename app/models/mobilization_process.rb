@@ -41,6 +41,21 @@ class MobilizationProcess < ApplicationRecord
     active.find_by(country_id: country&.id) || active.find_by(country_id: nil)
   end
 
+  # The processes `country`'s candidates can be on: its active process and any
+  # retired version somebody is still on -- else, when the country has no
+  # process of its own, the common one's.
+  def self.for_country(country)
+    in_use = active.or(where(id: CandidateAssignment.select(:mobilization_process_id)))
+    own = in_use.where(country_id: country.id)
+    own.exists? ? own : in_use.where(country_id: nil)
+  end
+
+  # The stage codes of those processes in catalog order, without retired stages.
+  def self.stage_codes_for(country)
+    stage_ids = MobilizationProcessStage.where(mobilization_process: for_country(country)).select(:workflow_stage_id)
+    WorkflowStage.where(id: stage_ids).where.not(code: WorkflowStage::RETIRED_CODES).order(:position).pluck(:code)
+  end
+
   def published? = status_in_database.present? && status_in_database != 'draft'
 
   def common? = country_id.nil?

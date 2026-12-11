@@ -21,6 +21,18 @@ module Admin
 
     def all_campaigns? = campaign.nil?
 
+    # The country whose stages lists show, or nil (every stage) under all
+    # campaigns or a campaign with no country (the Test campaign).
+    def country = campaign&.country
+
+    # The stages of the working campaign's country (MobilizationProcess.for_country),
+    # or nil for every stage.
+    def stage_codes
+      return @stage_codes if defined?(@stage_codes)
+
+      @stage_codes = country && ::MobilizationProcess.stage_codes_for(country)
+    end
+
     def apply(scope)
       selected = if all_campaigns?
                    scope.where.not(id: candidate_ids_in(test_campaign_ids))

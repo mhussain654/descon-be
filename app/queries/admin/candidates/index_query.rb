@@ -20,10 +20,13 @@ module Admin
       }.freeze
       attr_reader :pagination, :applied_filters
 
-      def initialize(scope:, params:)
+      # `stage_codes`: the stages the summary lists (the working campaign's
+      # country, Admin::CampaignSelection#stage_codes); nil lists every stage.
+      def initialize(scope:, params:, stage_codes: nil)
         super()
         @scope = scope
         @params = params
+        @stage_codes = stage_codes
         @pagination = {}
         @applied_filters = {}
       end
@@ -54,8 +57,8 @@ module Admin
         WorkflowStage::CANONICAL_STAGES.filter_map do |stage|
           code = stage.fetch(:code)
           count = counts.fetch(code, 0)
-          # A retired stage only shows while somebody is still at it.
-          { code:, count: } unless WorkflowStage::RETIRED_CODES.include?(code) && count.zero?
+          # A retired stage, or one outside the campaign's country, only shows while somebody is at it.
+          { code:, count: } if count.positive? || listed_stage?(code)
         end
       end
 
@@ -70,6 +73,12 @@ module Admin
       end
 
       private
+
+      def listed_stage?(code)
+        return false if WorkflowStage::RETIRED_CODES.include?(code)
+
+        @stage_codes.nil? || @stage_codes.include?(code)
+      end
 
       def preloaded_scope
         CurrentAssignmentScope.call(scope: @scope)

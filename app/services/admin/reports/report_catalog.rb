@@ -9,14 +9,17 @@ module Admin
     class ReportCatalog
       # Each report is narrowed by the dashboards' own filters (country,
       # project, craft and registered date range, see DashboardFilterResolution),
-      # so a report can cover one import batch.
+      # so a report can cover one import batch. The status summary lists only
+      # the working campaign's country's stages (CampaignSelection#stage_codes).
       HANDLERS = {
-        'status_summary' => ->(_params, scope) { StatusSummaryQuery.call(scope:) },
-        'mobilization' => ->(_params, scope) { MobilizationQuery.call(scope:) },
-        'craft_summary' => ->(_params, scope) { CraftSummaryQuery.call(scope:) },
-        'outcome_tracking' => ->(_params, scope) { OutcomeTrackingQuery.call(scope:) },
-        'conversion' => ->(_params, scope) { ConversionQuery.call(scope:) },
-        'trend' => lambda { |params, scope|
+        'status_summary' => lambda { |scope:, campaign_selection:, **|
+          StatusSummaryQuery.call(scope:, stage_codes: campaign_selection&.stage_codes)
+        },
+        'mobilization' => ->(scope:, **) { MobilizationQuery.call(scope:) },
+        'craft_summary' => ->(scope:, **) { CraftSummaryQuery.call(scope:) },
+        'outcome_tracking' => ->(scope:, **) { OutcomeTrackingQuery.call(scope:) },
+        'conversion' => ->(scope:, **) { ConversionQuery.call(scope:) },
+        'trend' => lambda { |params:, scope:, **|
           TrendQuery.call(scope:, granularity: params[:granularity].presence || 'monthly')
         }
       }.freeze
@@ -26,7 +29,7 @@ module Admin
         handler = HANDLERS[report_type]
         raise InvalidQueryParameterError.new(field: 'report_type') if handler.blank?
 
-        handler.call(params, DashboardFilterResolution.call(params:, campaign_selection:))
+        handler.call(params:, scope: DashboardFilterResolution.call(params:, campaign_selection:), campaign_selection:)
       end
     end
   end

@@ -29,6 +29,10 @@ class AccessModule < ApplicationRecord
       defaults: { super_user: 'manage', business_unit_admin: 'write', executive: 'read' } },
     { code: 'workflow_status', allowed_levels: %w[read write manage],
       defaults: { super_user: 'manage', business_unit_admin: 'write', executive: 'write' } },
+    # Moving many candidates at one stage to their next stage at once: read
+    # sees the page and its history, write runs a batch. Developer-only until a
+    # developer hands it on.
+    { code: 'bulk_stage_updates', allowed_levels: %w[read write], defaults: {} },
     { code: 'workflow_corrections', allowed_levels: %w[read write manage],
       defaults: { super_user: 'manage' } },
     { code: 'documents', allowed_levels: %w[read write manage],

@@ -192,6 +192,10 @@ Rails.application.routes.draw do
           resource :access, only: :create, controller: :document_download_accesses
           resource :retry, only: :create, controller: :document_download_retries
         end
+        resources :bulk_stage_updates, only: %i[index show create] do
+          get :candidates, on: :collection, to: 'bulk_stage_update_candidates#index'
+          post :preview, on: :collection, to: 'bulk_stage_update_previews#create'
+        end
         resources :sms_contact_groups, only: %i[index create update destroy] do
           resources :members, only: :destroy, controller: :sms_contact_group_members
         end

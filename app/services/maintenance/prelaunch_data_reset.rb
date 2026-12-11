@@ -33,7 +33,7 @@ module Maintenance
       candidate_workflow_events candidate_otp_challenges candidate_sessions candidate_refresh_tokens
       candidate_sms_deliveries candidate_notifications candidate_push_devices app_announcements communications
       candidate_ai_calls candidate_ai_call_events candidate_ai_call_transcripts bulk_call_batches bulk_call_batch_items
-      candidate_import_batches candidate_import_row_results
+      bulk_stage_updates bulk_stage_update_items candidate_import_batches candidate_import_row_results
       payments payment_events payment_reconciliation_runs payment_reconciliation_findings
       audit_events idempotency_keys
       authentication_events sessions refresh_tokens

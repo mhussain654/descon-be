@@ -14,8 +14,21 @@ module Users
         role: @user.role,
         permissions: @user.effective_permission_codes,
         photo_url: ::Users::ProfilePhotos::UrlBuilder.call(user: @user),
-        selected_campaign: @user.selected_campaign && ::Admin::CampaignSerializer.new(@user.selected_campaign).as_json
+        selected_campaign:
       }
+    end
+
+    private
+
+    # The working campaign, with the stages of its country's process
+    # (`stage_codes`, in order; nil for a campaign with no country) so every
+    # stage list and filter shows only those.
+    def selected_campaign
+      campaign = @user.selected_campaign
+      return if campaign.nil?
+
+      stage_codes = campaign.country && ::MobilizationProcess.stage_codes_for(campaign.country)
+      ::Admin::CampaignSerializer.new(campaign).as_json.merge(stage_codes:)
     end
   end
 end

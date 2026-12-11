@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -237,6 +237,50 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100000) do
     t.index ["public_id"], name: "index_bulk_sms_batches_on_public_id", unique: true
     t.check_constraint "audience::text = ANY (ARRAY['candidates'::character varying::text, 'contacts'::character varying::text])", name: "bulk_sms_batches_audience_values"
     t.check_constraint "requested_limit > 0 AND selected_count > 0 AND send_interval_seconds > 0", name: "bulk_sms_batches_counts_positive"
+  end
+
+  create_table "bulk_stage_update_items", force: :cascade do |t|
+    t.bigint "bulk_stage_update_id", null: false
+    t.bigint "candidate_id", null: false
+    t.bigint "candidate_assignment_id", null: false
+    t.integer "position", null: false
+    t.string "status", default: "queued", null: false
+    t.string "skip_reason"
+    t.datetime "processed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bulk_stage_update_id", "candidate_id"], name: "index_bulk_stage_update_items_on_batch_candidate", unique: true
+    t.index ["bulk_stage_update_id", "position"], name: "index_bulk_stage_update_items_on_batch_position"
+    t.index ["candidate_assignment_id"], name: "index_bulk_stage_update_items_on_candidate_assignment_id"
+    t.index ["candidate_id"], name: "index_bulk_stage_update_items_on_candidate_id"
+    t.check_constraint "(status::text = 'skipped'::text) = (skip_reason IS NOT NULL)", name: "bulk_stage_update_items_skip_reason"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying::text, 'moved'::character varying::text, 'skipped'::character varying::text])", name: "bulk_stage_update_items_status"
+  end
+
+  create_table "bulk_stage_updates", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.bigint "created_by_id", null: false
+    t.bigint "campaign_id"
+    t.string "from_stage_code", null: false
+    t.string "to_stage_code", null: false
+    t.jsonb "evidence", default: {}, null: false
+    t.text "note"
+    t.string "status", default: "queued", null: false
+    t.integer "candidate_count", null: false
+    t.integer "moved_count", default: 0, null: false
+    t.integer "skipped_count", default: 0, null: false
+    t.string "request_id", null: false
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campaign_id"], name: "index_bulk_stage_updates_on_campaign_id"
+    t.index ["created_at"], name: "index_bulk_stage_updates_on_created_at"
+    t.index ["created_by_id"], name: "index_bulk_stage_updates_on_created_by_id"
+    t.index ["public_id"], name: "index_bulk_stage_updates_on_public_id", unique: true
+    t.check_constraint "candidate_count >= 1 AND candidate_count <= 100", name: "bulk_stage_updates_candidate_count"
+    t.check_constraint "moved_count >= 0 AND skipped_count >= 0 AND (moved_count + skipped_count) <= candidate_count", name: "bulk_stage_updates_counts"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying::text, 'running'::character varying::text, 'completed'::character varying::text])", name: "bulk_stage_updates_status"
   end
 
   create_table "campaigns", force: :cascade do |t|
@@ -1720,6 +1764,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_100000) do
   add_foreign_key "bulk_call_batches", "robocall_voices"
   add_foreign_key "bulk_call_batches", "users", column: "created_by_id"
   add_foreign_key "bulk_sms_batches", "users", column: "created_by_id"
+  add_foreign_key "bulk_stage_update_items", "bulk_stage_updates"
+  add_foreign_key "bulk_stage_update_items", "candidate_assignments"
+  add_foreign_key "bulk_stage_update_items", "candidates"
+  add_foreign_key "bulk_stage_updates", "campaigns", on_delete: :nullify
+  add_foreign_key "bulk_stage_updates", "users", column: "created_by_id"
   add_foreign_key "campaigns", "countries"
   add_foreign_key "campaigns", "users", column: "created_by_id"
   add_foreign_key "candidate_ai_call_events", "candidate_ai_calls"

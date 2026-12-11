@@ -54,6 +54,17 @@ RSpec.describe 'API V1 Admin Reports', type: :request do
       expect(response.parsed_body['data']).to be_an(Array)
     end
 
+    it "lists only the working campaign's country stages in the status summary" do
+      mps = create(:user, role: 'business_unit_admin')
+      mps.update!(selected_campaign: create(:campaign, country: process_country(:qatar)))
+
+      get '/api/v1/admin/reports/status_summary', headers: auth_headers(mps)
+
+      codes = response.parsed_body['data'].pluck('code')
+      expect(codes).to include('qvc_appointment_booked')
+      expect(codes).not_to include('gamca_medical_pending', 'e_number_requested')
+    end
+
     it 'narrows a report to one import batch by registered date and country' do
       mps = create(:user, role: 'business_unit_admin')
       country = create(:country)

@@ -20,6 +20,28 @@ RSpec.describe MobilizationProcess, type: :model do
     expect(described_class.resolve_for(nil)).to be_common
   end
 
+  it "gives a country's processes and stages: its own, else the common one's, without retired stages" do
+    saudi = described_class.stage_codes_for(process_country(:saudi_arabia))
+
+    expect(described_class.for_country(process_country(:qatar)).pluck(:code)).to eq(['qatar_mobilization'])
+    expect(described_class.for_country(create(:country)).pluck(:code)).to eq(['common_mobilization'])
+    expect(saudi).to include('gamca_medical_pending', 'e_number_requested')
+    expect(saudi).not_to include('qvc_appointment_booked', 'medical_appointment', 'campaign_nomination')
+  end
+
+  it 'counts a retired version only while somebody is still on it' do
+    country = create(:country)
+    first = draft_process(code: 'own_process', country:).tap(&:publish!)
+    second = described_class.create!(code: 'own_process', version: 2, country:)
+    second.stages.create!(workflow_stage: stage('registered'), position: 1, action_type: 'none')
+    second.stages.create!(workflow_stage: stage('verified'), position: 2, action_type: 'none')
+    second.publish!
+
+    expect(described_class.for_country(country)).to contain_exactly(second)
+    create(:candidate_assignment, country:, mobilization_process: first, current_workflow_stage: stage('registered'))
+    expect(described_class.for_country(country)).to contain_exactly(first, second)
+  end
+
   it 'publishes a draft and retires the previously active version for the same country' do
     country = create(:country)
     first = draft_process(country:)
