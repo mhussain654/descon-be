@@ -12,6 +12,7 @@ module Access
   module PermissionMap
     LEVEL_BY_CODE = {
       'manage_staff_users' => %w[staff_users write],
+      'change_staff_passwords' => %w[staff_passwords write],
       'view_team_access' => %w[team_assignments read],
       'manage_team_access' => %w[team_assignments write],
       'manage_roles_permissions' => %w[staff_users manage],

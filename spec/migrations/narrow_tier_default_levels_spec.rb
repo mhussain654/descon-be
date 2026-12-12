@@ -6,7 +6,10 @@ require Rails.root.join('db/migrate/20261210150000_narrow_tier_default_levels')
 RSpec.describe NarrowTierDefaultLevels do
   subject(:migration) { described_class.new }
 
-  before { ActiveRecord::Migration.suppress_messages { migration.down } }
+  before do
+    ensure_staff_authorization_reference_data!
+    ActiveRecord::Migration.suppress_messages { migration.down }
+  end
 
   def run(direction) = ActiveRecord::Migration.suppress_messages { migration.public_send(direction) }
 

@@ -4,6 +4,7 @@ ur:
       dashboard: "ڈیش بورڈ"
       campaigns: "مہمات"
       staff_users: "اسٹاف صارفین"
+      staff_passwords: "اسٹاف کے پاس ورڈ"
       team_assignments: "ٹیم کی ذمہ داریاں"
       candidates: "امیدوار"
       candidate_import: "امیدواروں کی درآمد"
@@ -39,6 +40,7 @@ ur:
       developer: "ڈویلپر"
     permissions:
       manage_staff_users: "اسٹاف صارفین کا انتظام"
+      change_staff_passwords: "اسٹاف کے پاس ورڈ تبدیل کرنا"
       manage_roles_permissions: "کرداروں اور اجازتوں کا انتظام"
       manage_candidates: "امیدواروں کا انتظام"
       manage_candidate_assignments: "امیدواروں کی اسائنمنٹس کا انتظام"

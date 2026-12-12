@@ -118,6 +118,7 @@ M = manage, D = delete, W = write, R = read, — = none. Developer has M on ever
 | dashboard | M | R | R |
 | campaigns | M | W | R |
 | staff_users | M | R | — |
+| staff_passwords | — | — | — |
 | team_assignments | M | W | — |
 | candidates | M | W | W |
 | candidate_import | M | W | — |
@@ -146,6 +147,8 @@ The levels each module allows:
 - communication_history: up to write. Nobody deletes history.
 - bulk_stage_updates: read (the page and its history) and write (run a batch). Developer-only
   at first (docs/bulk-stage-update-plan.md); migration `AddBulkStageUpdatesAccessModule`.
+- staff_passwords: write (set a new password for somebody else; also takes staff_users at
+  write). Developer-only at first; migration `AddStaffPasswordsAccessModule`.
 - Delete means archive everywhere. There are no hard deletes.
 
 Moving existing roles to tiers:

@@ -41,6 +41,13 @@ RSpec.describe Access::RoleDefaults do
       end
     end
 
+    it 'keeps changing staff passwords with the developer until one hands it on' do
+      expect(described_class.levels_for('developer')['staff_passwords']).to eq('write')
+      %w[super_user business_unit_admin executive].each do |role_code|
+        expect(described_class.levels_for(role_code)).not_to have_key('staff_passwords')
+      end
+    end
+
     it 'gives a role it does not know nothing' do
       expect(described_class.levels_for('visitor')).to eq({})
       expect(described_class.levels_for('hr')).to eq({})

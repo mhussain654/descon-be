@@ -597,6 +597,22 @@ components:
               type: string
               enum: [active, suspended]
       required: [user]
+    UserPasswordChangeRequest:
+      type: object
+      properties:
+        user:
+          type: object
+          required: [password, password_confirmation]
+          properties:
+            password:
+              type: string
+              format: password
+              minLength: 12
+              maxLength: 128
+            password_confirmation:
+              type: string
+              format: password
+      required: [user]
     UserInvitationAcceptanceRequest:
       type: object
       properties:
@@ -18887,6 +18903,95 @@ paths:
                         message: آخری فعال ایڈمن صارف کو معطل یا تنزلی نہیں دی جا سکتی۔
                     request_id: 18cfaad5-879a-466f-91cf-863f00ea6fed
                     timestamp: '2026-08-25T11:05:00Z'
+  /api/v1/users/{user_id}/password:
+    patch:
+      summary: Set a new password for another staff user
+      description: >-
+        Sets the password of a staff user at or below the caller's own rank, revokes all their sessions and lifts a
+        lock from too many wrong passwords. Audited as `staff_user_password_changed`, without the password. Requires
+        `manage_staff_users` and `change_staff_passwords` (the `staff_passwords` module, developer-only until a
+        developer hands it on). Refused for the caller's own account (403), and for developer accounts and people
+        who have not accepted their invitation yet (422).
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Public UUID of the target staff user.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPasswordChangeRequest'
+            examples:
+              changePassword:
+                value:
+                  user:
+                    password: NewPassword123!
+                    password_confirmation: NewPassword123!
+      responses:
+        '200':
+          description: Password changed and the staff user signed out everywhere
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                passwordChanged:
+                  value:
+                    data:
+                      user:
+                        id: 84de12f9-27cf-44e5-a8eb-9ca8ac05c572
+                        email: staff@example.com
+                        role: executive
+                        staff_state: active
+                        active: true
+                        created_at: '2026-08-25T11:00:00Z'
+                      message: Password changed. They are signed out everywhere and can sign in with the new password.
+                    meta:
+                      request_id: 18cfaad5-879a-466f-91cf-863f00ea6fed
+                      timestamp: '2026-12-12T11:05:00Z'
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Lacks manage_staff_users or change_staff_passwords, is inactive, or the target is the caller
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: No such staff user at or below the caller's rank
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: Password too short, not matching its confirmation, or an account whose password cannot be set here
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                tooShort:
+                  value:
+                    errors:
+                      - code: validation_failed
+                        field: password
+                        message: is too short (minimum is 12 characters)
+                    request_id: 18cfaad5-879a-466f-91cf-863f00ea6fed
+                    timestamp: '2026-12-12T11:05:00Z'
   /api/v1/user_invitation:
     patch:
       summary: Accept a staff invitation

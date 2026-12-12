@@ -19,6 +19,9 @@ class AccessModule < ApplicationRecord
       defaults: { super_user: 'manage', business_unit_admin: 'write', executive: 'read' } },
     { code: 'staff_users', allowed_levels: %w[read write manage],
       defaults: { super_user: 'manage', business_unit_admin: 'read' } },
+    # Setting a new password for somebody else. Developer-only until a developer
+    # hands it on; it also takes staff_users at write, which reaches the person.
+    { code: 'staff_passwords', allowed_levels: %w[write], defaults: {} },
     { code: 'team_assignments', allowed_levels: %w[read write manage],
       defaults: { super_user: 'manage', business_unit_admin: 'write' } },
     { code: 'candidates', allowed_levels: %w[read write delete manage],

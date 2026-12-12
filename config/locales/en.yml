@@ -34,6 +34,7 @@ en:
       dashboard: "Dashboard"
       campaigns: "Campaigns"
       staff_users: "Staff users"
+      staff_passwords: "Staff passwords"
       team_assignments: "Team assignments"
       candidates: "Candidates"
       candidate_import: "Candidate import"
@@ -69,6 +70,7 @@ en:
       developer: "Developer"
     permissions:
       manage_staff_users: "Manage staff users"
+      change_staff_passwords: "Change staff passwords"
       manage_roles_permissions: "Manage roles and permissions"
       manage_candidates: "Manage candidates"
       manage_candidate_assignments: "Manage candidate assignments"

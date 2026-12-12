@@ -10,7 +10,10 @@ RSpec.describe SplitContactSmsAndBackupsAccessModules do
   let(:system_logs) { AccessModule.find_by!(code: 'system_logs') }
   let(:developer) { create(:user, role: Role::DEVELOPER) }
 
-  before { ActiveRecord::Migration.suppress_messages { migration.down } }
+  before do
+    ensure_staff_authorization_reference_data!
+    ActiveRecord::Migration.suppress_messages { migration.down }
+  end
 
   def run_up = ActiveRecord::Migration.suppress_messages { migration.up }
 

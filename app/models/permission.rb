@@ -9,6 +9,7 @@ class Permission < ApplicationRecord
 
   SYSTEM_PERMISSIONS = [
     { code: 'manage_staff_users' },
+    { code: 'change_staff_passwords' },
     { code: 'view_team_access' },
     { code: 'manage_team_access' },
     { code: 'manage_roles_permissions' },

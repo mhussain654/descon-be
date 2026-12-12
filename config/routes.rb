@@ -234,7 +234,9 @@ Rails.application.routes.draw do
         end
       end
 
-      resources :users, only: %i[index create update]
+      resources :users, only: %i[index create update] do
+        resource :password, only: :update, controller: 'users/passwords'
+      end
       resource :user_invitation, only: :update
 
       namespace :payments do

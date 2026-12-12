@@ -13,6 +13,12 @@ class UserPolicy < ApplicationPolicy
     permission_granted?('manage_staff_users')
   end
 
+  # Setting somebody else's password. Never their own: that would let anyone
+  # holding an open session lock the owner out.
+  def change_password?
+    permission_granted?('manage_staff_users') && permission_granted?('change_staff_passwords') && !self_record?
+  end
+
   def show?
     staff_authenticated? && self_record?
   end

@@ -251,6 +251,7 @@ en:
       invitation_created: "Staff user invited successfully."
       created: "Staff account created. They can sign in now with the password you set."
       updated: "Staff user updated successfully."
+      password_changed: "Password changed. They are signed out everywhere and can sign in with the new password."
       invitation_accepted: "Invitation accepted. You can now sign in."
       mailer:
         subject: "Set up your MPS Connect staff account"
