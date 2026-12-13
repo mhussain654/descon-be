@@ -51,7 +51,7 @@ RSpec.describe 'API V1 Admin Candidate Campaigns', type: :request do
 
       post '/api/v1/admin/campaigns',
            params: { campaign: { country_code: 'oman_campaign', start_date: '2026-11-26' } },
-           headers: auth_headers(create(:user, role: 'executive'))
+           headers: auth_headers(create(:user, role: 'business_unit_admin'))
 
       expect(response).to have_http_status(:created)
       expect(response.parsed_body.fetch('data'))
@@ -65,14 +65,14 @@ RSpec.describe 'API V1 Admin Candidate Campaigns', type: :request do
 
       post '/api/v1/admin/campaigns',
            params: { campaign: { country_code: 'uae_campaign', name: 'Electricians' } },
-           headers: auth_headers(create(:user, role: 'executive'))
+           headers: auth_headers(create(:user, role: 'business_unit_admin'))
 
       expect(response.parsed_body.fetch('data')).to include('name' => 'Electricians',
                                                             'code' => "#{Date.current.iso8601}-UAE_CAMPAIGN")
     end
 
     it 'refuses an unknown country or a malformed date' do
-      headers = auth_headers(create(:user, role: 'executive'))
+      headers = auth_headers(create(:user, role: 'business_unit_admin'))
       create(:country, code: 'kuwait_campaign')
 
       post '/api/v1/admin/campaigns', params: { campaign: { country_code: 'nowhere' } }, headers: headers
@@ -83,9 +83,9 @@ RSpec.describe 'API V1 Admin Candidate Campaigns', type: :request do
       expect(response.parsed_body.dig('errors', 0, 'field')).to eq('campaign.start_date')
     end
 
-    it 'forbids staff who cannot manage candidates' do
+    it 'forbids staff who cannot create campaigns, such as Executives' do
       post '/api/v1/admin/campaigns', params: { campaign: { country_code: 'qatar' } },
-                                      headers: auth_headers(create_staff_without('manage_candidates'))
+                                      headers: auth_headers(create(:user, role: 'executive'))
 
       expect(response).to have_http_status(:forbidden)
     end

@@ -13,6 +13,8 @@ module Users
         email: @user.email,
         role: @user.role,
         permissions: @user.effective_permission_codes,
+        # Whether documents need an approver's final decision (App Settings switch).
+        document_approval_enabled: ::AppFeatureSetting.enabled?(:document_approval),
         photo_url: ::Users::ProfilePhotos::UrlBuilder.call(user: @user),
         selected_campaign:
       }

@@ -40,14 +40,15 @@ module Admin
       ) + MAX(CASE WHEN current_bank_details.status_code = 'verified' THEN 1 ELSE 0 END)
     SQL
     EXPIRED_PCC_COUNT_SQL = <<~SQL.squish.freeze
-      SUM(
-        CASE
-          WHEN document_types.code = '#{CandidateDocument::PCC_REQUIREMENT_CODE}'
-            AND candidate_documents.expires_on < CURRENT_DATE
-          THEN 1
-          ELSE 0
-        END
-      )
+      COUNT(*) FILTER (WHERE document_types.code = '#{CandidateDocument::PCC_REQUIREMENT_CODE}'
+        AND candidate_documents.expires_on < CURRENT_DATE)
+    SQL
+
+    # Two-step approval: documents, optional ones too, and bank details nobody has marked ready yet.
+    AWAITING_CHECK_COUNT_SQL = <<~SQL.squish.freeze
+      COUNT(*) FILTER (WHERE candidate_documents.status_code = 'under_verification'
+        AND candidate_documents.checked_at IS NULL AND candidate_documents.superseded_at IS NULL)
+        + COUNT(*) FILTER (WHERE current_bank_details.status_code = 'submitted' AND current_bank_details.checked_at IS NULL)
     SQL
 
     CURRENT_BANK_DETAILS_JOIN = <<~SQL.squish.freeze
@@ -87,6 +88,7 @@ module Admin
         'verified' => "(#{REQUIRED_TOTAL_SQL} > 0 AND #{VERIFIED_REQUIRED_COUNT_SQL} = #{REQUIRED_TOTAL_SQL})",
         'partially_reviewed' => partial_review_clause,
         'pending_review' => pending_review_clause,
+        'awaiting_check' => "(#{AWAITING_CHECK_COUNT_SQL} > 0)",
         'expired_pcc' => "(#{EXPIRED_PCC_COUNT_SQL} > 0)",
         'near_expiry_pcc' => "(#{near_expiry_pcc_count_sql} > 0)"
       }.fetch(status) { raise InvalidQueryParameterError.new(field: 'filter.status') }

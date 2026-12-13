@@ -81,6 +81,32 @@ RSpec.describe 'Training videos', type: :request do
                             action_code: 'training_video_deleted')).to exist
   end
 
+  it 'edits a title, description and order; publishing needs the manage level' do
+    admin = create(:user, role: 'super_user')
+    post '/api/v1/admin/training_videos',
+         params: { training_video: { title_en: 'Airport', title_ur: 'ہوائی اڈہ',
+                                     file: uploaded_blob(admin).signed_id } },
+         headers: staff_headers(admin)
+    path = "/api/v1/admin/training_videos/#{response.parsed_body.dig('data', 'id')}"
+    editor = create(:user, role: 'executive')
+    patch path, params: { training_video: { title_en: 'X' } }, headers: staff_headers(editor)
+    expect(response).to have_http_status(:forbidden)
+    UserModuleLevel.create!(user: editor, access_module: AccessModule.find_by!(code: 'training_videos'),
+                            level: 'write', granted_by: admin)
+
+    changes = { title_en: 'Airport guide', description_en: 'Before you fly', position: 3 }
+    patch path, params: { training_video: changes }, headers: staff_headers(editor)
+    expect(response.parsed_body['data']).to include('title_en' => 'Airport guide', 'position' => 3,
+                                                    'description_en' => 'Before you fly')
+    expect(AuditEvent.where(action_code: 'training_video_updated').last.metadata['changed'])
+      .to contain_exactly('title_en', 'description_en', 'position')
+
+    patch path, params: { training_video: { published: true } }, headers: staff_headers(editor)
+    expect(response).to have_http_status(:forbidden)
+    patch path, params: { training_video: { title_en: '' } }, headers: staff_headers(editor)
+    expect(response).to have_http_status(:unprocessable_content)
+  end
+
   it 'issues a bounded direct upload ticket to authorized staff' do
     admin = create(:user, role: 'super_user')
     post '/api/v1/admin/training_videos/upload',

@@ -15,6 +15,16 @@ RSpec.describe Admin::TrainingVideoPolicy do
     end
   end
 
+  it 'lets someone given only the write level edit, but not upload, publish or delete' do
+    editor = create(:user, role: 'executive')
+    UserModuleLevel.create!(user: editor, access_module: AccessModule.find_by!(code: 'training_videos'),
+                            level: 'write', granted_by: create(:user, role: 'developer'))
+    policy = described_class.new(editor.reload, TrainingVideo)
+
+    expect([policy.index?, policy.update?]).to all(be(true))
+    expect([policy.create?, policy.publish?, policy.destroy?]).to all(be(false))
+  end
+
   describe 'Scope' do
     it 'returns every video to authorized staff and none to others' do
       admin = create(:user, role: 'super_user')

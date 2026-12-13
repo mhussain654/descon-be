@@ -8,31 +8,31 @@ RSpec.describe Admin::CandidateImportPolicy do
   end
 
   describe '#create?' do
-    it 'allows only staff with the active manage_candidates permission' do
-      hr_user = create(:user, role: 'executive')
+    it 'allows only staff with the active import_candidates permission' do
+      mps = create(:user, role: 'business_unit_admin')
       admin = create(:user, role: 'super_user')
-      deactivate_module_for!('manage_candidates')
+      deactivate_module_for!('import_candidates')
 
-      expect(described_class.new(hr_user, :candidate_import).create?).to be(false)
+      expect(described_class.new(mps, :candidate_import).create?).to be(false)
       expect(described_class.new(admin, :candidate_import).create?).to be(false)
     end
 
     it 'denies inactive users and inactive roles' do
-      actor = create(:user, role: 'executive')
+      actor = create(:user, role: 'business_unit_admin')
       actor.update!(active: false)
       expect(described_class.new(actor, :candidate_import).create?).to be(false)
 
-      actor = create(:user, role: 'executive')
+      actor = create(:user, role: 'business_unit_admin')
       actor.staff_role.update!(active: false)
       expect(described_class.new(actor, :candidate_import).create?).to be(false)
     end
 
-    it 'allows roles that currently have manage_candidates permission' do
-      %w[admin hr mps].each do |role|
+    it 'allows roles that import candidates by default, which Executives do not' do
+      %w[admin mps].each do |role|
         expect(described_class.new(create_staff_persona(role), :candidate_import).create?).to be(true)
       end
 
-      %w[finance management].each do |role|
+      %w[hr finance management].each do |role|
         expect(described_class.new(create_staff_persona(role), :candidate_import).create?).to be(false)
       end
     end

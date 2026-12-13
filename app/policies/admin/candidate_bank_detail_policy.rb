@@ -10,13 +10,25 @@ module Admin
       view_unmasked?
     end
 
-    # Reviewing needs the proof and the full account number, so the same permission.
-    def review?
+    # The final decision: managing payments or, while two-step approval is on, approving documents.
+    def verify?
+      permission_granted?('manage_payments') || document_approver?
+    end
+
+    # Rejecting, with a reason, belongs to either step, as for a document.
+    def reject?
       view_unmasked?
     end
 
+    # Marking them ready for approval.
+    def check?
+      document_checker?
+    end
+
+    # Reviewing means comparing the full account number with the proof, so
+    # whoever marks bank details ready sees both. Each full view is audited.
     def view_unmasked?
-      permission_granted?('manage_payments')
+      permission_granted?('manage_payments') || document_checker?
     end
 
     def view_masked?

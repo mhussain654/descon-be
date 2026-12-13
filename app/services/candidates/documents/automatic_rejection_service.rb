@@ -14,6 +14,7 @@ module Candidates
     # with (Admin::DocumentReviews::DecisionService). Never rejects the same
     # requirement automatically twice in a row: if the next upload fails the check
     # too, it goes to staff, so a genuine but unusual document is never stuck.
+    # Nor one staff have already marked ready for approval.
     class AutomaticRejectionService < ApplicationService
       REJECTABLE_STATUSES = %w[uploaded under_verification].freeze
       REJECTED_IDENTITY_RESULTS = %w[other_text no_text].freeze
@@ -41,7 +42,8 @@ module Candidates
       private
 
       def rejectable?(document)
-        document.present? && REJECTABLE_STATUSES.include?(document.status_code) && !previous_version_rejected?(document)
+        document.present? && REJECTABLE_STATUSES.include?(document.status_code) && document.checked_at.nil? &&
+          !previous_version_rejected?(document)
       end
 
       def previous_version_rejected?(document)

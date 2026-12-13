@@ -72,7 +72,15 @@ module Admin
           { code: 'failed_payment', count: failed_payment_count },
           { code: 'overdue_qvc', count: pending_actions.fetch(:overdue_qvc_count) },
           { code: 'callback_required', count: pending_actions.fetch(:callback_required_count) }
-        ]
+        ] + ready_for_approval
+      end
+
+      # Only while two-step document approval is on.
+      def ready_for_approval
+        return [] unless AppFeatureSetting.enabled?(:document_approval)
+
+        count = DocumentApprovals::ReadyQuery.new(scope: filtered_scope).count
+        [{ code: 'documents_ready_for_approval', count: }]
       end
     end
   end

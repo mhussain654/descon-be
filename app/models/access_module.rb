@@ -42,6 +42,9 @@ class AccessModule < ApplicationRecord
       defaults: { super_user: 'manage', business_unit_admin: 'write', executive: 'write' } },
     { code: 'document_approval', allowed_levels: %w[read write manage],
       defaults: { super_user: 'manage', business_unit_admin: 'write' } },
+    # "Approve N candidates" on the Ready for approval list. Super User only at
+    # first; it can be handed to Business Unit Admins later.
+    { code: 'bulk_document_approval', allowed_levels: %w[write], defaults: { super_user: 'write' } },
     { code: 'bulk_downloads', allowed_levels: %w[read write delete manage],
       defaults: { super_user: 'manage', business_unit_admin: 'write' } },
     { code: 'payments', allowed_levels: %w[read write manage],
@@ -61,6 +64,10 @@ class AccessModule < ApplicationRecord
     { code: 'audit_log', allowed_levels: %w[read],
       defaults: { business_unit_admin: 'read' } },
     { code: 'settings', allowed_levels: %w[read write manage],
+      defaults: { super_user: 'manage' } },
+    # Training videos: write edits the title, description and order; manage also
+    # uploads, publishes and deletes.
+    { code: 'training_videos', allowed_levels: %w[write manage],
       defaults: { super_user: 'manage' } },
     { code: 'reference_data', allowed_levels: %w[read write delete manage], defaults: {} },
     { code: 'system_logs', allowed_levels: %w[read manage], defaults: {} },

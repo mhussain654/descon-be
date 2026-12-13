@@ -62,6 +62,7 @@ Rails.application.routes.draw do
             resource :proof_access,
                      only: :create,
                      controller: :candidate_bank_detail_proof_accesses
+            resource :check, only: :create, controller: :candidate_bank_detail_checks
             resource :verification, only: :create, controller: :candidate_bank_detail_verifications
             resource :rejection, only: :create, controller: :candidate_bank_detail_rejections
           end
@@ -142,6 +143,7 @@ Rails.application.routes.draw do
           resource :access, only: :create, controller: :document_accesses
           resources :rejections, only: :create, controller: :document_rejections
           resources :verifications, only: :create, controller: :document_verifications
+          resources :checks, only: :create, controller: :document_checks
           resource :extraction, only: :show, controller: :candidate_document_extractions
         end
         resources :audit_events, only: :index
@@ -191,6 +193,10 @@ Rails.application.routes.draw do
           get :candidates, on: :collection, to: 'document_download_candidates#index'
           resource :access, only: :create, controller: :document_download_accesses
           resource :retry, only: :create, controller: :document_download_retries
+        end
+        resources :document_approvals, only: %i[show create] do
+          get :candidates, on: :collection, to: 'document_approval_candidates#index'
+          post :preview, on: :collection, to: 'document_approval_previews#create'
         end
         resources :bulk_stage_updates, only: %i[index show create] do
           get :candidates, on: :collection, to: 'bulk_stage_update_candidates#index'

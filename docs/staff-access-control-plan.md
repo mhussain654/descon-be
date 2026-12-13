@@ -128,6 +128,7 @@ M = manage, D = delete, W = write, R = read, — = none. Developer has M on ever
 | workflow_corrections | M | — | — |
 | documents | M | W | W |
 | document_approval | M | W | — |
+| bulk_document_approval | W | — | — |
 | bulk_downloads | M | W | — |
 | payments | M | R | — |
 | calls_and_sms | — | — | — |
@@ -138,6 +139,7 @@ M = manage, D = delete, W = write, R = read, — = none. Developer has M on ever
 | reports | M | R | R |
 | audit_log | — | R | — |
 | settings | M | — | — |
+| training_videos | M | — | — |
 | reference_data | — | — | — |
 | system_logs | — | — | — |
 | backups | R | — | — |
@@ -149,6 +151,10 @@ The levels each module allows:
   at first (docs/bulk-stage-update-plan.md); migration `AddBulkStageUpdatesAccessModule`.
 - staff_passwords: write (set a new password for somebody else; also takes staff_users at
   write). Developer-only at first; migration `AddStaffPasswordsAccessModule`.
+- bulk_document_approval: write only ("Approve N candidates", which also takes document_approval and
+  workflow_status at write). Super User and developer at first; migration `AddBulkDocumentApprovalAccessModule`.
+- training_videos: write (edit a video's title, description and order) and manage (also upload, publish,
+  delete). Split from settings by migration `SplitTrainingVideosAccessModule`; everyone keeps what they had.
 - Delete means archive everywhere. There are no hard deletes.
 
 Moving existing roles to tiers:
@@ -205,10 +211,11 @@ User assigns them before the release goes live (see the release checklist).
        the workflow. Finance staff keep payments.
    - Until ticket 2, nothing was narrowed to a person's countries or campaigns. Ticket 2 adds
      that; release 1b and 2 together.
-   - `candidate_import`, `campaigns`, `team_assignments` and `document_approval` have no codes
-     mapped yet (import and campaigns follow `candidates`); they start working with ticket 5.
+   - `candidate_import`, `campaigns` and `document_approval` had no codes mapped until
+     `AddDocumentApproval` (2026-12-12): campaigns write creates campaigns, candidate_import read
+     sees and write runs imports, document_approval write approves documents.
    - Document verify/reject follows `documents` write, so Executives can still make the final
-     document decision until maker-checker (ticket 6).
+     document decision until the `document_approval` switch is on (ticket 6).
 2. **Data scoping.** Done on `feature/access-control-foundation` (backend) and
    `feature/staff-tier-roles` (web).
    - `Access::DataScope`: a staff member whose scope kind is not `all` sees only candidates
@@ -286,10 +293,9 @@ User assigns them before the release goes live (see the release checklist).
    - `hasPermission(code)` becomes `can(module, level)` in the web app (menu, route guard,
      components).
    - Drop `permissions` and `role_permissions`. Update OpenAPI.
-6. **Maker-checker for documents**, behind `maker_checker_documents`.
-   - Steps: under_verification → verified (Executive) → approved/rejected (Admin, a different user).
-   - The candidate is notified on the final decision.
-   - With the switch off, verify stays the final decision, as today.
+6. **Document approval**, behind the App Settings switch `document_approval_enabled` (off by default).
+   See docs/document-approval-plan.md. Agreed 2026-12-12: Admins and Super Users may approve a document
+   directly, without an Executive marking it ready first.
 7. **Communications split and outsourced staff.**
    - Separate global announcements from campaign notifications.
    - `outsourced` flag, with identity masking for outsourced staff when the rule is on.

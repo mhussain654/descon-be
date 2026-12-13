@@ -2,12 +2,12 @@
 
 module Admin
   # Candidate campaigns: every active staff member may list them (to pick a
-  # working campaign on their profile); creating one is part of managing
-  # candidates (imports, the New candidate form).
+  # working campaign on their profile); creating one takes the Campaigns module
+  # at write.
   class CampaignPolicy < ApplicationPolicy
     def index? = staff_authenticated?
 
-    def create? = permission_granted?('manage_candidates')
+    def create? = permission_granted?('create_campaigns')
 
     class Scope < Scope
       def resolve

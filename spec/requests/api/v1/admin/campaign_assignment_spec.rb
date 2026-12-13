@@ -10,7 +10,7 @@ RSpec.describe 'API V1 Admin candidate campaign assignment', type: :request do
     ensure_candidate_import_reference_data!
   end
 
-  let(:actor) { create(:user, role: 'executive') }
+  let(:actor) { create(:user, role: 'business_unit_admin') }
   let(:qatar) { Country.find_by!(code: 'qatar') }
   let(:campaign) { create(:campaign, country: qatar) }
   let(:row) do
