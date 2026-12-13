@@ -2,7 +2,7 @@
 
 module Admin
   module DocumentApprovals
-    # The candidates and medical appointment sent with "Approve all candidates".
+    # The candidates and medical appointment sent with "Approve N candidates".
     # The candidates are looked up within the approver's own Ready for approval
     # list, so nobody outside their view, or no longer ready, is approved. The
     # centre, its address and the date are required once anyone moves to a medical

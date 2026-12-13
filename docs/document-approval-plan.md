@@ -11,7 +11,7 @@ is on; off (the default), verify stays the final decision of anyone who manages 
 | Reject with a reason | Yes | Yes |
 | Approve | No | Yes, whether or not it was marked ready |
 | Bank details | Sees them in full with the proof; marks ready or rejects | Approves or rejects, without any other payments access |
-| Approve all candidates | No | Yes, with Workflow status write |
+| Approve N candidates | No | Super User at first: needs Bulk document approval write (can be handed to Business Unit Admins) and Workflow status write |
 
 An approver may approve a document they marked ready themselves, or one nobody did: the client chose speed
 over a strict two-person rule. The audit log shows who did each step.
@@ -28,7 +28,7 @@ over a strict two-person rule. The audit log shows who did each step.
   they submitted is marked ready or approved, none is rejected or being uploaded again, their bank details, if
   submitted, are marked ready too, and a document or the bank details still wait for the approver. Judged over all their current documents, because a document
   uploaded again after a rejection comes in a submission of its own.
-- **Approve all candidates** approves up to 500 candidates in the background, longest waiting first. Each one goes
+- **Approve N candidates** approves up to 500 candidates in the background, longest waiting first. Each one goes
   through the same decision services as a single approval, then moves from Documents Verified to their
   country's medical appointment stage. A KSA candidate with an approved GAMCA report passes the medical, as
   before. Candidates already past the document stages stay where they are.

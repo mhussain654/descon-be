@@ -128,6 +128,7 @@ M = manage, D = delete, W = write, R = read, — = none. Developer has M on ever
 | workflow_corrections | M | — | — |
 | documents | M | W | W |
 | document_approval | M | W | — |
+| bulk_document_approval | W | — | — |
 | bulk_downloads | M | W | — |
 | payments | M | R | — |
 | calls_and_sms | — | — | — |
@@ -150,6 +151,8 @@ The levels each module allows:
   at first (docs/bulk-stage-update-plan.md); migration `AddBulkStageUpdatesAccessModule`.
 - staff_passwords: write (set a new password for somebody else; also takes staff_users at
   write). Developer-only at first; migration `AddStaffPasswordsAccessModule`.
+- bulk_document_approval: write only ("Approve N candidates", which also takes document_approval and
+  workflow_status at write). Super User and developer at first; migration `AddBulkDocumentApprovalAccessModule`.
 - training_videos: write (edit a video's title, description and order) and manage (also upload, publish,
   delete). Split from settings by migration `SplitTrainingVideosAccessModule`; everyone keeps what they had.
 - Delete means archive everywhere. There are no hard deletes.

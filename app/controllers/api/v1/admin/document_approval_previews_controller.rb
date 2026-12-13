@@ -3,7 +3,7 @@
 module Api
   module V1
     module Admin
-      # The confirm popup of "Approve all candidates"
+      # The confirm popup of "Approve N candidates"
       # (Admin::DocumentApprovals::PreviewService). Changes nothing.
       class DocumentApprovalPreviewsController < ProtectedStaffController
         include DocumentApprovalScope

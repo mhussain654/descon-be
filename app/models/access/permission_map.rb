@@ -36,6 +36,8 @@ module Access
       # The final decision on documents and bank details while the App Settings switch
       # `document_approval` is on.
       'approve_candidate_documents' => %w[document_approval write],
+      # "Approve N candidates": also needs approve_candidate_documents and manage_workflow.
+      'bulk_approve_candidate_documents' => %w[bulk_document_approval write],
       'view_uploaded_documents' => %w[documents manage],
       'download_candidate_documents' => %w[bulk_downloads write],
       'delete_candidate_document_zips' => %w[bulk_downloads delete],

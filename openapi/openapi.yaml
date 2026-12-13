@@ -16753,14 +16753,14 @@ paths:
     post:
       summary: What approving everyone ready would do
       description: >-
-        The confirm popup of "Approve all candidates"; changes nothing. Covers the first 500 candidates of the list with
+        The confirm popup of "Approve N candidates"; changes nothing. Covers the first 500 candidates of the list with
         the same `search` and `filter` (`ready_count` is the whole list): `moves` counts who goes to which stage in each
         country (`moves` false: they stay at that stage), `skipped` counts who can't be approved, by reason
         (`bank_details_missing`, `bank_details_rejected`, `expired_pcc`). `candidate_ids` are sent back on confirm.
         `form.fields` are the medical appointment details (all required but the time), with their defaults from the
         Medical appointment settings; empty when nobody moves to a medical appointment.
         Requires `manage_candidate_documents`, `approve_candidate_documents` and the App Settings switch `document_approval_enabled`,
-        and `manage_workflow`.
+        `manage_workflow` and `bulk_approve_candidate_documents` (Bulk document approval write; Super User at first).
       security:
         - bearerAuth: []
       parameters:
@@ -16814,7 +16814,8 @@ paths:
         stays where they are), so every rule, audit event, SMS and app notification applies. A candidate who can't be
         approved is skipped, unchanged, with the reason. Poll GET /api/v1/admin/document_approvals/{id}. Audited as
         `document_approval_batch_requested`. Requires `manage_candidate_documents`, `approve_candidate_documents` and the App Settings switch `document_approval_enabled`,
-        `manage_workflow` and an `Idempotency-Key`.
+        `manage_workflow`, `bulk_approve_candidate_documents` (Bulk document approval write; Super User at first) and an
+        `Idempotency-Key`.
       security:
         - bearerAuth: []
       parameters:
@@ -16879,7 +16880,7 @@ paths:
                     timestamp: '2026-12-12T10:06:00Z'
   /api/v1/admin/document_approvals/{id}:
     get:
-      summary: Progress and results of an "Approve all candidates"
+      summary: Progress and results of an "Approve N candidates"
       description: >-
         Only the staff member who started it sees it. `items`: each candidate in order with `status` (queued, approved
         or skipped), the `stage` they were left at, or `skip_reason`: a reason from the preview, `documents_not_ready`,

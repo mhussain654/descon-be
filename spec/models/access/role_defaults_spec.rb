@@ -8,6 +8,7 @@ RSpec.describe Access::RoleDefaults do
       levels = described_class.levels_for('super_user')
 
       expect(levels.values_at('candidates', 'settings', 'backups')).to eq(%w[manage manage read])
+      expect(levels['bulk_document_approval']).to eq('write')
       expect(levels.keys).not_to include('calls_and_sms', 'contact_sms', 'global_announcements', 'audit_log',
                                          'reference_data', 'system_logs', 'developer_tools')
     end
@@ -16,6 +17,7 @@ RSpec.describe Access::RoleDefaults do
       levels = described_class.levels_for('business_unit_admin')
 
       expect(levels.values_at('documents', 'document_approval', 'payments')).to eq(%w[write write read])
+      expect(levels).not_to have_key('bulk_document_approval')
       expect(levels.values_at('contact_sms', 'audit_log')).to eq(%w[write read])
       expect(levels.keys).not_to include('settings', 'global_announcements', 'workflow_corrections', 'calls_and_sms')
     end
@@ -33,6 +35,7 @@ RSpec.describe Access::RoleDefaults do
       expect(levels.size).to eq(AccessModule::SYSTEM_MODULES.size)
       expect(levels.values_at('system_logs', 'audit_log', 'developer_tools')).to eq(%w[manage read manage])
       expect(levels['bulk_stage_updates']).to eq('write')
+      expect(levels['bulk_document_approval']).to eq('write')
     end
 
     it 'keeps bulk stage updates with the developer until one hands it on' do

@@ -2,7 +2,7 @@
 
 module Admin
   module DocumentApprovals
-    # An "Approve all candidates" batch: progress and each candidate's result.
+    # An "Approve N candidates" batch: progress and each candidate's result.
     class BatchSerializer
       def initialize(batch, items: false)
         @batch = batch

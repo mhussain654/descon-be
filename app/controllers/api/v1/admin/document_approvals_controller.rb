@@ -3,7 +3,7 @@
 module Api
   module V1
     module Admin
-      # "Approve all candidates" on the Ready for approval list: start a batch
+      # "Approve N candidates" on the Ready for approval list: start a batch
       # (`create`, queued, 202) and follow it (`show`).
       class DocumentApprovalsController < ProtectedStaffController
         include DocumentApprovalScope

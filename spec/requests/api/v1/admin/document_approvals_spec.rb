@@ -184,6 +184,9 @@ RSpec.describe 'API V1 Admin Document Approvals', type: :request do
   end
 
   describe 'approving all candidates' do
+    # Bulk document approval starts with Super Users; these examples hand it to Business Unit Admins.
+    before { grant_permission!('business_unit_admin', 'bulk_approve_candidate_documents') }
+
     let(:appointment) do
       { medical_center_name: 'Qatar Visa Centre', medical_center_address: 'Blue Area, Islamabad',
         medical_appointment_date: '2026-12-20', medical_appointment_time: '09:30' }
@@ -232,6 +235,20 @@ RSpec.describe 'API V1 Admin Document Approvals', type: :request do
       post_batch.call(approver, [candidate.public_id])
       expect(response).to have_http_status(:forbidden)
       expect(DocumentApprovalBatch.count).to eq(0)
+    end
+
+    it 'starts with Super Users only: a Business Unit Admin needs Bulk document approval handed on' do
+      candidate = candidate_with_documents
+      revoke_permission!('business_unit_admin', 'bulk_approve_candidate_documents')
+      preview = lambda do |user|
+        post '/api/v1/admin/document_approvals/preview', params: { document_approval: {} },
+                                                         headers: headers_for(user, key: SecureRandom.uuid)
+        response.status
+      end
+
+      expect(preview.call(approver)).to eq(403)
+      expect(preview.call(create(:user, role: Role::SUPER_USER))).to eq(200)
+      expect(body.dig('data', 'candidate_ids')).to eq([candidate.public_id])
     end
 
     it "does not show another approver's batch" do

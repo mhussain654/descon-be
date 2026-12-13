@@ -60,7 +60,8 @@ class Permission < ApplicationRecord
     { code: 'view_candidate_imports' },
     { code: 'import_candidates' },
     { code: 'approve_candidate_documents' },
-    { code: 'edit_training_videos' }
+    { code: 'edit_training_videos' },
+    { code: 'bulk_approve_candidate_documents' }
   ].freeze
 
   has_many :role_permissions, dependent: :destroy

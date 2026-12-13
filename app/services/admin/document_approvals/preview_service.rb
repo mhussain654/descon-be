@@ -2,7 +2,7 @@
 
 module Admin
   module DocumentApprovals
-    # What the confirm popup of "Approve all candidates" shows: how many will be
+    # What the confirm popup of "Approve N candidates" shows: how many will be
     # approved and where each country's candidates go, how many are skipped and
     # why, and the medical appointment form with its defaults (no fields when
     # nobody moves to a medical appointment). `candidate_ids`

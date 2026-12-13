@@ -2,7 +2,7 @@
 
 module Admin
   module DocumentApprovals
-    # Records "Approve all candidates" (Choice) and queues it (RunJob). Every
+    # Records "Approve N candidates" (Choice) and queues it (RunJob). Every
     # candidate gets an item, even one the popup said would be skipped: the job
     # checks each again and records why. Audited with the count only.
     class CreateService < ApplicationService

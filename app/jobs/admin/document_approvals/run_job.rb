@@ -2,7 +2,7 @@
 
 module Admin
   module DocumentApprovals
-    # Runs an "Approve all candidates" batch (RunService). Safe to run again:
+    # Runs an "Approve N candidates" batch (RunService). Safe to run again:
     # only items still queued are approved.
     class RunJob < ApplicationJob
       queue_as :default
