@@ -34,10 +34,26 @@ RSpec.describe Admin::CandidateBankDetailPolicy do
   it 'lets only staff who can see full bank details verify or reject them' do
     bank_detail = create(:candidate_bank_detail)
 
-    expect(described_class.new(create(:user, :finance), bank_detail).review?).to be(true)
-    expect(described_class.new(create(:user, role: 'super_user'), bank_detail).review?).to be(true)
-    expect(described_class.new(create(:user, role: 'business_unit_admin'), bank_detail).review?).to be(false)
-    expect(described_class.new(create(:user, role: 'executive'), bank_detail).review?).to be(false)
+    [create(:user, :finance), create(:user, role: 'super_user')].each do |user|
+      expect(described_class.new(user, bank_detail)).to have_attributes(verify?: true, reject?: true, check?: false)
+    end
+    %w[business_unit_admin executive].each do |role|
+      expect(described_class.new(create(:user, role:), bank_detail))
+        .to have_attributes(verify?: false, reject?: false, check?: false)
+    end
+  end
+
+  it 'lets an Executive see, mark ready and reject them under two-step approval, and an approver verify them' do
+    enable_document_approval!
+    bank_detail = create(:candidate_bank_detail)
+
+    expect(described_class.new(create(:user, role: 'executive'), bank_detail))
+      .to have_attributes(show?: true, access_proof?: true, view_unmasked?: true, check?: true, reject?: true,
+                          verify?: false)
+    expect(described_class.new(create(:user, role: 'business_unit_admin'), bank_detail))
+      .to have_attributes(check?: true, reject?: true, verify?: true)
+    expect(described_class.new(create(:user, :management), bank_detail))
+      .to have_attributes(view_unmasked?: false, check?: false, reject?: false, verify?: false)
   end
 
   it 'scopes only current bank-detail versions for authorized staff' do

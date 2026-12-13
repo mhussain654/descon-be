@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -130,6 +130,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
     t.boolean "notification_bell_enabled", default: true, null: false
     t.boolean "notification_tab_enabled", default: false, null: false
     t.boolean "access_scoping_enabled", default: false, null: false
+    t.boolean "document_approval_enabled", default: false, null: false
     t.index ["singleton_guard"], name: "index_app_feature_settings_on_singleton_guard", unique: true
     t.index ["updated_by_id"], name: "index_app_feature_settings_on_updated_by_id"
     t.check_constraint "voucher_due_days >= 1 AND voucher_due_days <= 60", name: "app_feature_settings_voucher_due_days_range"
@@ -461,11 +462,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
     t.datetime "superseded_at"
     t.datetime "updated_at", null: false
     t.text "rejection_reason"
+    t.datetime "checked_at"
+    t.bigint "checked_by_id"
     t.index ["candidate_assignment_id", "status_code"], name: "index_candidate_bank_details_on_assignment_status"
     t.index ["candidate_assignment_id"], name: "index_candidate_bank_details_on_candidate_assignment_id"
     t.index ["candidate_assignment_id"], name: "index_candidate_bank_details_on_current_assignment", unique: true, where: "(superseded_at IS NULL)"
+    t.index ["checked_by_id"], name: "index_candidate_bank_details_on_checked_by_id"
     t.index ["public_id"], name: "index_candidate_bank_details_on_public_id", unique: true
     t.index ["reviewed_by_id"], name: "index_candidate_bank_details_on_reviewed_by_id"
+    t.check_constraint "(checked_at IS NULL) = (checked_by_id IS NULL)", name: "candidate_bank_details_checked_consistency"
     t.check_constraint "proof_byte_size > 0", name: "candidate_bank_details_proof_byte_size_positive"
     t.check_constraint "status_code::text = ANY (ARRAY['submitted'::character varying::text, 'verified'::character varying::text, 'rejected'::character varying::text])", name: "candidate_bank_details_status_code"
   end
@@ -586,14 +591,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
     t.bigint "verified_by_id"
     t.string "next_of_kin_relation"
     t.boolean "rejected_automatically", default: false, null: false
+    t.datetime "checked_at"
+    t.bigint "checked_by_id"
     t.index ["candidate_assignment_id", "document_type_id", "status_code"], name: "index_candidate_documents_on_assignment_type_status"
     t.index ["candidate_assignment_id", "document_type_id"], name: "index_candidate_documents_on_current_requirement", unique: true, where: "(superseded_at IS NULL)"
     t.index ["candidate_assignment_id"], name: "index_candidate_documents_on_candidate_assignment_id"
+    t.index ["checked_by_id"], name: "index_candidate_documents_on_checked_by_id"
     t.index ["document_type_id", "superseded_at", "expires_on"], name: "index_candidate_documents_on_type_state_expiry", where: "(issued_on IS NOT NULL)"
     t.index ["document_type_id"], name: "index_candidate_documents_on_document_type_id"
     t.index ["public_id"], name: "index_candidate_documents_on_public_id", unique: true
     t.index ["uploaded_by_id"], name: "index_candidate_documents_on_uploaded_by_id"
     t.index ["verified_by_id"], name: "index_candidate_documents_on_verified_by_id"
+    t.check_constraint "(checked_at IS NULL) = (checked_by_id IS NULL)", name: "candidate_documents_checked_consistency"
     t.check_constraint "(status_code::text = ANY (ARRAY['uploaded'::character varying::text, 'under_verification'::character varying::text])) AND verified_by_id IS NULL AND verified_at IS NULL AND rejection_reason IS NULL AND NOT rejected_automatically OR status_code::text = 'verified'::text AND verified_by_id IS NOT NULL AND verified_at IS NOT NULL AND rejection_reason IS NULL AND NOT rejected_automatically OR status_code::text = 'rejected'::text AND verified_at IS NOT NULL AND rejection_reason IS NOT NULL AND (verified_by_id IS NOT NULL OR rejected_automatically)", name: "candidate_documents_status_consistency"
     t.check_constraint "next_of_kin_relation IS NULL OR (next_of_kin_relation::text = ANY (ARRAY['father'::character varying::text, 'mother'::character varying::text, 'brother'::character varying::text, 'wife'::character varying::text, 'son'::character varying::text, 'unmarried_sister'::character varying::text, 'unmarried_daughter'::character varying::text]))", name: "candidate_documents_next_of_kin_relation_known"
     t.check_constraint "status_code::text = ANY (ARRAY['uploaded'::character varying::text, 'under_verification'::character varying::text, 'verified'::character varying::text, 'rejected'::character varying::text])", name: "candidate_documents_status_code"
@@ -1069,6 +1078,47 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
     t.string "import_aliases", default: [], null: false, array: true
     t.index ["code"], name: "index_crafts_on_code", unique: true
     t.check_constraint "code::text ~ '^[a-z0-9_]+$'::text", name: "crafts_code_format"
+  end
+
+  create_table "document_approval_batch_items", force: :cascade do |t|
+    t.bigint "document_approval_batch_id", null: false
+    t.bigint "candidate_id", null: false
+    t.bigint "candidate_assignment_id", null: false
+    t.integer "position", null: false
+    t.string "status", default: "queued", null: false
+    t.string "skip_reason"
+    t.string "stage_code"
+    t.datetime "processed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["candidate_assignment_id"], name: "index_document_approval_batch_items_on_candidate_assignment_id"
+    t.index ["candidate_id"], name: "index_document_approval_batch_items_on_candidate_id"
+    t.index ["document_approval_batch_id", "candidate_id"], name: "index_document_approval_items_on_batch_candidate", unique: true
+    t.index ["document_approval_batch_id", "position"], name: "index_document_approval_items_on_batch_position"
+    t.check_constraint "(status::text = 'skipped'::text) = (skip_reason IS NOT NULL)", name: "document_approval_batch_items_skip_reason"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'approved'::character varying, 'skipped'::character varying]::text[])", name: "document_approval_batch_items_status"
+  end
+
+  create_table "document_approval_batches", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.bigint "created_by_id", null: false
+    t.bigint "campaign_id"
+    t.jsonb "evidence", default: {}, null: false
+    t.string "status", default: "queued", null: false
+    t.integer "candidate_count", null: false
+    t.integer "approved_count", default: 0, null: false
+    t.integer "skipped_count", default: 0, null: false
+    t.string "request_id", null: false
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["campaign_id"], name: "index_document_approval_batches_on_campaign_id"
+    t.index ["created_by_id"], name: "index_document_approval_batches_on_created_by_id"
+    t.index ["public_id"], name: "index_document_approval_batches_on_public_id", unique: true
+    t.check_constraint "approved_count >= 0 AND skipped_count >= 0 AND (approved_count + skipped_count) <= candidate_count", name: "document_approval_batches_counts"
+    t.check_constraint "candidate_count >= 1 AND candidate_count <= 500", name: "document_approval_batches_candidate_count"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'running'::character varying, 'completed'::character varying]::text[])", name: "document_approval_batches_status"
   end
 
   create_table "document_extractions", force: :cascade do |t|
@@ -1789,6 +1839,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
   add_foreign_key "candidate_assignments", "users", column: "created_by_id"
   add_foreign_key "candidate_assignments", "workflow_stages", column: "current_workflow_stage_id"
   add_foreign_key "candidate_bank_details", "candidate_assignments"
+  add_foreign_key "candidate_bank_details", "users", column: "checked_by_id"
   add_foreign_key "candidate_bank_details", "users", column: "reviewed_by_id"
   add_foreign_key "candidate_consents", "candidates"
   add_foreign_key "candidate_document_downloads", "campaigns", on_delete: :nullify
@@ -1799,6 +1850,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
   add_foreign_key "candidate_document_submissions", "candidate_assignments"
   add_foreign_key "candidate_documents", "candidate_assignments"
   add_foreign_key "candidate_documents", "document_types"
+  add_foreign_key "candidate_documents", "users", column: "checked_by_id"
   add_foreign_key "candidate_documents", "users", column: "uploaded_by_id"
   add_foreign_key "candidate_documents", "users", column: "verified_by_id"
   add_foreign_key "candidate_flight_details", "candidate_assignments"
@@ -1853,6 +1905,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
   add_foreign_key "candidates", "users", column: "profile_photo_reviewed_by_id"
   add_foreign_key "communications", "candidate_assignments"
   add_foreign_key "communications", "users", column: "initiated_by_id"
+  add_foreign_key "document_approval_batch_items", "candidate_assignments"
+  add_foreign_key "document_approval_batch_items", "candidates"
+  add_foreign_key "document_approval_batch_items", "document_approval_batches"
+  add_foreign_key "document_approval_batches", "campaigns", on_delete: :nullify
+  add_foreign_key "document_approval_batches", "users", column: "created_by_id"
   add_foreign_key "document_extractions", "candidate_documents"
   add_foreign_key "document_requirements", "countries"
   add_foreign_key "document_requirements", "crafts"

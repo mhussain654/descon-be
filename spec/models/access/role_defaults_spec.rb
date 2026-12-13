@@ -48,6 +48,13 @@ RSpec.describe Access::RoleDefaults do
       end
     end
 
+    it 'lets Super Users edit training videos, and others only once someone hands it on' do
+      expect(described_class.levels_for('super_user')['training_videos']).to eq('manage')
+      %w[business_unit_admin executive].each do |role_code|
+        expect(described_class.levels_for(role_code)).not_to have_key('training_videos')
+      end
+    end
+
     it 'gives a role it does not know nothing' do
       expect(described_class.levels_for('visitor')).to eq({})
       expect(described_class.levels_for('hr')).to eq({})

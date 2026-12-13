@@ -3,6 +3,7 @@
 module Admin
   module DocumentReviews
     ReviewSummary = Data.define(
+      :checked,
       :pending_review,
       :rejected,
       :required_total,

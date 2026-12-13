@@ -20,6 +20,10 @@ module Access
       'view_candidate_assignments' => %w[candidates read],
       'manage_candidates' => %w[candidates write],
       'manage_candidate_assignments' => %w[candidates write],
+      'create_campaigns' => %w[campaigns write],
+      'view_candidate_imports' => %w[candidate_import read],
+      # Committing an import also needs manage_candidates, which adding each candidate checks.
+      'import_candidates' => %w[candidate_import write],
       'edit_candidate_cnic' => %w[identity_fields write],
       'view_workflow' => %w[workflow_status read],
       'manage_workflow' => %w[workflow_status write],
@@ -29,6 +33,9 @@ module Access
       'correct_workflow_details' => %w[workflow_corrections write],
       'view_candidate_documents' => %w[documents read],
       'manage_candidate_documents' => %w[documents write],
+      # The final decision on documents and bank details while the App Settings switch
+      # `document_approval` is on.
+      'approve_candidate_documents' => %w[document_approval write],
       'view_uploaded_documents' => %w[documents manage],
       'download_candidate_documents' => %w[bulk_downloads write],
       'delete_candidate_document_zips' => %w[bulk_downloads delete],
@@ -47,7 +54,8 @@ module Access
       'view_management_dashboard' => %w[dashboard read],
       'view_reports' => %w[reports read],
       'view_audit_events' => %w[audit_log read],
-      'manage_training_settings' => %w[settings write],
+      'edit_training_videos' => %w[training_videos write],
+      'manage_training_settings' => %w[training_videos manage],
       'manage_support_settings' => %w[settings write],
       'manage_app_notification_settings' => %w[global_announcements manage],
       'manage_reference_data' => %w[reference_data write],

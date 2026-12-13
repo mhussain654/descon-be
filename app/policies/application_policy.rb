@@ -46,6 +46,20 @@ class ApplicationPolicy
     staff_authenticated? && user.permission?(permission_code)
   end
 
+  # Whether the two-step document approval is on (App Settings `document_approval`)
+  # and this person makes the final decision in it.
+  def document_approver?
+    permission_granted?('manage_candidate_documents') && permission_granted?('approve_candidate_documents') &&
+      two_step_approval?
+  end
+
+  # The first step: everyone who reviews documents marks them ready while two-step approval is on.
+  def document_checker?
+    permission_granted?('manage_candidate_documents') && two_step_approval?
+  end
+
+  def two_step_approval? = AppFeatureSetting.enabled?(:document_approval)
+
   def self_record?
     user.present? && record == user
   end

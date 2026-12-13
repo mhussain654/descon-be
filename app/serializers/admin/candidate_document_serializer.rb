@@ -47,7 +47,12 @@ module Admin
         reviewer: serialized_reviewer,
         # The system rejected it as not looking like a CNIC/passport; staff may still approve it.
         rejected_automatically: (true if document.rejected_automatically?)
-      }.compact
+      }.merge(check_metadata).compact
+    end
+
+    # Marked ready for approval, when two-step approval is on: when and by whom.
+    def check_metadata
+      { checked_at: document.checked_at&.utc&.iso8601, checked_by: ::Users::ActorReference.call(document.checked_by) }
     end
 
     # Who approved or rejected the document: their role and name.

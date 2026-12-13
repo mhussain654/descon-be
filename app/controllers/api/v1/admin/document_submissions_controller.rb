@@ -44,14 +44,14 @@ module Api
         end
 
         # Loads the requested document submission with its assignment and
-        # per-document review associations preloaded, raising if none
-        # matches the given public id.
+        # per-document review associations preloaded, raising if none the
+        # staff member may see matches the given public id.
         def document_submission
           @document_submission ||= begin
-            submission = CandidateDocumentSubmission
+            submission = document_submission_scope
                          .preload(
                            candidate_assignment: %i[candidate country craft project],
-                           submission_items: { candidate_document: %i[document_type verified_by files] }
+                           submission_items: { candidate_document: %i[document_type verified_by checked_by files] }
                          )
                          .find_by(public_id: params.expect(:id))
             raise DocumentSubmissionNotFoundError if submission.blank?

@@ -113,7 +113,7 @@ components:
       name: filter[status]
       schema:
         type: string
-      description: Comma-separated review states. Supported values are `pending_review`, `partially_reviewed`, `changes_required`, `verified`, `rejected`, `expired_pcc`, and `near_expiry_pcc`.
+      description: Comma-separated review states. Supported values are `pending_review`, `partially_reviewed`, `changes_required`, `verified`, `rejected`, `expired_pcc`, `near_expiry_pcc`, and `awaiting_check` (two-step approval, at least one document nobody has marked ready for approval yet).
     DocumentSubmissionCandidateFilter:
       in: query
       name: filter[candidate_public_id]
@@ -299,7 +299,10 @@ components:
           type: integer
         near_expiry_pcc:
           type: integer
-      required: [pending_review, partially_reviewed, verified, rejected, expired_pcc, near_expiry_pcc]
+        awaiting_check:
+          type: integer
+          description: Candidates with a document nobody has marked ready for approval yet (two-step approval).
+      required: [pending_review, partially_reviewed, verified, rejected, expired_pcc, near_expiry_pcc, awaiting_check]
     AdminSummaryCount:
       type: object
       description: One zero-filled category/count pair, used by every `[{code, count}]`-shaped list summary.
@@ -937,7 +940,25 @@ components:
           $ref: '#/components/schemas/AdminCandidateBankDetailAssignment'
         status:
           type: string
-          enum: [submitted]
+          enum: [submitted, verified, rejected]
+        checked_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When staff marked the bank details ready for approval (two-step approval).
+        checked_by:
+          type: object
+          nullable: true
+          description: Who marked them ready for approval.
+          properties:
+            id:
+              type: string
+              format: uuid
+            role:
+              type: string
+            name:
+              type: string
+              nullable: true
         account_title:
           type: string
         account_number:
@@ -2723,6 +2744,13 @@ components:
                 Admin) or campaigns (Executive) they cover. Staff who cover all countries
                 (developer, Super User) are never narrowed. Off by default: turn it on once
                 everyone's countries and campaigns are set. Needs no server setup.
+            document_approval_enabled:
+              type: boolean
+              description: >-
+                Two-step document approval: staff with `manage_candidate_documents` mark documents ready or
+                reject them, and only staff who also have `approve_candidate_documents` approve them, one at a
+                time or everyone ready at once (`/api/v1/admin/document_approvals`). Off by default. Needs no
+                server setup.
             voucher_due_days:
               type: integer
               minimum: 1
@@ -3680,11 +3708,14 @@ components:
           type: integer
         rejected:
           type: integer
+        checked:
+          type: integer
+          description: Required documents marked ready for approval and not decided yet; also counted in `pending_review`.
         required_total:
           type: integer
         review_state:
           $ref: '#/components/schemas/AdminReviewState'
-      required: [pending_review, verified, rejected, required_total, review_state]
+      required: [pending_review, verified, rejected, checked, required_total, review_state]
     AdminReviewer:
       type: object
       description: A staff member who did something -- their role and name (never their email). `name` is null for an account nobody has named yet.
@@ -3794,6 +3825,14 @@ components:
           anyOf:
             - $ref: '#/components/schemas/AdminReviewer'
             - type: 'null'
+        checked_at:
+          type: string
+          format: date-time
+          description: When staff marked it ready for approval. Absent if nobody has.
+        checked_by:
+          description: Who marked it ready for approval. Absent if nobody has.
+          allOf:
+            - $ref: '#/components/schemas/AdminReviewer'
         issued_on:
           anyOf:
             - type: string
@@ -6677,7 +6716,7 @@ paths:
       description: >-
         Creates a regular campaign for a country, coded `YYYY-MM-DD-COUNTRY`
         (`-2`, `-3`... when taken). `start_date` defaults to today and `name`
-        to "<date> <country>". Needs manage_candidates. An Idempotency-Key
+        to "<date> <country>". Needs create_campaigns. An Idempotency-Key
         header is honoured.
       security: [{ bearerAuth: [] }]
       parameters:
@@ -6705,7 +6744,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessEnvelope'
         '401': { description: Missing, invalid, expired, or revoked staff access token }
-        '403': { description: Staff member lacks manage_candidates }
+        '403': { description: Staff member lacks create_campaigns }
         '422': { description: 'Unknown country (`campaign.country_code`) or malformed date (`campaign.start_date`)' }
   /api/v1/admin/candidate_imports:
     get:
@@ -6772,7 +6811,7 @@ paths:
                         - code: invalidated
                           count: 0
                     errors: []
-        '403': { description: Missing candidate-management permission }
+        '403': { description: Missing `import_candidates` or `manage_candidates` }
         '422': { description: Invalid filter or pagination parameter }
     post:
       summary: Import candidates from CSV
@@ -6882,7 +6921,7 @@ paths:
             schema: { $ref: '#/components/schemas/CandidateImportRequest' }
       responses:
         '201': { description: Preflight completed with accepted and rejected row results. }
-        '403': { description: Missing candidate-management permission }
+        '403': { description: Missing `import_candidates` or `manage_candidates` }
         '422': { description: Invalid file, template version, or CSV structure }
   /api/v1/admin/candidate_imports/commit:
     post:
@@ -6898,7 +6937,7 @@ paths:
       responses:
         '202':
           description: Accepted for asynchronous processing. The history detail endpoint is authoritative for final row results.
-        '403': { description: Missing candidate-management permission }
+        '403': { description: Missing `import_candidates` or `manage_candidates` }
         '409': { description: Idempotency conflict or concurrent request }
         '422': { description: Invalid or expired preflight token }
   /api/v1/admin/candidate_imports/{id}:
@@ -6968,7 +7007,7 @@ paths:
               schema: { type: string, format: binary }
         '400': { description: Invalid filter or sort parameter }
         '401': { description: Not authenticated }
-        '403': { description: Staff user lacks candidate-view permission }
+        '403': { description: Staff user lacks `view_candidate_imports` or `view_candidates` }
   /api/v1/admin/candidate_imports/{id}/error_export:
     get:
       summary: Download rejected and skipped import row errors as UTF-8 CSV
@@ -10905,7 +10944,7 @@ paths:
                     meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
                     errors: []
         '401': { description: Missing or expired staff token }
-        '403': { description: Missing manage_training_settings permission }
+        '403': { description: Missing edit_training_videos permission }
     post:
       summary: Register a directly uploaded private MP4 training video
       security:
@@ -10978,7 +11017,11 @@ paths:
         required: true
         schema: { type: integer }
     patch:
-      summary: Update metadata or published status
+      summary: Update a video's title, description and order, or publish it
+      description: >-
+        Changes only the fields sent. Titles, descriptions and `position` (the order candidates see, lowest
+        first) need `edit_training_videos`; `published` also needs `manage_training_settings`, as uploading
+        and deleting do. Audited as `training_video_updated` with the names of the fields changed.
       security:
         - bearerAuth: []
       requestBody:
@@ -10992,11 +11035,11 @@ paths:
                 training_video:
                   type: object
                   properties:
-                    title_en: { type: string }
-                    title_ur: { type: string }
+                    title_en: { type: string, maxLength: 150 }
+                    title_ur: { type: string, maxLength: 150 }
                     description_en: { type: string }
                     description_ur: { type: string }
-                    position: { type: integer }
+                    position: { type: integer, minimum: 0 }
                     published: { type: boolean }
       responses:
         '200':
@@ -11011,7 +11054,7 @@ paths:
                     meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
                     errors: []
         '401': { description: Missing or expired staff token }
-        '403': { description: Missing manage_training_settings permission }
+        '403': { description: Missing edit_training_videos, or manage_training_settings for `published` }
         '404': { description: Video not found }
         '422': { description: Invalid metadata }
     delete:
@@ -12251,8 +12294,10 @@ paths:
       description: >-
         Returns the current bank details for the candidate's current assignment. Access
         is policy-controlled. Roles with `view_payments` receive masked account numbers.
-        Roles with `manage_payments` may receive the unmasked account number, and each
-        unmasked read is audited.
+        Roles with `manage_payments` may receive the unmasked account number and, while
+        `document_approval_enabled` is on, so may roles with `manage_candidate_documents`, who
+        compare it with the proof before marking it ready. Each unmasked read is audited.
+        `checked_at` and `checked_by` say who marked the details ready for approval.
       security:
         - bearerAuth: []
       parameters:
@@ -12335,6 +12380,82 @@ paths:
           description: Authenticated staff user lacks bank-detail permission or is inactive
         '404':
           description: Candidate bank details not found for the candidate's current assignment
+  /api/v1/admin/candidates/{candidate_id}/bank_details/check:
+    post:
+      summary: Mark a candidate's bank details ready for approval
+      description: >-
+        The first step of two-step approval, while `document_approval_enabled` is on: staff compared the
+        current bank details with the proof and mark them ready. They stay `submitted` until an approver
+        verifies them, and the candidate is told nothing. Bank details the candidate changes afterwards
+        need marking again. Requires `manage_candidate_documents` and an Idempotency-Key header.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: candidate_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+        - $ref: '#/components/parameters/RequiredIdempotencyKeyHeader'
+      responses:
+        '201':
+          description: Bank details marked ready, or replayed idempotently
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestIdHeader'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/IdempotencyReplayedHeader'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                checked:
+                  value:
+                    data:
+                      id: d86f5c87-4379-433a-9a29-c8c3d51f859a
+                      status: submitted
+                      rejection_reason: null
+                      reviewed_at: null
+                      reviewed_by: null
+                      checked_at: '2026-12-12T08:00:00Z'
+                      checked_by:
+                        id: 2be3e0b4-9237-4e8d-9bd7-04fe0e9ce8aa
+                        role: executive
+                        name: Umair Shouqat
+                      candidate:
+                        id: 1c2d3e4f-5a6b-7c8d-9e0f-1a2b3c4d5e6f
+                        full_name: Ahmed Ali
+                      assignment:
+                        id: 5a6b7c8d-9e0f-1a2b-3c4d-5e6f1c2d3e4f
+                        registration_number: 500001
+                      account_title: Ahmed Ali
+                      account_number: '****************6702'
+                      bank_name: Meezan Bank
+                      proof:
+                        file_name: cheque.pdf
+                        content_type: application/pdf
+                        file_size: 123456
+                        uploaded_at: '2026-11-05T07:00:00Z'
+                      submitted_at: '2026-11-05T07:00:00Z'
+                      updated_at: '2026-11-05T08:00:00Z'
+                    meta:
+                      request_id: 7fbe6381-916c-4e6e-9d13-09b496d11ba5
+                      timestamp: '2026-11-05T08:00:00Z'
+                    errors: []
+        '400':
+          description: Missing Idempotency-Key header
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Authenticated staff user lacks manage_candidate_documents, is inactive, or two-step approval is off
+        '404':
+          description: Candidate or their current bank details not found
+        '422':
+          description: Already marked ready (`document_already_checked`) or already reviewed (`document_already_reviewed`)
   /api/v1/admin/candidates/{candidate_id}/bank_details/verification:
     post:
       summary: Verify a candidate's bank details
@@ -12342,8 +12463,9 @@ paths:
         Marks the candidate's current bank details (status `submitted`) as `verified`. Verified
         details can no longer be changed by the candidate. Like a document decision, this may
         complete the candidate's document review and move them on to Verified, which now also
-        requires verified bank details. Requires the `manage_payments` permission (the same
-        staff who can see the full account number and the proof) and an Idempotency-Key header.
+        requires verified bank details. Requires the `manage_payments` permission or, while
+        `document_approval_enabled` is on, `approve_candidate_documents` with `manage_candidate_documents`
+        (the same staff who can see the full account number and the proof), and an Idempotency-Key header.
       security:
         - bearerAuth: []
       parameters:
@@ -12417,7 +12539,8 @@ paths:
         reason the candidate sees (10-500 characters of plain text, the same rule as a document
         rejection). The candidate can then send corrected details, which start a new review.
         Queues the "document not accepted" SMS naming the bank details when that SMS is set to
-        send automatically. Requires the `manage_payments` permission and an Idempotency-Key header.
+        send automatically. Requires the `manage_payments` permission or, while `document_approval_enabled`
+        is on, `manage_candidate_documents`, and an Idempotency-Key header.
       security:
         - bearerAuth: []
       parameters:
@@ -16575,6 +16698,220 @@ paths:
           description: Authenticated staff user lacks view_bulk_stage_updates, or is inactive
         '404':
           description: No such bulk stage update in the staff member's view
+  /api/v1/admin/document_approvals/candidates:
+    get:
+      summary: Candidates ready for approval, longest waiting first
+      description: >-
+        Candidates whose required submitted documents are all marked ready or approved, none rejected or being
+        uploaded again, while a document or their bank details still wait for the approver. Judged over all their
+        current documents. `waiting_count` documents still wait; `ready_at` is when the last of them was marked ready;
+        `bank_detail_status` is submitted, verified, rejected or missing. `meta.pagination.total_count` is the tab's
+        number. Requires `manage_candidate_documents`, `approve_candidate_documents` and the App Settings switch `document_approval_enabled`.
+        Narrowed to the working campaign, and to the countries or campaigns they cover while `access_scoping_enabled`
+        is on.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+          description: As in the candidate list.
+        - name: filter[country_code]
+          in: query
+          schema: { type: string }
+        - name: filter[craft_code]
+          in: query
+          schema: { type: string }
+        - name: page[number]
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page[size]
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: A page of candidates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                page:
+                  value:
+                    data: [{ id: 6f0c1d2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f, full_name: Ahmed Khan, registration_number: 500123, campaign: { id: 4b0f7c1e-5a2d-4e8b-9c3f-1d2e3f4a5b6c, name: 1 Dec Qatar }, country: { code: qatar, name: Qatar }, craft: { code: fitter_mech, name: Fitter Mech }, current_stage: { code: under_verification, name: Under Verification }, checked_count: 6, waiting_count: 6, checked_by: [{ id: 7bb78387-a979-4bd8-868c-d89bd52d71d8, role: executive, name: Umair Shouqat }], ready_at: '2026-12-11T09:00:00Z', bank_detail_status: submitted }]
+                    meta: { pagination: { page: 1, per_page: 20, total_count: 1, total_pages: 1 }, request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Unknown filter value or a bad page
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Two-step approval is off, or the staff user lacks a permission needed or is inactive
+  /api/v1/admin/document_approvals/preview:
+    post:
+      summary: What approving everyone ready would do
+      description: >-
+        The confirm popup of "Approve all candidates"; changes nothing. Covers the first 500 candidates of the list with
+        the same `search` and `filter` (`ready_count` is the whole list): `moves` counts who goes to which stage in each
+        country (`moves` false: they stay at that stage), `skipped` counts who can't be approved, by reason
+        (`bank_details_missing`, `bank_details_rejected`, `expired_pcc`). `candidate_ids` are sent back on confirm.
+        `form.fields` are the medical appointment details (all required but the time), with their defaults from the
+        Medical appointment settings; empty when nobody moves to a medical appointment.
+        Requires `manage_candidate_documents`, `approve_candidate_documents` and the App Settings switch `document_approval_enabled`,
+        and `manage_workflow`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                document_approval:
+                  type: object
+                  properties:
+                    search: { type: string }
+                    filter:
+                      type: object
+                      properties:
+                        country_code: { type: string }
+                        craft_code: { type: string }
+            examples:
+              qatar:
+                value: { document_approval: { filter: { country_code: qatar } } }
+      responses:
+        '200':
+          description: The summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                summary:
+                  value:
+                    data: { ready_count: 3, candidate_count: 3, approvable_count: 2, candidate_ids: [6f0c1d2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f, 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d, 8b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e], moves: [{ country: { code: qatar, name: Qatar }, to_stage: { code: medical_appointment, name: Medical Appointment }, moves: true, candidate_count: 2 }], skipped: [{ reason: bank_details_missing, count: 1 }], form: { fields: [{ name: medical_center_name, type: string, required: true, default: Qatar Visa Center }, { name: medical_center_address, type: string, required: true }, { name: medical_appointment_date, type: iso_date, required: true }, { name: medical_appointment_time, type: time, required: false }] } }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Unknown filter value
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Two-step approval is off, or the staff user lacks a permission needed or is inactive
+  /api/v1/admin/document_approvals:
+    post:
+      summary: Approve the candidates ready for approval
+      description: >-
+        Queues the approval of the candidates the popup showed (at most 500) that are still ready. In the background each
+        one's documents and bank details are approved as one by one, then they move to their country's medical
+        appointment stage with `evidence` (or past the medical, with an approved GAMCA report; anyone already further on
+        stays where they are), so every rule, audit event, SMS and app notification applies. A candidate who can't be
+        approved is skipped, unchanged, with the reason. Poll GET /api/v1/admin/document_approvals/{id}. Audited as
+        `document_approval_batch_requested`. Requires `manage_candidate_documents`, `approve_candidate_documents` and the App Settings switch `document_approval_enabled`,
+        `manage_workflow` and an `Idempotency-Key`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKeyHeader'
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document_approval]
+              properties:
+                document_approval:
+                  type: object
+                  required: [candidate_ids]
+                  properties:
+                    candidate_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+                    evidence:
+                      type: object
+                      description: >-
+                        The medical appointment details from the preview's `form.fields`: centre, address and date are
+                        required when anyone moves to a medical appointment (`document_approval_appointment_required`); the
+                        time is optional.
+                      additionalProperties: { type: string }
+            examples:
+              approve:
+                value: { document_approval: { candidate_ids: [6f0c1d2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f], evidence: { medical_center_name: 'Qatar Visa Centre', medical_center_address: 'Blue Area, Islamabad', medical_appointment_date: '2026-12-20', medical_appointment_time: '09:30' } } }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                queued:
+                  value:
+                    data: { id: 1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a, status: queued, candidate_count: 1, approved_count: 0, skipped_count: 0, processed_count: 0, created_at: '2026-12-12T09:00:00Z', completed_at: null }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Missing Idempotency-Key or candidate_ids
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Two-step approval is off, or the staff user lacks a permission needed or is inactive
+        '409':
+          description: The Idempotency-Key was used for a different request
+        '422':
+          description: No candidates or more than 500, none still ready, a medical appointment detail missing, or one not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                nobody:
+                  value:
+                    errors: [{ code: validation_failed, field: document_approval.candidate_ids, message: None of these candidates is ready for approval any more. Refresh the list. }]
+                    request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
+                    timestamp: '2026-12-12T10:06:00Z'
+  /api/v1/admin/document_approvals/{id}:
+    get:
+      summary: Progress and results of an "Approve all candidates"
+      description: >-
+        Only the staff member who started it sees it. `items`: each candidate in order with `status` (queued, approved
+        or skipped), the `stage` they were left at, or `skip_reason`: a reason from the preview, `documents_not_ready`,
+        `unexpected_error`, or the error code of the step refused. Requires `manage_candidate_documents`, `approve_candidate_documents` and the App Settings switch `document_approval_enabled`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+      responses:
+        '200':
+          description: The batch with its items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                completed:
+                  value:
+                    data: { id: 1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a, status: completed, candidate_count: 2, approved_count: 1, skipped_count: 1, processed_count: 2, created_at: '2026-12-12T09:00:00Z', completed_at: '2026-12-12T09:00:05Z', items: [{ candidate: { id: 6f0c1d2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f, full_name: Ahmed Khan }, status: approved, skip_reason: null, stage: { code: medical_appointment, name: Medical Appointment } }, { candidate: { id: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d, full_name: Bilal Ahmed }, status: skipped, skip_reason: bank_details_missing, stage: null }] }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Two-step approval is off, or the staff user lacks a permission needed or is inactive
+        '404':
+          description: No such batch started by this staff member
   /api/v1/admin/app_announcement_audiences:
     post:
       summary: Count who a message would reach
@@ -16657,6 +16994,7 @@ paths:
                       document_ocr_enabled: false
                       document_identity_check_enabled: false
                       access_scoping_enabled: false
+                      document_approval_enabled: false
                       voucher_due_days: 15
                       voucher_grace_days: 2
                       server_ready:
@@ -16721,6 +17059,7 @@ paths:
                       document_ocr_enabled: false
                       document_identity_check_enabled: false
                       access_scoping_enabled: false
+                      document_approval_enabled: false
                       voucher_due_days: 15
                       voucher_grace_days: 2
                       server_ready:
@@ -17622,6 +17961,8 @@ paths:
                           count: 2
                         - code: callback_required
                           count: 1
+                        - code: documents_ready_for_approval
+                          count: 12
                       upcoming_activities:
                         - type: qvc_appointment
                           occurs_on: '2026-09-10'
@@ -18105,6 +18446,74 @@ paths:
                         message: The requested document file is unavailable.
                     request_id: aa9a5883-70d5-4040-8823-424f4b4b669b
                     timestamp: '2026-08-27T10:00:03Z'
+  /api/v1/admin/candidate_documents/{candidate_document_id}/checks:
+    post:
+      summary: Mark a submitted document ready for approval
+      description: >-
+        The first step of two-step approval. Records who checked it and when (`checked_by`, `checked_at`); the
+        document's `status` stays `pending_review` until an approver decides, and the candidate is told nothing.
+        An automatically rejected document may be marked ready too, which puts it back under review. `issued_on`
+        and `expires_on` work as for a verification. Requires `manage_candidate_documents`, the App Settings switch
+        `document_approval_enabled` and an `Idempotency-Key`. Audited as `candidate_document_checked`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/XLocaleHeader'
+        - $ref: '#/components/parameters/AcceptLanguageHeader'
+        - $ref: '#/components/parameters/RequiredIdempotencyKeyHeader'
+        - in: path
+          name: candidate_document_id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                issued_on: { type: string, format: date }
+                expires_on: { type: string, format: date }
+            examples:
+              dates:
+                value: { issued_on: '2020-01-01', expires_on: '2030-01-01' }
+      responses:
+        '201':
+          description: Marked ready, or replayed idempotently
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                checked:
+                  value:
+                    data:
+                      document: { id: 6a2f0cb8-73b3-4250-a4b0-f568a9f9bb3f, requirement_code: passport, required: true, name: Passport, file_name: passport.pdf, content_type: application/pdf, file_size: 123456, uploaded_at: '2026-12-12T09:55:00Z', status: pending_review, checked_at: '2026-12-12T10:06:00Z', checked_by: { id: 7bb78387-a979-4bd8-868c-d89bd52d71d8, role: executive, name: Umair Shouqat } }
+                      submission: { id: 85be7c2b-c0bd-4a0d-b7d4-422a2c40f59d, review: { pending_review: 1, verified: 0, rejected: 0, checked: 1, required_total: 1, review_state: pending_review } }
+                    meta: { request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363 }
+                    errors: []
+        '400':
+          description: Missing or invalid Idempotency-Key
+        '401':
+          description: Missing, invalid, expired, or revoked staff access token
+        '403':
+          description: Two-step approval is off, or the staff user lacks manage_candidate_documents or is inactive
+        '404':
+          description: Document not found, or outside the staff member's view
+        '409':
+          description: The Idempotency-Key was used for a different request
+        '422':
+          description: Already marked ready (`document_already_checked`), already decided (`document_already_reviewed`), or a date that doesn't fit the document
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                alreadyChecked:
+                  value:
+                    errors: [{ code: document_already_checked, field: null, message: This document is already marked ready for approval. }]
+                    request_id: 92a1d41e-d4aa-4bf3-9838-c0af7080f363
+                    timestamp: '2026-12-12T10:06:00Z'
   /api/v1/admin/candidate_documents/{candidate_document_id}/verifications:
     post:
       summary: Verify one current pending-review candidate document
@@ -18112,7 +18521,9 @@ paths:
         For an OCR-supported document type (passport, cnic_front, cnic_back, next_of_kin_cnic --
         MPS-404), `issued_on`/`expires_on` may be supplied to confirm or correct the extracted
         dates; they are ignored for every other document type. Extraction never applies these
-        automatically -- HR always confirms them through this action.
+        automatically -- HR always confirms them through this action. Requires `manage_candidate_documents`
+        and, while `document_approval_enabled` is on (App Settings), `approve_candidate_documents` too, whether
+        or not the document was marked ready first.
       security:
         - bearerAuth: []
       parameters:
@@ -18412,7 +18823,7 @@ paths:
   /api/v1/users/profile:
     get:
       summary: Fetch the authenticated user profile
-      description: Returns the authenticated staff user's own profile. Every authenticated active staff role may access this endpoint for its own session only.
+      description: Returns the authenticated staff user's own profile. Every authenticated active staff role may access this endpoint for its own session only. `document_approval_enabled` is the App Settings switch for two-step document approval.
       parameters:
         - $ref: '#/components/parameters/XLocaleHeader'
         - $ref: '#/components/parameters/AcceptLanguageHeader'
@@ -18441,6 +18852,7 @@ paths:
                         - manage_candidate_documents
                         - manage_candidates
                         - manage_communications
+                      document_approval_enabled: false
                     meta:
                       request_id: 41775a72-a960-4c9c-a319-eb6757ce96d0
                       timestamp: '2026-08-23T09:00:06Z'

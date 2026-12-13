@@ -9,6 +9,7 @@ module Admin
     def as_json(*)
       {
         pending_review: @summary.pending_review,
+        checked: @summary.checked,
         verified: @summary.verified,
         rejected: @summary.rejected,
         required_total: @summary.required_total,

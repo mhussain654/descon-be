@@ -10,7 +10,7 @@ module Admin
     DEFAULT_SORT = 'submitted_at'
     ALLOWED_SORTS = %w[submitted_at -submitted_at].freeze
     REVIEW_STATES = %w[
-      pending_review partially_reviewed changes_required verified rejected expired_pcc near_expiry_pcc
+      pending_review partially_reviewed changes_required verified rejected expired_pcc near_expiry_pcc awaiting_check
     ].freeze
 
     def initialize(params:)

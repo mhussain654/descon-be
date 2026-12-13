@@ -31,11 +31,13 @@ RSpec.describe 'API V1 App Feature Setting', type: :request do
                               'document_identity_check_enabled' => false,
                               # Narrowing staff to their countries/campaigns starts off until everyone's are set.
                               'access_scoping_enabled' => false,
+                              # Two-step approval starts off until a developer turns it on.
+                              'document_approval_enabled' => false,
                               'voucher_due_days' => 15, 'voucher_grace_days' => 2)
       expect(data).not_to have_key('sms_messages')
       expect(data['server_ready'].keys).to match_array(%w[card_payment voucher_payment progress_sms automatic_calls
                                                           bulk_calls document_ocr document_identity_check
-                                                          access_scoping])
+                                                          access_scoping document_approval])
     end
 
     it 'forbids an admin: the feature switches are developer-only' do

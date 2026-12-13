@@ -9,6 +9,8 @@ class CandidateBankDetail < ApplicationRecord
 
   belongs_to :candidate_assignment
   belongs_to :reviewed_by, class_name: 'User', optional: true
+  # Who marked them ready for approval (Admin::CandidateBankDetails::CheckService); kept after the final decision.
+  belongs_to :checked_by, class_name: 'User', optional: true
 
   has_one_attached :proof
 
@@ -28,6 +30,7 @@ class CandidateBankDetail < ApplicationRecord
   validates :account_title, :account_number, :bank_name, :proof_filename, :proof_content_type, presence: true
   validates :proof_byte_size, numericality: { greater_than: 0 }
   validates :submitted_at, presence: true
+  validates :checked_by, presence: true, if: :checked_at
   # Only on create: a row saved under an older format (a plain account number) must stay supersedable.
   validate :account_number_is_pakistan_iban, on: :create
   validate :proof_attached_for_current_version
@@ -35,6 +38,9 @@ class CandidateBankDetail < ApplicationRecord
   # Whether this row is the active bank detail version (not yet replaced by a newer submission).
   def current_version? = superseded_at.blank?
   def verified? = status_code == 'verified'
+
+  # Whether staff marked them ready and they now wait for the final decision.
+  def awaiting_approval? = status_code == 'submitted' && checked_at.present?
 
   # Whether the proof-of-account file has actually been uploaded and stored.
   def proof_accessible?

@@ -55,7 +55,12 @@ class Permission < ApplicationRecord
     { code: 'download_candidate_documents' },
     { code: 'delete_candidate_document_zips' },
     { code: 'view_bulk_stage_updates' },
-    { code: 'bulk_update_workflow_stage' }
+    { code: 'bulk_update_workflow_stage' },
+    { code: 'create_campaigns' },
+    { code: 'view_candidate_imports' },
+    { code: 'import_candidates' },
+    { code: 'approve_candidate_documents' },
+    { code: 'edit_training_videos' }
   ].freeze
 
   has_many :role_permissions, dependent: :destroy

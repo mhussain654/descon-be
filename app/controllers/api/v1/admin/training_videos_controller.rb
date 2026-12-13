@@ -26,9 +26,11 @@ module Api
 
         def update
           video = ::TrainingVideo.find(params.expect(:id))
+          changes = attributes.except(:file)
           authorize video, policy_class: ::Admin::TrainingVideoPolicy
-          video.update!(attributes.except(:file))
-          audit!(video, 'training_video_updated')
+          authorize video, :publish?, policy_class: ::Admin::TrainingVideoPolicy if changes.key?(:published)
+          video.update!(changes)
+          audit!(video, 'training_video_updated', changed: video.saved_changes.keys - %w[updated_at])
           render_success(data: serialize(video))
         end
 
@@ -63,10 +65,10 @@ module Api
           ::TrainingVideos::VideoSerializer.new(video, include_access: true).as_json
         end
 
-        def audit!(video, action)
+        def audit!(video, action, **details)
           ::AuditEvent.create!(actor: current_user, entity_type: 'TrainingVideo', entity_id: video.id,
                                action_code: action, request_id: request.request_id, occurred_at: Time.current,
-                               metadata: { video_id: video.id })
+                               metadata: { video_id: video.id, **details })
         end
       end
     end

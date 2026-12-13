@@ -28,13 +28,16 @@ module Admin
         status: @bank_detail.status_code,
         rejection_reason: @bank_detail.rejection_reason,
         reviewed_at: @bank_detail.reviewed_at&.utc&.iso8601,
-        reviewed_by: reviewed_by
-      }
+        reviewed_by: ::Users::ActorReference.call(@bank_detail.reviewed_by)
+      }.merge(check_attributes)
     end
 
-    def reviewed_by
-      reviewer = @bank_detail.reviewed_by
-      ::Users::ActorReference.call(reviewer)
+    # Who marked them ready for approval (two-step approval), and when.
+    def check_attributes
+      {
+        checked_at: @bank_detail.checked_at&.utc&.iso8601,
+        checked_by: ::Users::ActorReference.call(@bank_detail.checked_by)
+      }
     end
 
     def serialized_candidate

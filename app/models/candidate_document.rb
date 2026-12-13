@@ -23,6 +23,8 @@ class CandidateDocument < ApplicationRecord
   belongs_to :document_type
   belongs_to :uploaded_by, class_name: 'User', optional: true
   belongs_to :verified_by, class_name: 'User', optional: true
+  # Who marked it ready for approval (Admin::DocumentReviews::CheckService); kept after the final decision.
+  belongs_to :checked_by, class_name: 'User', optional: true
   has_one :submission_item, class_name: 'CandidateDocumentSubmissionItem', dependent: :restrict_with_exception
   has_one :candidate_document_submission, through: :submission_item
   has_many :document_extractions, dependent: :destroy
@@ -40,6 +42,7 @@ class CandidateDocument < ApplicationRecord
   validates :next_of_kin_relation, inclusion: { in: NEXT_OF_KIN_RELATIONS }, allow_nil: true
   validate :files_present_for_current_version
   validate :status_consistency
+  validates :checked_by, presence: true, if: :checked_at
 
   # The document's status translated to the external API's vocabulary.
   def api_status = API_STATUS_MAP.fetch(status_code)
@@ -50,6 +53,9 @@ class CandidateDocument < ApplicationRecord
   def replacement_allowed?
     REPLACEABLE_STATUS_CODES.include?(status_code) || (police_character? && compliance_status == 'expired')
   end
+
+  # Whether staff marked it ready and it now waits for the final decision.
+  def awaiting_approval? = status_code == 'under_verification' && checked_at.present?
 
   # Whether this row is the active document version (not yet replaced by a newer upload).
   def current_version? = superseded_at.blank?

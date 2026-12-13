@@ -183,7 +183,8 @@ RSpec.describe 'API V1 Admin Document Reviews', type: :request do
         'verified' => 0,
         'rejected' => 1,
         'expired_pcc' => 1,
-        'near_expiry_pcc' => 1
+        'near_expiry_pcc' => 1,
+        'awaiting_check' => 2
       )
     end
 

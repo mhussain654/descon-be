@@ -12,7 +12,7 @@ RSpec.describe 'API V1 Admin Candidate Import Template', type: :request do
   end
 
   it 'downloads the versioned UTF-8 template with parser-compatible headers and synthetic data' do
-    actor = create(:user, role: 'executive')
+    actor = create(:user, role: Role::BUSINESS_UNIT_ADMIN)
 
     get '/api/v1/admin/candidate_imports/template', headers: { 'Authorization' => "Bearer #{token_for(actor)}" }
 

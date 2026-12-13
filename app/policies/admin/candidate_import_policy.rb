@@ -3,25 +3,26 @@
 module Admin
   class CandidateImportPolicy < ApplicationPolicy
     def index?
-      permission_granted?('manage_candidates')
+      permission_granted?('view_candidate_imports')
     end
 
     def show?
-      permission_granted?('manage_candidates')
+      index?
     end
 
+    # An import adds candidates, so it needs both.
     def create?
-      permission_granted?('manage_candidates')
+      permission_granted?('import_candidates') && permission_granted?('manage_candidates')
     end
 
     alias preflight? create?
     alias commit? create?
     alias error_export? show?
-    alias retry? show?
+    alias retry? create?
 
     class Scope < Scope
       def resolve
-        return scope.none unless permission_granted?('manage_candidates')
+        return scope.none unless permission_granted?('view_candidate_imports')
 
         scope.where(actor: user)
       end
